@@ -578,18 +578,18 @@ function priceGraphLocation(area,e){
 }
 document.addEventListener('pointerdown',e=>{
  const area=e.target.closest?.('.price-graph-scroll');if(!area||!priceGraphView||!e.isPrimary||e.button!==0)return;const p=priceGraphLocation(area,e);if(!p?.inside)return;
- priceGraphDrag={area,id:e.pointerId,x:e.clientX,y:e.clientY,start:priceGraphView.start,width:p.plotWidth,moved:false,touch:e.pointerType!=='mouse'};if(e.pointerType==='mouse'){area.setPointerCapture?.(e.pointerId);priceGraphSelect(area.closest('.price-chart'),priceGraphNearest(priceGraphView,p.ratio))}
+ priceGraphDrag={area,id:e.pointerId,x:e.clientX,y:e.clientY,start:priceGraphView.start,width:p.plotWidth,moved:false,vertical:false,touch:e.pointerType!=='mouse'};area.setPointerCapture?.(e.pointerId);if(e.pointerType==='mouse'){priceGraphSelect(area.closest('.price-chart'),priceGraphNearest(priceGraphView,p.ratio))}
 });
 document.addEventListener('pointermove',e=>{
  const drag=priceGraphDrag,v=priceGraphView;if(!v)return;
- if(drag&&drag.id===e.pointerId){const dx=e.clientX-drag.x,dy=e.clientY-drag.y,threshold=drag.touch?9:4;if(!drag.moved&&Math.abs(dx)>threshold&&Math.abs(dx)>Math.abs(dy)){drag.moved=true;drag.area.setPointerCapture?.(e.pointerId);drag.area.classList.add('is-panning')}
+ if(drag&&drag.id===e.pointerId){const dx=e.clientX-drag.x,dy=e.clientY-drag.y,threshold=drag.touch?5:4;if(drag.vertical)return;if(!drag.moved&&drag.touch&&Math.abs(dy)>threshold&&Math.abs(dy)>Math.abs(dx)){drag.vertical=true;return}if(!drag.moved&&Math.abs(dx)>threshold&&Math.abs(dx)>=Math.abs(dy)){drag.moved=true;drag.area.classList.add('is-panning')}
  if(drag.moved){if(v.count<v.points.length){const prev=v.start;priceGraphWindow(v,drag.start-dx/Math.max(1,drag.width)*(v.count-1),v.count);if(prev!==v.start){v.selected=null;priceGraphRedraw(drag.area.closest('.price-chart'),true)}}return}
  if(drag.touch)return;
  }
  if(e.pointerType!=='mouse')return;const area=e.target.closest?.('.price-graph-scroll');if(!area)return;const p=priceGraphLocation(area,e);if(p?.inside){const i=priceGraphNearest(v,p.ratio);if(v.selected!==i)priceGraphSelect(area.closest('.price-chart'),i)}
 });
-function priceGraphEnd(e,cancel=false){const drag=priceGraphDrag;if(!drag||drag.id!==e.pointerId)return;priceGraphDrag=null;drag.area.classList.remove('is-panning');if(drag.area.hasPointerCapture?.(e.pointerId))drag.area.releasePointerCapture(e.pointerId);if(!cancel&&!drag.moved&&Math.abs(e.clientY-drag.y)<10&&Math.abs(e.clientX-drag.x)<10&&priceGraphView){const p=priceGraphLocation(drag.area,e);if(p?.inside)priceGraphSelect(drag.area.closest('.price-chart'),priceGraphNearest(priceGraphView,p.ratio))}}
-document.addEventListener('pointerup',e=>priceGraphEnd(e));document.addEventListener('pointercancel',e=>priceGraphEnd(e,true));document.addEventListener('lostpointercapture',e=>priceGraphEnd(e,true));
+function priceGraphEnd(e,cancel=false){const drag=priceGraphDrag;if(!drag||drag.id!==e.pointerId)return;priceGraphDrag=null;drag.area.classList.remove('is-panning');if(drag.area.hasPointerCapture?.(e.pointerId))drag.area.releasePointerCapture(e.pointerId);if(!cancel&&!drag.moved&&!drag.vertical&&Math.abs(e.clientY-drag.y)<10&&Math.abs(e.clientX-drag.x)<10&&priceGraphView){const p=priceGraphLocation(drag.area,e);if(p?.inside)priceGraphSelect(drag.area.closest('.price-chart'),priceGraphNearest(priceGraphView,p.ratio))}}
+document.addEventListener('pointerup',e=>priceGraphEnd(e));document.addEventListener('pointercancel',e=>priceGraphEnd(e,true));document.addEventListener('lostpointercapture',e=>{if(priceGraphDrag?.area===e.target)priceGraphEnd(e,true)});
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-price-zoom]');if(!b||!priceGraphView||b.disabled)return;priceGraphZoom(priceGraphView,b.dataset.priceZoom);priceGraphRedraw(b.closest('.price-chart'),true)});
 document.addEventListener('keydown',e=>{const el=e.target.closest?.('[data-price-point]');if(el&&['Enter',' '].includes(e.key)){e.preventDefault();priceGraphSelect(el.closest('.price-chart'),Number(el.dataset.pricePointIndex))}});
 document.addEventListener('focusin',e=>{const el=e.target.closest?.('[data-price-point]');if(el)priceGraphSelect(el.closest('.price-chart'),Number(el.dataset.pricePointIndex))});
