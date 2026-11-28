@@ -95,6 +95,34 @@ def run(browser, label, width, height, mobile):
         assert result["moved"] and result["sold"] and not result["bad"], result
         assert sorted(x[1] for x in result["afterMove"])==[4,6] and result["after"]==8, result
         assert result["edit"] and result["seq"] and result["registered"],result
+        # Raw-meat PC presentation uses Excel names and measured widths only.
+        saved_before=page.evaluate("JSON.stringify(window.testState)")
+        app.evaluate("go('재고현황',{category:'원료육',warehouse:''})")
+        if mobile:
+            expect(main.locator("table.raw-meat-fit")).to_have_count(0)
+            expect(main.locator("#mobileStockList .stock-mobile-item")).to_have_count(2)
+        else:
+            meat_table=main.locator("table.raw-meat-fit")
+            expect(meat_table).to_be_visible()
+            for key,label_text in [('하위분류','육류'),('품목명','제품명'),('수량','재고중량'),('업체명','업체명')]:
+                expect(meat_table.locator('th[data-sort="'+key+'"]')).to_have_text(label_text)
+            measure_columns="()=>[...document.querySelectorAll('table.raw-meat-fit th')].map(e=>e.getBoundingClientRect().width)"
+            widths=app.evaluate(measure_columns)
+            assert len(widths)==11 and widths[5]>widths[1],widths
+            check_fit=app.evaluate("""()=>{const t=document.querySelector('table.raw-meat-fit');const rr=[...t.tBodies[0].rows];return {heights:rr.map(r=>r.getBoundingClientRect().height),fit:[...t.querySelectorAll('th,td')].every(c=>c.scrollWidth<=c.clientWidth+2),totals:[...t.querySelectorAll('.stock-inline-total')].every(x=>getComputedStyle(x).visibility==='visible')}}""")
+            assert max(check_fit["heights"])-min(check_fit["heights"])<1 and check_fit["fit"] and check_fit["totals"],check_fit
+            main.locator("#search").fill("없는품목")
+            expect(main.locator("#resultcount")).to_contain_text("0")
+            assert all(abs(a-b)<1 for a,b in zip(widths,app.evaluate(measure_columns)))
+            main.locator("#reset").click()
+            meat_table.locator('th[data-sort="품목명"]').click()
+            assert all(abs(a-b)<1 for a,b in zip(widths,app.evaluate(measure_columns)))
+            layout("raw-meat-fit")
+        app.evaluate("go('재고현황',{category:'',warehouse:''})")
+        expect(main.locator("table.raw-meat-fit")).to_have_count(0)
+        if not mobile:
+            expect(main.locator('th[data-sort="품목명"]')).to_have_text("품목명")
+        assert page.evaluate("JSON.stringify(window.testState)")==saved_before
         nav("재고관리","입출고내역")
         layout("transactions")
         # Price module tests run when that feature exists, not on the pre-feature baseline.
