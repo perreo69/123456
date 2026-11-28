@@ -63,11 +63,12 @@ def run(browser, label, width, height, mobile):
             if el.count():
                 if el.evaluate("(e)=>e.tagName")== "SELECT": el.select_option(label=value)
                 else: el.fill(value)
-        for k,v in {"날짜":"2026-11-20","품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"소고기","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":"TEST-1","수량":"10","단위":"kg"}.items():
+        for k,v in {"날짜":"2026-11-20","품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"우육","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":"TEST-1","수량":"10","단위":"kg"}.items():
             setfield(k,v)
         if field("거래유형").count():
             setfield("거래유형","매입")
             setfield("단가","0")
+            setfield("세금구분","면세")
         page.screenshot(path=str(ART/(label+"-editor.png")))
         box=frame.locator("#editor").bounding_box()
         assert box and box["x"]>=-2 and box["x"]+box["width"]<=width+2, box
@@ -101,7 +102,7 @@ def run(browser, label, width, height, mobile):
             nav("재고관리","입고입력")
             def receipt(day, lot, qty, price_value):
                 main.locator('[data-new="입고입력"]').click()
-                for k,v in {"날짜":day,"품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"소고기","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":lot,"수량":qty,"단위":"kg","거래유형":"매입","세금구분":"면세","단가":price_value}.items():
+                for k,v in {"날짜":day,"품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"우육","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":lot,"수량":qty,"단위":"kg","거래유형":"매입","세금구분":"면세","단가":price_value}.items():
                     setfield(k,v)
                 form.locator('button[type="submit"]').click()
                 expect(frame.locator("#editor")).not_to_be_visible()
@@ -146,6 +147,41 @@ def run(browser, label, width, height, mobile):
                 expect(header).to_have_attribute("aria-sort","ascending")
                 header.click()
                 expect(header).to_have_attribute("aria-sort","descending")
+            # Real touch input on a dense, isolated 101-point graph; no real data changes.
+            if mobile:
+                app.evaluate("""()=>{const el=document.querySelector('.price-chart');priceGraphView=null;el.outerHTML=priceGraph(Array.from({length:101},(_,i)=>({label:new Date(Date.UTC(2026,6,i+1)).toISOString().slice(0,10)+' · TEST',v:1000+i*100})),'TEST','test-touch');priceGraphMount()}""")
+                main.locator('[data-price-zoom="in"]').click()
+                graph=main.locator(".price-graph-scroll")
+                graph.scroll_into_view_if_needed()
+                box=graph.bounding_box()
+                assert box,box
+                x=box["x"]+box["width"]*.72
+                y=box["y"]+box["height"]*.42
+                before=app.evaluate("priceGraphView.start")
+                cdp=context.new_cdp_session(page)
+                def touch(kind,x=0,y=0):
+                    cdp.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":[] if kind=="touchEnd" else [{"x":x,"y":y,"id":1}]})
+                touch("touchStart",x,y)
+                touch("touchMove",x-20,y)
+                first=app.evaluate("priceGraphView.start")
+                touch("touchMove",x-60,y)
+                second=app.evaluate("priceGraphView.start")
+                touch("touchEnd")
+                assert before<first<second,(before,first,second)
+                touch("touchStart",x,y)
+                touch("touchMove",x+25,y)
+                touch("touchEnd")
+                assert app.evaluate("priceGraphView.start")<second
+                touch("touchStart",x,y)
+                touch("touchEnd")
+                assert app.evaluate("priceGraphView.selected") is not None
+                before=app.evaluate("priceGraphView.start")
+                touch("touchStart",x,y)
+                touch("touchMove",x,y-45)
+                touch("touchEnd")
+                assert app.evaluate("priceGraphView.start")==before
+                cdp.detach()
+                app.evaluate("()=>{priceGraphView=null;refresh()}")
             layout("price-analysis")
             # Keep purchase accounting, snapshot and missing-price regression coverage.
             checks=app.evaluate("""()=>{const rr=priceHistory(),old=rows('입고입력').find(x=>x['LOT']==='TEST-2');const snapshot=old['단가']===100;old['정산금액']=200;const due=financeRows('미지급금');const row=due.find(r=>r['LOT']==='TEST-2');return {snapshot,partial:row?.['잔액']===300,unknown:due.some(r=>r['LOT']==='TEST-3'&&r['잔액']===null),freeExcluded:!due.some(r=>r['LOT']==='TEST-4'),weighted:priceStats(rr.filter(r=>r['거래유형']==='매입')).avg===100}}""")
@@ -153,7 +189,7 @@ def run(browser, label, width, height, mobile):
             # Real outbound editor: stock supplier stays unchanged; buyer is separately recorded.
             nav("재고관리","출고입력")
             main.locator('[data-new="출고입력"]').click()
-            for k,v in {"날짜":"2026-11-26","품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"소고기","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":"TEST-2","수량":"1","단위":"kg","거래유형":"매출","판매처":"테스트판매처","단가":"200","세금구분":"면세","정산금액":"50"}.items():
+            for k,v in {"날짜":"2026-11-26","품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"우육","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":"TEST-2","수량":"1","단위":"kg","거래유형":"매출","판매처":"테스트판매처","단가":"200","세금구분":"면세","정산금액":"50"}.items():
                 setfield(k,v)
             form.locator('button[type="submit"]').click()
             expect(frame.locator("#editor")).not_to_be_visible()
