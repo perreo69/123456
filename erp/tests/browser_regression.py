@@ -63,11 +63,12 @@ def run(browser, label, width, height, mobile):
             if el.count():
                 if el.evaluate("(e)=>e.tagName")== "SELECT": el.select_option(label=value)
                 else: el.fill(value)
-        for k,v in {"날짜":"2026-11-20","품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"소고기","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":"TEST-1","수량":"10","단위":"kg"}.items():
+        for k,v in {"날짜":"2026-11-20","품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"우육","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":"TEST-1","수량":"10","단위":"kg"}.items():
             setfield(k,v)
         if field("거래유형").count():
             setfield("거래유형","매입")
             setfield("단가","0")
+            setfield("세금구분","면세")
         page.screenshot(path=str(ART/(label+"-editor.png")))
         box=frame.locator("#editor").bounding_box()
         assert box and box["x"]>=-2 and box["x"]+box["width"]<=width+2, box
@@ -97,49 +98,98 @@ def run(browser, label, width, height, mobile):
         if app.evaluate("typeof parsePrice === 'function'"):
             price=app.evaluate("""()=>({missing:parsePrice('')===null,zero:parsePrice('0')===0,bad:Number.isNaN(parsePrice('-1')),free:priceAmount({'단가':0,'수량':3})===0,unknown:priceAmount({'단가':null,'수량':3})===null,vat:priceAmount({'단가':100,'수량':3,'세금구분':'과세(별도)'})===330})""")
             assert all(price.values()),price
-            # Register a baseline in the UI, then verify auto-fill and explicit blank/zero persistence.
-            nav("기준정보","단가등록")
-            main.locator('[data-new="단가등록"]').click()
-            for k,v in {"날짜":"2026-11-01","거래유형":"매입","거래처":"테스트업체","품목명":"자동검증꽃갈비","원산지":"미국","브랜드":"TEST","단위":"kg","단가":"100","세금구분":"면세"}.items():
-                setfield(k,v)
-            form.locator('button[type="submit"]').click()
-            expect(frame.locator("#editor")).not_to_be_visible()
-            assert page.evaluate("window.testState['단가등록'][0]['단가']")==100
+            # The purchase-only price screen no longer has the retired price-registration menu.
             nav("재고관리","입고입력")
-            def receipt(day, lot, qty, override=None):
+            def receipt(day, lot, qty, price_value):
                 main.locator('[data-new="입고입력"]').click()
-                for k,v in {"날짜":day,"품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"소고기","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":lot,"수량":qty,"단위":"kg","거래유형":"매입"}.items():
+                for k,v in {"날짜":day,"품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"우육","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":lot,"수량":qty,"단위":"kg","거래유형":"매입","세금구분":"면세","단가":price_value}.items():
                     setfield(k,v)
-                expect(field("단가")).to_have_value("100")
-                if override is not None:
-                    setfield("단가",override)
                 form.locator('button[type="submit"]').click()
                 expect(frame.locator("#editor")).not_to_be_visible()
-            receipt("2026-11-23","TEST-2","5")
+            receipt("2026-11-23","TEST-2","5","100")
             receipt("2026-11-24","TEST-3","2","")
             receipt("2026-11-25","TEST-4","2","0")
             actual=page.evaluate("window.testState['입고입력'].slice(-3).map(r=>r['단가'])")
             assert actual==[100,None,0],actual
             nav("기준정보","단가관리")
-            expect(main.locator('[data-price-tab="매입"]')).to_be_visible()
-            expect(main.locator("#listtable")).to_contain_text("무상 거래")
-            expect(main.locator("#listtable")).to_contain_text("미확정")
-            main.locator('[data-price-tab="미확정"]').click()
-            expect(main.locator("#resultcount")).to_contain_text("1")
-            main.locator('[data-price-tab="매입"]').click()
-            main.locator('[data-price-mode="분석"]').click()
-            expect(main.locator("#listtable")).to_contain_text("가중평균 100")
-            expect(main.locator("#listtable")).to_contain_text("확정 거래금액 500원")
+            main.locator('[data-price-detail]').first.click()
+            expect(main.locator(".price-detail")).to_be_visible()
+            expect(main.locator(".price-detail")).to_contain_text("가중평균 단가")
+            main.locator(".price-weighted summary").click()
+            expect(main.locator(".price-weighted")).to_contain_text("100원")
+            main.locator('[data-price-graph]').click()
+            expect(main.locator(".price-chart svg").first).to_be_visible()
+            if mobile:
+                history=main.locator('[data-price-detail-select="history"]')
+                party=main.locator('[data-price-detail-select="party"]')
+                expect(history).to_be_visible()
+                expect(party).to_be_visible()
+                expect(history).to_have_value("0:-1")
+                expect(main.locator('[data-price-detail-direction]')).to_have_count(0)
+                history.select_option(label="오래된 순")
+                expect(history).to_have_value("0:1")
+                dates=main.locator(".price-history-mobile .price-history-sub").all_text_contents()
+                assert dates==sorted(dates),dates
+                history.select_option(label="최신순")
+                dates=main.locator(".price-history-mobile .price-history-sub").all_text_contents()
+                assert dates==sorted(dates,reverse=True),dates
+                history.select_option(label="단가 오름차순")
+                expect(history).to_have_value("4:1")
+                prices=main.locator(".price-history-mobile .stock-mobile-bottom strong").all_text_contents()
+                assert prices[-1]=="—" and prices[0]=="0원",prices
+                party.select_option(label="거래처 내림차순")
+                expect(party).to_have_value("0:-1")
+            else:
+                expect(main.locator('[data-price-detail-select]')).to_have_count(0)
+                header=main.locator('[data-price-detail-sort="history"][data-price-column="날짜"]')
+                expect(header).to_have_attribute("aria-sort","descending")
+                header.click()
+                expect(header).to_have_attribute("aria-sort","ascending")
+                header.click()
+                expect(header).to_have_attribute("aria-sort","descending")
+            # Real touch input on a dense, isolated 101-point graph; no real data changes.
+            if mobile:
+                app.evaluate("""()=>{const el=document.querySelector('.price-chart');priceGraphView=null;el.outerHTML=priceGraph(Array.from({length:101},(_,i)=>({label:new Date(Date.UTC(2026,6,i+1)).toISOString().slice(0,10)+' · TEST',v:1000+i*100})),'TEST','test-touch');priceGraphMount()}""")
+                main.locator('[data-price-zoom="in"]').click()
+                graph=main.locator(".price-graph-scroll")
+                graph.scroll_into_view_if_needed()
+                box=graph.bounding_box()
+                assert box,box
+                x=box["x"]+box["width"]*.72
+                y=box["y"]+box["height"]*.42
+                before=app.evaluate("priceGraphView.start")
+                cdp=context.new_cdp_session(page)
+                def touch(kind,x=0,y=0):
+                    cdp.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":[] if kind=="touchEnd" else [{"x":x,"y":y,"id":1}]})
+                touch("touchStart",x,y)
+                touch("touchMove",x-20,y)
+                first=app.evaluate("priceGraphView.start")
+                touch("touchMove",x-60,y)
+                second=app.evaluate("priceGraphView.start")
+                touch("touchEnd")
+                assert before<first<second,(before,first,second)
+                touch("touchStart",x,y)
+                touch("touchMove",x+25,y)
+                touch("touchEnd")
+                assert app.evaluate("priceGraphView.start")<second
+                touch("touchStart",x,y)
+                touch("touchEnd")
+                assert app.evaluate("priceGraphView.selected") is not None
+                before=app.evaluate("priceGraphView.start")
+                touch("touchStart",x,y)
+                touch("touchMove",x,y-45)
+                touch("touchEnd")
+                assert app.evaluate("priceGraphView.start")==before
+                cdp.detach()
+                app.evaluate("()=>{priceGraphView=null;refresh()}")
             layout("price-analysis")
-            main.locator('[data-price-bucket="월별"]').click()
-            expect(main.locator("#listtable svg").first).to_be_visible()
-            # Validate historical snapshot, partial payment, and supplier vs buyer identity.
-            checks=app.evaluate("""()=>{const rr=priceHistory(),old=rows('입고입력').find(x=>x['LOT']==='TEST-2');const m=rows('단가등록')[0];m['단가']=999;const snapshot=old['단가']===100;old['정산금액']=200;const due=financeRows('미지급금');const row=due.find(r=>r['LOT']==='TEST-2');return {snapshot,partial:row?.['잔액']===300,unknown:due.some(r=>r['LOT']==='TEST-3'&&r['잔액']===null),freeExcluded:!due.some(r=>r['LOT']==='TEST-4'),weighted:priceStats(rr.filter(r=>r['거래유형']==='매입')).avg===100}}""")
+            # Keep purchase accounting, snapshot and missing-price regression coverage.
+            checks=app.evaluate("""()=>{const rr=priceHistory(),old=rows('입고입력').find(x=>x['LOT']==='TEST-2');const snapshot=old['단가']===100;old['정산금액']=200;const due=financeRows('미지급금');const row=due.find(r=>r['LOT']==='TEST-2');return {snapshot,partial:row?.['잔액']===300,unknown:due.some(r=>r['LOT']==='TEST-3'&&r['잔액']===null),freeExcluded:!due.some(r=>r['LOT']==='TEST-4'),weighted:priceStats(rr.filter(r=>r['거래유형']==='매입')).avg===100}}""")
             assert all(checks.values()),checks
             # Real outbound editor: stock supplier stays unchanged; buyer is separately recorded.
             nav("재고관리","출고입력")
             main.locator('[data-new="출고입력"]').click()
-            for k,v in {"날짜":"2026-11-26","품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"소고기","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":"TEST-2","수량":"1","단위":"kg","거래유형":"매출","판매처":"테스트판매처","단가":"200","세금구분":"면세","정산금액":"50"}.items():
+            for k,v in {"날짜":"2026-11-26","품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"우육","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":"TEST-2","수량":"1","단위":"kg","거래유형":"매출","판매처":"테스트판매처","단가":"200","세금구분":"면세","정산금액":"50"}.items():
                 setfield(k,v)
             form.locator('button[type="submit"]').click()
             expect(frame.locator("#editor")).not_to_be_visible()
