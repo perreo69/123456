@@ -76,3 +76,48 @@ jobs:
           else:
               raise SystemExit('Deployed file comparison failed')
           PY
+  deployment-status:
+    # Publish a commit status only for ChatGPT ERP changes on main.
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [browser-regression, deployed-file-check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - name: Record verified deployment result on exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.sha }}
+          BROWSER_RESULT: ${{ needs.browser-regression.result }}
+          DEPLOY_RESULT: ${{ needs.deployed-file-check.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          state=failure
+          description="ERP browser or public-file verification did not pass"
+          if [ "$BROWSER_RESULT" = success ] && [ "$DEPLOY_RESULT" = success ]; then
+            state=success
+            description="ERP PC/mobile tests and both public file hashes match"
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$TARGET_SHA" \
+            -f state="$state" -f context="chatgpt-erp/deployment" \
+            -f description="$description" -f target_url="$RUN_URL"
+  status-readback-probe:
+    # A PR probe is deliberately not a deployment success signal.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: browser-regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - name: Test commit-status reporting on PR head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$TARGET_SHA" \
+            -f state=success -f context="chatgpt-erp/status-readback-probe" \
+            -f description="Commit status reporting test only; not deployed" \
+            -f target_url="$RUN_URL"
