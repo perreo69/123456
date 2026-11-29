@@ -68,6 +68,13 @@ def run(browser, label, width, height, mobile):
         frame.locator("#rangeCancel").click()
         dates=app.evaluate("""()=>{from='2026-11-01';to='2026-11-30';const ok=match({'날짜':'2026-11-20'})&&!match({'날짜':''})&&!match({'날짜':'2026-02-31'});from=to='';return ok}""")
         assert dates
+        assert app.evaluate("()=>searchIncludes('참선우','ㅊㅅㅇ')&&searchIncludes('참선우','선')&&!searchIncludes('참선우','ㄱㄱㄱ')")
+        main.locator("#filterbtn").click()
+        expect(frame.locator("#addcondition")).to_have_count(0)
+        frame.locator('[data-addfield="품목명"]').click()
+        expect(frame.locator('[data-addfield="품목명"]')).to_have_count(0)
+        expect(frame.locator("#conditionrows .condition")).to_have_count(1)
+        frame.locator("#closefilter").click()
         main.locator('[data-new="입고입력"]').click()
         expect(frame.locator("#editor")).to_be_visible()
         form=frame.locator("#editorform")
@@ -108,10 +115,13 @@ def run(browser, label, width, height, mobile):
         assert result["edit"] and result["seq"] and result["registered"],result
         safety=app.evaluate("""()=>{const r=rows('입고입력')[0],snapshot=JSON.stringify(data),old=structuredClone(data);try{r['소비기한']='2027-01-01';const after=JSON.stringify(data);const conflict=saveEvent('입고입력',{...r,'소비기한':'2027-02-01'});const rejected=!conflict&&JSON.stringify(data)===after;const preview=dashboardStockPreview();return {rejected,preview:preview.includes('자동검증꽃갈비')&&preview.includes('8 kg')}}finally{data=old;if(JSON.stringify(data)!==snapshot)throw Error('fixture restore failed')}}""")
         assert all(safety.values()),safety
+        storage=app.evaluate("""()=>{const old=data,before=JSON.stringify(data);try{data=structuredClone(data);const r={...rows('입고입력')[0],'품목명':'보관조건검증소스','분류':'부재료','하위분류':'소스','LOT':'STORAGE-1','보관조건':'실온','보관상태':'냉장','창고':'냉장고','수량':5,'날짜':'2026-11-23'};const accepted=saveEvent('입고입력',r);const item=inventory().find(x=>x['LOT']==='STORAGE-1');const conflict=saveEvent('입고입력',{...r,'보관조건':'냉동'});const move={...item,'날짜':'2026-11-24','구분':'기타 이동','출발상태':'냉장','도착상태':'실온','출발창고':'냉장고','도착창고':'실온','수량':2};const moved=saveEvent('이동입력',move);const left=inventory().filter(x=>x['LOT']==='STORAGE-1');return {accepted,condition:item?.['보관조건']==='실온'&&item?.['창고']==='냉장고',reject:!conflict,moved,preserved:left.length===2&&left.every(x=>x['보관조건']==='실온')&&left.reduce((a,x)=>a+x['수량'],0)===5,columns:defaultColumns('재고현황').length===11&&cfg['재고현황'].includes('보관조건')}}finally{data=old;if(JSON.stringify(data)!==before)throw Error('fixture restore failed')}}""")
+        assert all(storage.values()),storage
         app.evaluate("go('대시보드')")
         expect(main.locator(".diet-stock-preview")).to_contain_text("8 kg")
         app.evaluate("go('매입관리')")
         expect(main.locator('[data-new="매입관리"]')).to_have_count(0)
+        assert app.evaluate("viewValue({상태:'미정산'},'상태','미지급금')==='미정산 · 별도 자료'")
         assert app.evaluate("()=>{openEditor('매입관리');return !$('editor').open}")
         # Raw-meat PC presentation uses Excel names and measured widths only.
         saved_before=page.evaluate("JSON.stringify(window.testState)")
@@ -119,6 +129,7 @@ def run(browser, label, width, height, mobile):
         if mobile:
             expect(main.locator("table.raw-meat-fit")).to_have_count(0)
             expect(main.locator("#mobileStockList .stock-mobile-item")).to_have_count(2)
+            expect(main.locator("#mobileStockList .diet-stock-total")).to_have_text("합계 8 kg")
         else:
             meat_table=main.locator("table.raw-meat-fit")
             expect(meat_table).to_be_visible()
@@ -143,6 +154,11 @@ def run(browser, label, width, height, mobile):
         assert page.evaluate("JSON.stringify(window.testState)")==saved_before
         nav("재고관리","입출고내역")
         layout("transactions")
+        app.evaluate("go('일정관리')")
+        main.locator("#workNew").click()
+        expect(frame.locator("#workScope")).not_to_be_visible()
+        assert app.evaluate("document.getElementById('workScope').value")== "개인"
+        frame.locator("#workCancel").click()
         # Price module tests run when that feature exists, not on the pre-feature baseline.
         if app.evaluate("typeof parsePrice === 'function'"):
             price=app.evaluate("""()=>({missing:parsePrice('')===null,zero:parsePrice('0')===0,bad:Number.isNaN(parsePrice('-1')),free:priceAmount({'단가':0,'수량':3})===0,unknown:priceAmount({'단가':null,'수량':3})===null,vat:priceAmount({'단가':100,'수량':3,'세금구분':'과세(별도)'})===330})""")
