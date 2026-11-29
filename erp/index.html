@@ -140,7 +140,41 @@ function saveNext(state){
  }catch(e){blockSave();return false}
 }
 async function workRequest(action,payload={}){if(!session?.user||shell.hidden)throw Error('로그인이 필요합니다.');const ticket=epoch;const {data,error}=await db.rpc('erp_next_work',{p_action:action,p_payload:payload});if(ticket!==epoch)throw Error('로그인 상태가 변경되었습니다.');if(error)throw Error('업무 처리 실패 · 다시 확인해 주세요.');return data;}
-window.erpNextHost={work:workRequest,ready:()=>Boolean(session?.user&&!blocked&&!shell.hidden),initial:()=>combine(),actor:currentActor,save:saveNext,account:()=>$('changePw').click(),refresh:()=>$('refresh').click(),logout:()=>$('logout').click()};
+
+/* QC only: dedicated records and private original evidence, outside company JSON. */
+async function qcRequest(action,payload={}){
+ if(!session?.user||shell.hidden||blocked)throw Error('로그인이 필요합니다.');
+ const ticket=epoch,uid=session.user.id,table='erp_next_qc_events',bucket='erp-next-qc-evidence';
+ const check=()=>{if(ticket!==epoch||session?.user?.id!==uid||shell.hidden||blocked)throw Error('로그인 상태가 변경되었습니다.')};
+ const unwrap=r=>{check();if(r.error)throw Error(r.error.code==='23505'?'다른 담당자가 먼저 기록했습니다. 새로고침 후 다시 확인하세요.':'품질관리 저장소 요청 실패: '+String(r.error.message||'오류').slice(0,160));return r.data};
+ if(action==='list'){
+  const result=await db.from(table).select('*').order('created_at',{ascending:false}).order('id',{ascending:false}).range(0,999);
+  const items=unwrap(result)||[];return {items,limited:items.length===1000};
+ }
+ if(action==='history')return unwrap(await db.from(table).select('*').eq('thread_id',payload.thread).order('created_at',{ascending:true}));
+ if(action==='save'){
+  const row=payload.row;if(!row||!row.id)throw Error('기록을 확인하세요.');
+  const result=await db.from(table).insert(row).select('*').single();check();
+  if(!result.error)return result.data;
+  // Recover a lost acknowledgement without duplicating an immutable event.
+  const old=await db.from(table).select('*').eq('id',row.id).maybeSingle();check();
+  if(!old.error&&old.data&&old.data.created_by===uid&&old.data.thread_id===row.thread_id&&old.data.kind===row.kind&&old.data.previous_id===(row.previous_id||null)){
+    const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
+    if(JSON.stringify(stable(old.data.payload))===JSON.stringify(stable(row.payload)))return old.data;
+  }
+  return unwrap(result);
+ }
+ if(action==='upload'){
+  const file=payload.file,path=payload.path;
+  if(!file||!['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type)||file.size<1||file.size>5*1024*1024||typeof path!=='string'||!path.startsWith(uid+'/')||!/^[-0-9a-f]{36}\/[-0-9a-f]{36}\.(jpg|png|webp|pdf)$/.test(path))throw Error('JPEG·PNG·WebP·PDF 원본 5MB 이하만 첨부할 수 있습니다.');
+  const result=await db.storage.from(bucket).upload(path,file,{upsert:false,contentType:file.type});check();
+  if(result.error){const old=await db.storage.from(bucket).download(path);check();if(old.error||!old.data)throw Error('원본 첨부 실패 · 파일을 다시 확인하세요.');const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer()))).join(',');if(await hash(old.data)!==await hash(file))throw Error('원본 파일 충돌 · 새 기록으로 다시 시도하세요.');check()}
+  return {path,name:file.name,size:file.size,type:file.type};
+ }
+ if(action==='download'){const path=String(payload.path||'');if(!/^[-0-9a-f]{36}\/[-0-9a-f]{36}\.(jpg|png|webp|pdf)$/.test(path))throw Error('첨부 경로 오류');return unwrap(await db.storage.from(bucket).download(path))}
+ throw Error('지원하지 않는 품질관리 요청');
+}
+window.erpNextHost={qc:qcRequest,work:workRequest,ready:()=>Boolean(session?.user&&!blocked&&!shell.hidden),initial:()=>combine(),actor:currentActor,save:saveNext,account:()=>$('changePw').click(),refresh:()=>$('refresh').click(),logout:()=>$('logout').click()};
 async function sync(){
  if(!session||loading||polling||blocked||shell.hidden)return;polling=true;const ticket=epoch,uid=session.user.id;
  try{

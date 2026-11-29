@@ -10,8 +10,8 @@ ART.mkdir(parents=True, exist_ok=True)
 SOURCE = APP.read_text(encoding="utf-8")
 ORIGIN = "http://erp-test.invalid"
 HOST = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0;display:block}</style></head><body><script>
-window.testState={};window.testSaves=0;window.testReject=false;
-window.erpNextHost={ready:()=>true,initial:()=>structuredClone(window.testState),actor:()=>({id:'test-only',name:'테스트',admin:true}),save:s=>{if(window.testReject)return false;window.testState=structuredClone(s);window.testSaves++;return true},work:async()=>({staff:[],messages:[]}),account:()=>{},refresh:()=>{},logout:()=>{}};
+window.testState={};window.testSaves=0;window.testReject=false;window.testQc=[];window.testQcFiles=new Map();
+window.erpNextHost={ready:()=>true,initial:()=>structuredClone(window.testState),actor:()=>({id:'test-only',name:'테스트',admin:true}),save:s=>{if(window.testReject)return false;window.testState=structuredClone(s);window.testSaves++;return true},qc:async(action,p)=>{if(action==='list')return {items:structuredClone(window.testQc),limited:false};if(action==='history')return structuredClone(window.testQc.filter(r=>r.thread_id===p.thread));if(action==='upload'){window.testQcFiles.set(p.path,p.file);return {path:p.path,name:p.file.name,size:p.file.size,type:p.file.type}}if(action==='download')return window.testQcFiles.get(p.path);if(action==='save'){const r=structuredClone(p.row);if(window.testQc.some(x=>x.id===r.id||r.previous_id&&x.previous_id===r.previous_id))throw Error('QC conflict');Object.assign(r,{created_by:'test-only',actor_name:'테스트',created_at:new Date().toISOString()});window.testQc.unshift(r);return structuredClone(r)}throw Error('unknown QC action')},work:async()=>({staff:[],messages:[]}),account:()=>{},refresh:()=>{},logout:()=>{}};
 </script><iframe src="/erp-next/operating.html"></iframe></body></html>"""
 def run(browser, label, width, height, mobile):
     context = browser.new_context(viewport={"width":width,"height":height}, is_mobile=mobile, has_touch=mobile, device_scale_factor=1)
@@ -391,6 +391,80 @@ def run(browser, label, width, height, mobile):
             expect(main.locator("[data-period='all']")).to_have_attribute("aria-pressed","true")
             layout("profit-"+("raw" if p=="수익성" else "materials"))
         print(label+": raw-meat contribution, material-use estimate, missing/zero/ambiguous cost, VAT, linked trade and period checks passed",flush=True)
+        # QC uses its own authenticated mock store, not the company snapshot.
+        original_qc_state=page.evaluate("JSON.stringify(window.testState)")
+        original_qc_calc=app.evaluate("()=>JSON.stringify([inventory(),financeRows('매입관리'),financeRows('매출관리'),profitSnapshot('2026-11-01','2026-11-30')])")
+        app.evaluate("go('품질현황')")
+        expect(main.locator(".qc-metrics")).to_be_visible()
+        expect(main.locator(".qc-metrics")).to_contain_text("기준·기록 확인 필요")
+        expect(main.locator(".qc-alerts")).to_contain_text("관리기준 미설정")
+        layout("qc-dashboard")
+        qc_logic=app.evaluate("""()=>{const t=qcTransport('2026-11-29 23:55, -20.5\\n2026-11-30 00:05, -17.1','2026-11-30'),bad=qcTransport('09:30, -20\\n08:30, -18\\nbad','2026-11-30');const p={date:'2026-11-30',time:'08:00',value:'-18',unit:'℃',rule:{payload:{active:true,lower:'',upper:'-18',unit:'℃'}}};return {points:t.points.length===2&&t.min===-20.5&&t.max===-17.1,errors:bad.errors.length===2,unknown:!qcAssessment({},'temperature').pass,within:qcAssessment(p,'temperature').pass,exceeded:qcAssessment({...p,value:'-17.9'},'temperature').state==='한계기준 이탈',unit:!qcAssessment({...p,unit:'kg'},'temperature').pass,untimed:!qcAssessment({...p,time:''},'temperature').pass}}""")
+        assert all(qc_logic.values()),qc_logic
+        app.evaluate("go('온도관리')")
+        expect(main.locator("#qcList")).to_be_visible()
+        main.locator('[data-qc="rules"]').click()
+        frame.locator('#qcRuleDialog [data-qc="ruleNew"]').click()
+        editor=frame.locator("#qcEditor")
+        expect(editor).to_be_visible()
+        for key,value in {"name":"냉동고 테스트","reference":"격리 테스트 기준서","unit":"℃","upper":"-18","note":"테스트 수치, 실제 기준 아님"}.items():
+            editor.locator('[name="'+key+'"]').fill(value)
+        editor.locator('[name="frequency"]').select_option("day")
+        editor.locator('[name="confirm"]').check()
+        editor.locator('button[type="submit"]').click()
+        expect(editor).not_to_be_visible()
+        expect(main.locator("#qcList")).to_be_visible()
+        main.locator('[data-qc="new"]').click()
+        expect(editor).to_be_visible()
+        for key,value in {"time":"08:00","target":"냉동고 테스트 기록","value":"-20","unit":"℃","note":"가상 측정"}.items():
+            editor.locator('[name="'+key+'"]').fill(value)
+        editor.locator('[name="rule"]').select_option(index=1)
+        editor.locator('input[type=file]#qcEvidence').set_input_files({"name":"test-evidence.png","mimeType":"image/png","buffer":bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000000020001e221bc330000000049454e44ae426082")})
+        b=editor.bounding_box()
+        assert b and b["x"]>=-2 and b["x"]+b["width"]<=width+2 and b["y"]>=-2 and b["y"]+b["height"]<=height+2,(label,b)
+        layout("qc-editor")
+        editor.locator('button[type="submit"]').click()
+        expect(editor).not_to_be_visible()
+        expect(main.locator("#qcList")).to_contain_text("냉동고 테스트 기록")
+        main.locator('[data-qc="review"]').first.click()
+        editor.locator('[name="decision"]').select_option("적합")
+        editor.locator('[name="reviewNote"]').fill("가상 확인")
+        editor.locator('button[type="submit"]').click()
+        expect(editor).not_to_be_visible()
+        expect(main.locator("#qcList")).to_contain_text("적합")
+        main.locator('[data-qc="detail"]').first.click()
+        expect(frame.locator("#qcDetail #qcHistory")).to_contain_text("최초 등록")
+        expect(frame.locator("#qcDetail #qcHistory")).to_contain_text("담당자 확인")
+        frame.locator("#qcDetail [data-qc-close]").click()
+        app.evaluate("go('입고검수')")
+        expect(main.locator("#qcList")).to_be_visible()
+        main.locator('[data-period="all"]').click()
+        expect(main.locator(".qc-pending-row").first).to_be_visible()
+        main.locator('[data-qc="receipt"]').first.click()
+        expect(editor).to_be_visible()
+        editor.locator('[name="target"]').fill("테스트 입고 차량")
+        editor.locator('[name="time"]').fill("09:00")
+        editor.locator('[name="transport"]').fill("07:00, -20.5\n08:00, -19")
+        editor.locator("#qcAnalyze").click()
+        expect(editor.locator("#qcAnalysis")).to_contain_text("최저 -20.5℃")
+        editor.locator('button[type="submit"]').click()
+        expect(editor).not_to_be_visible()
+        expect(main.locator("#qcList")).to_contain_text("테스트 입고 차량")
+        main.locator('[data-qc="review"]').first.click()
+        assert editor.locator('[name="decision"] option[value="적합"]').count()==0
+        editor.locator('[name="reviewNote"]').fill("기준 미설정 확인")
+        editor.locator('button[type="submit"]').click()
+        expect(editor).not_to_be_visible()
+        main.locator('[data-qc="void"]').first.click()
+        editor.locator('[name="reason"]').fill("가상 취소 검증")
+        editor.locator('button[type="submit"]').click()
+        expect(editor).not_to_be_visible()
+        expect(main.locator("#qcList")).to_contain_text("정정 취소")
+        assert page.evaluate("JSON.stringify(window.testState)")==original_qc_state
+        assert app.evaluate("()=>JSON.stringify([inventory(),financeRows('매입관리'),financeRows('매출관리'),profitSnapshot('2026-11-01','2026-11-30')])")==original_qc_calc
+        assert page.evaluate("window.testQc.length")==6
+        assert page.evaluate("window.testQcFiles.size")==1
+        print(label+": QC independent records, rule/temperature, receipt linkage, evidence, confirmation, cancellation and unchanged stock/finance passed",flush=True)
         # Audit every active screen using the same local helper modules and injected
         # mobile UI styles as the operating shell, with network and production writes blocked.
         shell_source=(ROOT / "erp" / "index.html").read_text(encoding="utf-8")

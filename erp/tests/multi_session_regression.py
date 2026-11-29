@@ -29,7 +29,11 @@ window.supabase={createClient(url,key,opts){
   onAuthStateChange(fn){listeners.push(fn);return {data:{subscription:{unsubscribe(){}}}}},
   async signOut(){await request('/test-logout','POST',{});session=null;storage.removeItem(sk);for(const f of listeners)f('SIGNED_OUT',null);return {error:null}}
  };
- return {auth,from(table){let fields='',filter='';const q={select(v){fields=v;return q},eq(k,v){filter=v;return q},single(){return request('/test-read?table='+encodeURIComponent(table)+'&fields='+encodeURIComponent(fields)+'&filter='+encodeURIComponent(filter))},maybeSingle(){return q.single()}};return q},
+ return {auth,from(table){
+ if(table==='erp_next_qc_events'){
+  let filter='',inserted=null;const q={select(){return q},insert(v){inserted=v;return q},eq(k,v){filter=k+'='+v;return q},order(){return q},range(){return request('/test-qc?filter='+encodeURIComponent(filter))},single(){return inserted?request('/test-qc','POST',inserted):request('/test-qc?filter='+encodeURIComponent(filter))},maybeSingle(){return q.single()},then(resolve,reject){return request('/test-qc?filter='+encodeURIComponent(filter)).then(resolve,reject)}};return q;
+ }
+ let fields='',filter='';const q={select(v){fields=v;return q},eq(k,v){filter=v;return q},single(){return request('/test-read?table='+encodeURIComponent(table)+'&fields='+encodeURIComponent(fields)+'&filter='+encodeURIComponent(filter))},maybeSingle(){return q.single()}};return q},
  rpc(name,args){return request('/test-rpc/'+name,'POST',args)},removeChannel(){},channel(){return {on(){return this},subscribe(){return this}}}};
 }};
 """
@@ -46,6 +50,7 @@ class State:
         self.fail_next={}
         self.logins=set()
         self.passwords={}
+        self.qc=[]
         for i in range(1,11):
             name=f"erp-test-{i:02}"
             uid=f"test-user-{i:02}"
@@ -62,6 +67,18 @@ class State:
             self.tokens[token]=(row[0],email,row[3])
             self.logins.add(row[0])
         return 200,{"session":{"access_token":token,"user":{"id":row[0],"email":email}}}
+    def qc_save(self,user,p):
+        with self.lock:
+            if any(r["id"]==p["id"] or (p.get("previous_id") and r.get("previous_id")==p["previous_id"]) for r in self.qc):
+                return 409,{"code":"23505","message":"duplicate QC event"}
+            latest=[r for r in self.qc if not any(x.get("previous_id")==r["id"] for x in self.qc)]
+            if p["kind"]=="inspection" and p["payload"].get("status")!="void":
+                keys={x["seq"] for x in p["payload"].get("receipts",[])}
+                if any(r["kind"]=="inspection" and r["thread_id"]!=p["thread_id"] and r["payload"].get("status")!="void" and keys.intersection(x["seq"] for x in r["payload"].get("receipts",[])) for r in latest):
+                    return 409,{"code":"23505","message":"receipt already inspected"}
+            row=CLONE(p);row.update(created_by=user[0],actor_name=user[2],created_at="2026-11-29T10:00:00Z")
+            self.qc.insert(0,row)
+            return 200,CLONE(row)
     def save(self,user,p):
         with self.lock:
             uid=user[0]
@@ -101,10 +118,19 @@ def make_server(state):
                 with state.lock:state.tokens.pop(self.headers.get("Authorization","").removeprefix("Bearer "),None)
                 return self.respond(200,{})
             if path=="/test-rpc/erp_next_work":return self.respond(200,{"staff":[],"messages":[]})
+            if path=="/test-qc":return self.respond(*state.qc_save(user,p))
             return self.respond(404,{"message":"not allowed"})
         def do_GET(self):
             parsed=urlparse(self.path);path=parsed.path
             if path=="/test-sdk.js":return self.respond(200,SDK,"text/javascript")
+            if path=="/test-qc":
+                if not self.user():return self.respond(401,{"message":"login required"})
+                f=parse_qs(parsed.query).get("filter",[""])[0]
+                with state.lock:
+                    if f.startswith("id="):v=next((CLONE(r) for r in state.qc if r["id"]==f[3:]),None)
+                    elif f.startswith("thread_id="):v=[CLONE(r) for r in state.qc if r["thread_id"]==f[10:]]
+                    else:v=CLONE(state.qc)
+                return self.respond(200,v)
             if path=="/test-read":
                 user=self.user()
                 if not user:return self.respond(401,{"message":"login required"})
@@ -201,6 +227,20 @@ async def run(browser):
         assert len({r["_registeredBy"] for r in records})==10
         assert all(await race(range(10),"(x)=>inventory().length===10"))
         print("10-way simultaneous receipt: 1 commit / 9 stale rejects; retries: 10 unique LOTs, sequences and actors",flush=True)
+        # Dedicated QC store uses the real shell bridge. Ten concurrent claims of
+        # one receipt are rejected except one, without a company-state write.
+        qc_before=company();rev_before=state.revision
+        claim="(seq)=>{const id=qcUuid(),r=qcReceiptRows().find(x=>x.seq===seq);return host.qc('save',{row:{id,thread_id:id,previous_id:null,kind:'inspection',payload:{date:r.date,target:'동시검수',status:'draft',receipts:[r],files:[]}}}).then(x=>({ok:true,id:x.id,actor:x.created_by}),()=>({ok:false}))}"
+        qcs=await race(range(10),claim,str(records[0]["_seq"]))
+        assert sum(x["ok"] for x in qcs)==1 and len(state.qc)==1,qcs
+        first=state.qc[0]
+        revise="(r)=>{const id=qcUuid();return host.qc('save',{row:{id,thread_id:r.thread_id,previous_id:r.id,kind:r.kind,payload:{...r.payload,status:'reviewed',decision:'확인',reviewNote:'테스트 확인',reason:'담당자 확인'}}}).then(x=>({ok:true,id:x.id}),()=>({ok:false}))}"
+        reviews=await race([1,7],revise,first)
+        assert sum(x["ok"] for x in reviews)==1 and len(state.qc)==2,reviews
+        list_counts=await race(range(10),"(x)=>host.qc('list').then(r=>r.items.length)")
+        assert list_counts==[2]*10 and company()==qc_before and state.revision==rev_before
+        assert len({r['id'] for r in state.qc})==2
+        print("QC: 10 concurrent receipt claims / one saved; concurrent review / one saved; all accounts see same history; company snapshot and revision unchanged",flush=True)
         # Two sessions withdraw 8 kg from one 10 kg lot. Only one can commit.
         lot=records[0]["LOT"]
         out="(lot)=>{const r={...inventory().find(x=>x.LOT===lot),'날짜':'2026-11-29','구분':'출고','수량':8,'거래유형':'비거래'};const valid=saveEvent('출고입력',r);return {valid,saved:valid&&persist()}}"
