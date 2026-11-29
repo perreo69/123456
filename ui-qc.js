@@ -496,8 +496,8 @@
     var list = uninspected();
     var h = '<div class="toolbar" style="margin-top:2px">' +
       '<div class="search"><input type="text" id="qcInQ" placeholder="로트 · 업체 (초성 ㄱㄹ)"></div>' +
-      '<div class="spacer"></div>' +
       '<span class="tiny muted">미검수 ' + list.length + '로트 · 최근 30일 ' + sm.uninspectedRecent + '</span>' +
+      '<div class="spacer"></div>' +
       '<button class="btn primary sm" data-act="qcInsNew">＋ 입고검수 등록</button></div>';
     h += '<div class="card"><div class="card-h"><h2>미검수 입고 로트</h2><span class="h-sub">여러 LOT을 한 번에 검수합니다</span></div><div class="card-b flush">';
     if (A.isMobile()) {
@@ -892,8 +892,9 @@
       var x = th[t];
       if (x.active && x.active.kind === 'rule') ruleEvents.push(x.active);
     });
-    var h = '<div class="toolbar" style="margin-top:2px"><div class="spacer"></div>' +
+    var h = '<div class="toolbar" style="margin-top:2px">' +
       '<span class="tiny muted">관리기준서 ' + rules.length + '개 · 등록·개정 기록 ' + ruleEvents.length + '건</span>' +
+      '<div class="spacer"></div>' +
       '<button class="btn primary sm" data-act="qcRuleNew">＋ 관리기준 등록 · 개정</button></div>';
     var cols = [
       { k: 'code', t: '기준코드', w: 100, html: function (r) { return '<span class="mono" style="font-size:11.5px">' + esc(r.code) + '</span>'; } },
