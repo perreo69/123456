@@ -396,7 +396,8 @@ def run(browser, label, width, height, mobile):
         original_qc_calc=app.evaluate("()=>JSON.stringify([inventory(),financeRows('매입관리'),financeRows('매출관리'),profitSnapshot('2026-11-01','2026-11-30')])")
         app.evaluate("go('품질현황')")
         expect(main.locator(".qc-metrics")).to_be_visible()
-        expect(main.locator(".qc-metrics")).to_contain_text("기준 미설정")
+        expect(main.locator(".qc-metrics")).to_contain_text("기준·기록 확인 필요")
+        expect(main.locator(".qc-alerts")).to_contain_text("관리기준 미설정")
         layout("qc-dashboard")
         qc_logic=app.evaluate("""()=>{const t=qcTransport('2026-11-29 23:55, -20.5\\n2026-11-30 00:05, -17.1','2026-11-30'),bad=qcTransport('09:30, -20\\n08:30, -18\\nbad','2026-11-30');const p={date:'2026-11-30',time:'08:00',value:'-18',unit:'℃',rule:{payload:{active:true,lower:'',upper:'-18',unit:'℃'}}};return {points:t.points.length===2&&t.min===-20.5&&t.max===-17.1,errors:bad.errors.length===2,unknown:!qcAssessment({},'temperature').pass,within:qcAssessment(p,'temperature').pass,exceeded:qcAssessment({...p,value:'-17.9'},'temperature').state==='한계기준 이탈',unit:!qcAssessment({...p,unit:'kg'},'temperature').pass,untimed:!qcAssessment({...p,time:''},'temperature').pass}}""")
         assert all(qc_logic.values()),qc_logic
