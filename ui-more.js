@@ -288,11 +288,16 @@
     h += '<div class="card"><div class="card-h"><h2>원료육에서 찾기</h2></div><div class="card-b">' +
       '<p class="hint" style="margin:0 0 10px">원료육 로트를 고르면 <b>입고 → 해동 → 어떤 제품 → 어디로 납품</b>이 한 줄로 나옵니다.</p>' +
       '<div id="trRawList" style="max-height:380px;overflow:auto">';
-    var rawList = S.ST.lots.filter(function (l) { return l.fq + l.cq > 0.004 || A.traceRaw(l.dbid).ins.length; }).slice(0, 60);
-    rawList.forEach(function (l) {
-      var tr = A.traceRaw(l.dbid);
+    var rawAll = S.ST.lots.filter(function (l) { return l.fq + l.cq > 0.004 || A.traceRaw(l.dbid).ins.length; })
+      .map(function (l) { return { l: l, tr: A.traceRaw(l.dbid) }; })
+      .sort(function (a, b) { return (b.tr.ins.length + b.tr.thaws.length) - (a.tr.ins.length + a.tr.thaws.length); })
+      .slice(0, 80);
+    var rawList = rawAll;
+    rawList.forEach(function (x) {
+      var l = x.l, tr = x.tr;
       h += '<button class="pick-row" data-act="traceOpen" data-v="raw:' + l.dbid + '"><span class="pr-n">' + esc(l.n) + '</span>' +
-        '<span class="pr-s">' + kgv(l.fq + l.cq) + (tr.uses.length ? ' · 생산 ' + tr.uses.length + '회' : '') + '</span></button>';
+        '<span class="pr-s">' + kgv(l.fq + l.cq) + (tr.ins.length ? ' · 입고 ' + tr.ins.length : ' · 이력 없음') +
+        (tr.uses.length ? ' · 생산 ' + tr.uses.length + '회' : '') + '</span></button>';
     });
     if (!rawList.length) h += '<div class="empty">원료육이 없습니다.</div>';
     h += '</div></div></div></div>';

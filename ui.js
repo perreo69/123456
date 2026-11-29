@@ -181,8 +181,8 @@ window.App = (function () {
     sheetStack.push(h);
     if (opt.mount) try { opt.mount(box, h); } catch (e) { console.error(e); }
     if (!opt.noFocus) {
-      var f = box.querySelector('[autofocus]') || box.querySelector('input,button');
-      if (f) setTimeout(function () { try { f.focus(); } catch (e) { } }, 30);
+      var f = box.querySelector('[autofocus]') || box.querySelector('.sheet-b input, .sheet-b textarea, .sheet-b button');
+      if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) { } }, 40);
     }
     return h;
   }

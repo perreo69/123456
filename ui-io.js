@@ -1067,7 +1067,8 @@
       '<div class="field" style="flex:1;min-width:0"><span>로트</span>' +
       '<button class="selbtn" type="button" data-k="pick"><span class="' + (l ? '' : 'ph') + '" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
       esc(l ? l.n + ' · ' + (l.cq > 0.004 ? '냉장' : '냉동') + ' ' + kgv(l.cq > 0.004 ? l.cq : l.fq) : '로트 고르기') + '</span><span class="cv">바꾸기</span></button></div>' +
-      '<div class="field" style="width:110px"><span>kg</span><input class="inp r" data-f="kg" inputmode="decimal" value="' + esc(x.kg || '') + '"></div>' +
+      '<div class="field" style="width:96px"><span>kg</span><input class="inp r" data-f="kg" inputmode="decimal" value="' + esc(x.kg || '') + '"></div>' +
+      '<div class="field" style="width:106px"><span>단가/kg</span><input class="inp r" data-f="price" inputmode="numeric" value="' + esc(x.price || '') + '"></div>' +
       '<button class="btn sm ghost" type="button" data-k="del" style="height:40px">×</button></div>';
   }
   function prodMatHTML(x, i) {
