@@ -394,7 +394,8 @@ textarea.inp{height:auto;min-height:64px;padding:9px 11px;resize:vertical;line-h
 .combo-row:hover{background:var(--surface-2)}
 .combo-row b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .combo-row span{margin-left:auto;color:var(--mute-2);font-size:11.5px;white-space:nowrap}
-table.tbl tr.band td{display:flex;align-items:baseline;gap:8px}
-table.tbl tr.band td .b-nm{flex:0 0 auto}
-table.tbl tr.band td .b-tot{margin-left:auto}
+table.tbl tr.band td{padding:8px 10px}
+.band-in{display:flex;align-items:baseline;gap:8px;min-width:0}
+.band-in .b-nm{flex:0 0 auto;font-weight:650}
+.band-in .b-tot{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sd-bad{border-color:var(--red) !important;box-shadow:0 0 0 3px var(--red-soft) !important}

@@ -188,14 +188,14 @@
     });
     order.forEach(function (n) {
       var g = items[n];
-      rows.push({ _band: '<span class="b-nm">' + esc(n) + '</span> <span class="muted tiny">' + g.lots.length + '로트</span>' +
-        '<span style="margin-left:auto" class="b-tot">' + kgv(g.q) + (g.v > 0 ? ' · ' + won(g.v) : '') + '</span>' });
+      rows.push({ _band: '<div class="band-in"><span class="b-nm">' + esc(n) + '</span> <span class="muted tiny">' + g.lots.length + '로트</span>' +
+        '<span class="b-tot">' + kgv(g.q) + (g.v > 0 ? ' · ' + won(g.v) : '') + '</span></div>' });
       g.lots.sort(function (a, b) {
         if (so.k) { var av = lotVal(a, so.k), bv = lotVal(b, so.k); if (av !== bv) return (av < bv ? -1 : 1) * so.dir; }
         var ae = a.e || '9999', be = b.e || '9999'; return ae < be ? -1 : 1;
       });
       g.lots.forEach(function (l) {
-        rows.push({ mt: l.mt, o: l.o, v: l.v, b: l.b, i: A.dShort(l.i), e: l.e, fq: l.fq, cq: l.cq, dbid: l.dbid, _cls: 'data', _id: l.dbid });
+        rows.push({ mt: l.mt, o: l.o, v: l.v, b: l.b, i: l.i, e: l.e, fq: l.fq, cq: l.cq, dbid: l.dbid, _cls: 'data', _id: l.dbid });
       });
     });
     var sorted = rows;   /* 띠 구조를 지키려고 정렬은 생략(품목별 합계 큰 순) */

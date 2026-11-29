@@ -75,8 +75,9 @@ window.App = (function () {
   function dShort(d) { return d ? String(d).slice(5).replace('-', '/') : '-'; }
   function dShort2(d) {
     if (!d) return '-';
-    var y = String(d).slice(0, 4);
-    return (y && y !== today().slice(0, 4)) ? y.slice(2) + '.' + String(d).slice(5).replace('-', '.') : String(d).slice(5).replace('-', '/');
+    var t = String(d);
+    if (t.length < 10) return t;
+    return t.slice(2, 4) + '.' + t.slice(5, 7) + '.' + t.slice(8, 10);
   }
   function dKor(d) {
     if (!d) return '-';
