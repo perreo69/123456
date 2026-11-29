@@ -29,6 +29,7 @@ window.App = (function () {
     input: ['입력', '입고 · 해동/이동 · 출고 · 생산완료 네 가지'],
     settle: ['정산', '미수금 · 미지급금 · 매입매출 전표'],
     track: ['LOT 역추적', '완제품 → 원료육 · 해동 · 납품 계보'],
+    more: ['더보기', '관리 메뉴'],
     manage: ['품목 · 거래처', '마스터와 변경이력'],
     settings: ['설정', '계정 · 화면 · 데이터'],
     excel: ['엑셀 가져오기', '입고 명세를 한 번에']
@@ -437,7 +438,6 @@ window.App = (function () {
 
   /* ------------------------------ 라우터 ------------------------------ */
   function go(view, q, opt) {
-    if (view === 'more') view = 'settings';
     if (!VIEWS[view]) view = 'dash';
     S.view = view; S.q[view] = q || '';
     document.body.classList.remove('drawer');
@@ -1028,6 +1028,29 @@ window.App = (function () {
     return '<div class="kpi"><div class="k-lbl"><i class="dot"></i>' + esc(lbl) + '</div>' +
       '<div class="k-val">' + val + '</div><div class="k-sub">' + esc(sub || '') + '</div></div>';
   }
+
+  /* ------------------------------ 화면: 더보기(폰 5번째 탭) ------------------------------ */
+  VIEWS.more = function () {
+    var items = [
+      ['track', '', 'LOT 역추적', '완제품 → 원료육 · 해동 · 납품 계보', 'trace'],
+      ['margin', 'item', '마진 분석', '품목별 · 거래처별 남는 돈', 'chart'],
+      ['manage', 'items', '품목 · 거래처', '품목 1,231 · 거래처 2,355', 'tag'],
+      ['manage', 'audit', '변경이력', '재고 수정 · 정보 수정 기록', 'clock'],
+      ['excel', '', '엑셀 가져오기', '입고 명세를 한 번에', 'xls'],
+      ['settings', '', '설정', '계정 · 자료 현황 · 로그아웃', 'gear']
+    ];
+    var h = '<div class="mlist" style="gap:10px">';
+    items.forEach(function (it) {
+      h += '<button class="mcard" type="button" data-go="' + it[0] + '"' + (it[1] ? ' data-arg="' + it[1] + '"' : '') + ' style="flex-direction:row;align-items:center;gap:12px">' +
+        '<span class="w-ic blue" style="width:36px;height:36px;border-radius:11px">' + icon(it[4]) + '</span>' +
+        '<span style="min-width:0;text-align:left"><b style="display:block;font-size:14.5px;font-weight:650">' + esc(it[2]) + '</b>' +
+        '<span class="tiny muted">' + esc(it[3]) + '</span></span>' +
+        '<span class="muted" style="margin-left:auto;font-size:18px">›</span></button>';
+    });
+    h += '</div>';
+    h += '<p class="hint" style="margin-top:14px">미르스타푸드 ERP v2 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p>';
+    return h;
+  };
 
   /* ------------------------------ 동작 연결 ------------------------------ */
   act('month', function (v) { S.month = v; render(); });
