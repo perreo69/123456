@@ -1,5 +1,5 @@
 """Isolated browser regression tests; never use production credentials or endpoints."""
-import json, os
+import json, os, re
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -281,6 +281,37 @@ def run(browser, label, width, height, mobile):
             expect(main.locator("#resultcount")).to_contain_text("2")
             layout("payables")
             print(label+": price UI and accounting regression passed",flush=True)
+        # Audit every active screen using the same local helper modules and injected
+        # mobile UI styles as the operating shell, with network and production writes blocked.
+        shell_source=(ROOT / "erp" / "index.html").read_text(encoding="utf-8")
+        for style_id in ("erp-mobile-popup-fixed","erp-mobile-sort-ui","erp-mobile-edit-unified"):
+            css=re.search(r'<style id="'+style_id+r'">(.*?)</style>',shell_source,re.S)
+            assert css,style_id
+            app.add_style_tag(content=css.group(1))
+        for module in ("mobile-bottom-nav-v2.js","input-autocomplete.js","flexible-date.js","mobile-stock-compact.js"):
+            app.add_script_tag(content=(ROOT / "erp" / module).read_text(encoding="utf-8"))
+        if mobile:
+            expect(frame.locator("#erpBottomNav")).to_be_visible()
+            app.evaluate("go('재고현황')")
+            expect(main.locator("#mobileStockList .erp-stock-compact-item").first).to_be_visible()
+            expect(main.locator("#mobileStockList .diet-stock-total").first).to_be_visible()
+        persisted=page.evaluate("JSON.stringify(window.testState)")
+        audited=app.evaluate("allPages()")
+        for i,target in enumerate(audited):
+            app.evaluate("(p)=>go(p)",target)
+            expect(main.locator("h1")).to_be_visible()
+            layout("audit-"+str(i).zfill(2))
+            alignment=app.evaluate("""()=>[...document.querySelectorAll('#main .heading h1,#main .heading>button,#main .searchrow,#main .searchrow>button,#main .countrow>.mobile-list-sort')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').map(e=>{const r=e.getBoundingClientRect();return {label:(e.textContent||e.id||e.className).trim().slice(0,80),left:r.left,right:r.right,width:innerWidth}}).filter(x=>x.left<-2||x.right>x.width+2)""")
+            assert not alignment,(label,target,alignment)
+            if main.locator('[data-new]').count():
+                main.locator('[data-new]').first.click()
+                expect(frame.locator("#editor")).to_be_visible()
+                b=frame.locator("#editor").bounding_box()
+                assert b and b["x"]>=-2 and b["x"]+b["width"]<=width+2 and b["y"]>=-2 and b["y"]+b["height"]<=height+2,(label,target,b)
+                frame.locator("#closeEditor").click()
+                expect(frame.locator("#editor")).not_to_be_visible()
+        assert page.evaluate("JSON.stringify(window.testState)")==persisted,"Layout audit changed stored fixture"
+        print(label+": all "+str(len(audited))+" active screens passed viewport and popup checks with operating modules",flush=True)
         assert not errors, errors
         print(label+": browser regression passed", flush=True)
     except Exception:
