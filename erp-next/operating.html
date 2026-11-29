@@ -848,7 +848,7 @@ function corePrepare(p,r,index=-1){
 function physicalCancelReason(p,seq){
  if(!['입고입력','출고입력','이동입력'].includes(p)||!Number.isSafeInteger(seq)||seq<=0)return '거래 기록을 확인하세요.';
  const found=rows(p).filter(r=>r._seq===seq),r=found[0];if(found.length!==1||allTx().filter(x=>x._seq===seq).length!==1||!r.LOT)return 'LOT·등록번호가 불명확합니다.';
- if(p==='입고입력'&&!['기초재고','자체생산'].includes(r['입고구분']))return '공급처 입고 취소는 검수 기록과의 서버 연동 검증 후 지원합니다.';
+ if(p==='입고입력'&&qcLinked().has(String(seq)))return '입고검수에 연결된 기록입니다. 품질관리에서 정정 취소한 후 진행하세요.';
  if(p==='입고입력'&&!r._newLot)return '기존 LOT의 원본이 불명확합니다.';
  if(Number(r['정산금액']||0)!==0||batchPaid('E:'+p+':'+seq)>0)return '정산을 먼저 취소하세요.';
  if(r._tradeId){const t=tradeOf(r._tradeId);if(!t||Number(t['정산금액']||0)!==0||settlementFloor(t)>0)return '연결 거래와 정산을 먼저 확인하세요.'}
@@ -871,7 +871,7 @@ function openPhysicalCancel(p,seq){
  const reason=physicalCancelReason(p,seq);if(reason){toast(reason);return}
  let d=$('physicalCancelDialog');if(!d){d=document.createElement('dialog');d.id='physicalCancelDialog';document.body.append(d)}
  const r=rows(p).find(x=>x._seq===seq);
- d.innerHTML='<form><div class="dialoghead"><strong>기록 취소</strong><button type="button" class="iconbtn" aria-label="닫기">×</button></div><div class="dialogbody"><p>'+esc([r['날짜'],r['품목명'],r.LOT,fmt(qtyOf(r),unitOf(r))].join(' · '))+'</p><p class="note">잘못 등록한 기록만 취소합니다. 실제 반품·이동은 신규 업무로 처리하세요. 원본은 취소 이력에 보관됩니다.</p><div class="field"><label>취소 사유</label><input name="reason" maxlength="500" required></div><div class="dialogactions"><button type="button">닫기</button><button type="submit" class="primary">기록 취소</button></div></div></form>';
+ d.innerHTML='<form><div class="dialoghead"><strong>기록 취소</strong><button type="button" class="iconbtn" aria-label="닫기">×</button></div><div class="dialogbody"><p>'+esc([r['날짜'],r['품목명'],r.LOT,fmt(qtyOf(r),unitOf(r))].join(' · '))+'</p><p class="note">잘못 등록한 기록만 취소합니다. 실제 반품·이동은 신규 업무로 처리하세요. 원본은 취소 이력에 보관됩니다. 검수에 연결된 입고는 품질관리에서 정정 취소한 후 진행하세요.</p><div class="field"><label>취소 사유</label><input name="reason" maxlength="500" required></div><div class="dialogactions"><button type="button">닫기</button><button type="submit" class="primary">기록 취소</button></div></div></form>';
  d.querySelectorAll('button[type=button]').forEach(b=>b.onclick=()=>d.close());d.querySelector('form').onsubmit=e=>{e.preventDefault();const why=coreTrim(e.target.elements.reason.value);if(!cancelPhysical(p,seq,why)){toast(physicalCancelReason(p,seq)||'취소 사유와 재고를 확인하세요.');return}data['변경이력']=[...rows('변경이력'),{'날짜':today(),'메뉴':p,'작업':'기록 취소','비고':r.LOT+' · '+why}];const saved=persist();d.close();render();toast(saved?'기록 취소 완료':'서버 저장 실패 · 이전 자료 유지')};d.showModal()
 }
 function openPhysicalHistory(){
@@ -1569,12 +1569,13 @@ function csv(){const purchase=page==='단가관리',cols=purchase?['품목명','
 document.addEventListener('click',e=>{const detailHeader=e.target.closest('[data-price-detail-sort]');if(detailHeader&&page==='단가관리'){if(priceDetailSetSort(detailHeader.dataset.priceDetailSort,detailHeader.dataset.priceColumn,true))refresh();return}const b=e.target.closest('button');const el=e.target.closest('[data-sort]');if(el&&page!=='대시보드'){const c=el.dataset.sort;sortDir=sortCol===c?-sortDir:page==='단가관리'?priceSummarySortDirection(c):1;sortCol=c;refresh();return}if(!b)return;const d=b.dataset;if(d.physicalCancel){openPhysicalCancel(d.physicalCancel,Number(d.physicalSeq));return}if(d.physicalHistory!==undefined){openPhysicalHistory();return}if(d.stockAdjust!==undefined){openStockAdjustment();return}if(d.coreTraceSearch!==undefined){openCoreTraceSearch();return}if(d.coreTrace){$('coreTraceSearch')?.close();openCoreTrace(d.coreTrace);return}if(d.coreTradeFill){const t=tradeOf(d.coreTradeFill);if(t){openEditor(t.kind==='매입'?'입고입력':'출고입력');$('coreTrade').value=t.id;$('coreTrade').dispatchEvent(new Event('change'));const q=$('fields').querySelector('[name="수량"]');if(q)q.value=rounded(kg(qtyOf(t))-tradeQuantity(t));}return}if(d.coreSettle){openCoreSettlement(d.coreSettle);return}if(d.coreTradeNew){openCoreTrade(d.coreTradeNew);return}if(d.coreTradeEdit){const t=tradeOf(d.coreTradeEdit);if(t)openCoreTrade(t.kind,t);return}if(handlePriceClick(b)||handlePersonalWork(b))return;if(b.id==='bulkItems'){openBulk();return}if(d.undoBulk){const reason=bulkUndoReason(bulkBatches()[d.undoBulk]);if(reason){toast(reason);return}if(!confirm('이 일괄등록 건의 품목만 취소할까요?'))return;const result=undoBulk(d.undoBulk);if(!result.ok){toast(result.reason);return}renderBulkHistory();render();toast('일괄등록 취소 완료');return}if(d.thaw){openThaw(d.thaw);return}if(d.stock!==undefined){go('재고현황',{category:d.stock,warehouse:d.warehouse||''});return}if(d.toggleStock){stockExpanded=!stockExpanded;nav();return}if(d.toggleMeat){meatExpanded=!meatExpanded;nav();return}if(d.catAction){categoryAction(d.catAction,Number(d.catIndex),Number(d.subIndex));return}if(d.page){go(d.page);return}if(d.group){if(d.group==='홈'){go('대시보드');return}openGroups.has(d.group)?openGroups.delete(d.group):openGroups.add(d.group);nav();return}if(d.new){openEditor(d.new);return}if(d.edit!==undefined){const r=rows(page)[+d.edit],t=tradeOf(r?._tradeId);if(t&&pricePages.includes(page))openCoreTrade(t.kind,t);else openEditor(page,+d.edit);return}if(d.addfield){addCondition(d.addfield);return}if(d.remove!==undefined){draft.splice(+d.remove,1);drawFilter();return}if(d.removeChip!==undefined){conditions.splice(+d.removeChip,1);refresh();return}if(d.period){if(!hasPeriod(page))return;if(d.period==='custom'){openRange();return}const r=periodPreset(d.period,today());if(r)applyRange(r[0],r[1]);return}switch(b.id){case'hamb':$('sidebar').classList.toggle('shown');$('navscrim').hidden=!$('sidebar').classList.contains('shown');break;case'notice':go('알림내역');break;case'profile':go('환경설정');break;case'filterbtn':$('filterpanel').hidden?showFilter():closeFilter();break;case'closefilter':closeFilter();break;case'addcondition':addCondition();break;case'filterreset':draft=[];drawFilter();break;case'applyfilter':applyFilter();break;case'searchsubmit':$('search').blur();refresh();break;case'reset':query='';conditions=[];from='';to='';sortCol='';render();break;case'csv':csv();break;case'mobileSortDirection':if(sortCol){sortDir=-sortDir;refresh()}break;case'closeEditor':case'cancelEditor':$('editor').close();break;case'clearLocal':break}});
 /* Conservative retry only for one append-only, independent physical operation. */
 function erpStable(v){return JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x)}
-function erpAppendDiff(base,next){
+function erpAppendDiff(base,next,serverNormalized=false){
+ const stableRow=r=>serverNormalized&&r&&typeof r==='object'&&!Array.isArray(r)?erpStable(Object.fromEntries(Object.entries(r).filter(([k])=>!['_registeredAt','_registeredBy','_registeredByName','_modifiedAt','_modifiedBy','_modifiedByName'].includes(k)))):erpStable(r);
  const keys=new Set(['입고입력','출고입력','이동입력','변경이력']),out={};
  for(const k of new Set([...Object.keys(base),...Object.keys(next)])){
   if(!keys.has(k)){if(erpStable(base[k])!==erpStable(next[k]))return null;continue}
   const a=base[k]??[],b=next[k]??[];if(!Array.isArray(a)||!Array.isArray(b)||b.length<a.length)return null;
-  if(a.some((r,i)=>erpStable(r)!==erpStable(b[i])))return null;out[k]=b.slice(a.length);
+  if(a.some((r,i)=>stableRow(r)!==stableRow(b[i])))return null;out[k]=b.slice(a.length);
  }
  return out
 }
@@ -1586,7 +1587,7 @@ window.erpRebaseState=function(base,candidate,latest){
  const before=data,oldCommitted=committedState;
  try{
   if(!base||!candidate||!latest)return null;
-  const a=erpAppendDiff(base,candidate),b=erpAppendDiff(base,latest);if(!a||!b)return null;
+  const a=erpAppendDiff(base,candidate),b=erpAppendDiff(base,latest,true);if(!a||!b)return null;
   const pages=['입고입력','출고입력','이동입력'],added=diff=>pages.flatMap(p=>(diff[p]||[]).map(r=>({p,r})));
   const pending=added(a),others=added(b),logs=a['변경이력']||[];
   if(pending.length!==1||!others.length||logs.length>1)return null;

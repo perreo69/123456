@@ -344,7 +344,12 @@ def run(browser, label, width, height, mobile):
           const adjust=adjustStock(key,'18.5','실사 차이')&&inventory().find(r=>r.LOT===b.LOT)?.['수량']===18.5&&adjustStock(key,'21','재실사')&&inventory().find(r=>r.LOT===b.LOT)?.['수량']===21&&!adjustStock(key,'-1','오류')&&!adjustStock(key,'22','')&&JSON.stringify(financeRows('매입관리'))===financeBefore&&stockAdjustments().length>=2;
           const zero=adjustStock(key,'0','실사 0')&&!inventory().some(r=>r.LOT===b.LOT)&&adjustStock(key,'2','실사 복원')&&inventory().find(r=>r.LOT===b.LOT)?.['수량']===2;
           const directCancel=cancelDirectSettlement('T:'+t.id,'300','기존 지급 취소')&&!cancelDirectSettlement('T:'+t.id,'1','초과')&&financeRows('미지급금').find(r=>r._tradeRecord===t.id)?.['잔액']===1000;
-          const prior=nextSeq();const canceled=cancelPhysical('출고입력',issue._seq,'생산 연결 차단')===false&&cancelPhysical('입고입력',part._seq,'공급처 QC 차단')===false;
+          const prior=nextSeq(),oldQC=qcEvents;let canceled=false;try{
+          const q={id:'qc-local-check',kind:'inspection',payload:{status:'draft',receipts:[{seq:String(part._seq)}]}};
+          qcEvents=[q];const blocked=cancelPhysical('입고입력',part._seq,'공급처 QC 차단')===false;
+          qcEvents=[q,{id:'qc-local-void',previous_id:q.id,kind:'inspection',payload:{...q.payload,status:'void'}}];
+          canceled=blocked&&cancelPhysical('출고입력',issue._seq,'생산 연결 차단')===false&&cancelPhysical('입고입력',part._seq,'검수 정정 후 입고 취소')&&physicalCancellations().at(-1).original._seq===part._seq&&tradeQuantity(tradeOf(t.id))===0;
+          }finally{qcEvents=oldQC}
           const out={...inventory().find(r=>r.LOT===a.LOT),'날짜':'2026-11-27','구분':'출고','거래유형':'비거래','수량':1};const outOK=saveEvent('출고입력',out),qty=inventory().find(r=>r.LOT===a.LOT)?.['수량'];const physical=outOK&&cancelPhysical('출고입력',out._seq,'가상 출고 취소')&&!cancelPhysical('출고입력',out._seq,'중복')&&inventory().find(r=>r.LOT===a.LOT)?.['수량']===qty+1&&nextSeq()>out._seq&&nextSeq()>prior&&physicalCancellations().at(-1).original._seq===out._seq;
           return {zero,directCancel,canceled,physical,rev,voidTrade,adjust,settled,tooMuch,receipts,moved,separate,issued,made,noReuse,created,linked,excess,counted,directOK,linkedExisting,noDuplicate,clean:replayStock().errors.length===0};
         }finally{data=original;if(JSON.stringify(data)!==copy)throw Error('core fixture changed original state')}}""")
