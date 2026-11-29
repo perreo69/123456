@@ -127,3 +127,12 @@
   .kpis{grid-template-columns:1fr 1fr}
   .kpi .k-val{font-size:17px}
 }
+
+/* v2.1 — QC 탭 6개가 폰에서 글자 깨짐 없이 가로 스크롤 */
+@media (max-width:900px){
+  .toolbar>.seg{max-width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .toolbar>.seg::-webkit-scrollbar{display:none}
+  .toolbar>.seg button{flex:0 0 auto;white-space:nowrap}
+  .qc-reload{display:none}
+  .qc-pick{max-height:200px}
+}

@@ -3,9 +3,10 @@
 
   LD_LIBRARY_PATH=/workspace/tool-results/chromelibs python3 test/v2_smoke.py [URL] [OUT]
 
-· PC 1440 · 1920: 로그인 → 대시보드(돈 흐름 5칸·경고등) → 17개 화면 순회 → 표 정렬 → 시트 열기
+· PC 1440 · 1920: 로그인 → 대시보드(돈 흐름 5칸·경고등) → 24개 화면 순회 → 표 정렬 → 시트 열기
+  + v2.1: 단가추이 그래프 · 소비기한 탭 · QC 6탭 · 거래명세표 미리보기 · 전표별 분할정산 시트 · CSV 내려받기
 · 폰 390: 하단 탭바 · 카드 목록 · 바텀 시트 · 가로 넘침 0
-· JS 오류 0 · 콘솔 오류 0 · 금지어(줄돈/받을돈/유통기한) 0
+· JS 오류 0 · 콘솔 오류 0 · 금지어(줄돈/받을돈/유통기한) 0 — 모두 **읽기 전용**(저장 버튼을 누르지 않는다)
 """
 import json
 import os
@@ -69,8 +70,10 @@ def main():
             chk(over(page) == 0, '가로 넘침 0', over(page))
             page.screenshot(path=os.path.join(OUT, 'PC%dx%d_대시보드.png' % (w, h)))
 
-            views = [('margin', 'item'), ('margin', 'partner'), ('stock', 'raw'), ('stock', 'fp'), ('stock', 'all'),
+            views = [('margin', 'item'), ('margin', 'partner'), ('price', ''), ('expiry', 'all'), ('expiry', 'over'),
+                     ('expiry', 'd7'), ('expiry', 'none'), ('stock', 'raw'), ('stock', 'fp'), ('stock', 'all'),
                      ('input', 'in'), ('settle', 'recv'), ('settle', 'pay'), ('settle', 'voucher'),
+                     ('qc', 'status'), ('qc', 'inspect'), ('qc', 'temp'), ('qc', 'hygiene'), ('qc', 'nc'), ('qc', 'rule'),
                      ('track', ''), ('manage', 'items'), ('manage', 'partners'), ('manage', 'audit'),
                      ('excel', ''), ('settings', '')]
             for g, a in views:
@@ -120,6 +123,46 @@ def main():
             chk(v == '2028-12-31', '단축 날짜 281231 → 2028-12-31', v)
             page.keyboard.press('Escape')
 
+            # v2.1 — 단가추이 그래프 · 명세표 · 분할정산 시트 (전부 읽기 전용)
+            page.evaluate("() => App.go('price', '')")
+            page.wait_for_timeout(400)
+            has_price = page.evaluate("() => (App.priceRows ? App.priceRows().length : 0) > 0")
+            if has_price:
+                page.evaluate("() => App.ACTS.priceOpen(App.priceRows()[0].n)")
+                page.wait_for_timeout(450)
+                chk(page.query_selector('.sheet .chart-svg') is not None, '단가추이 그래프 시트')
+                page.keyboard.press('Escape'); page.wait_for_timeout(200)
+            else:
+                chk(True, '단가추이: 입고 단가 이력 없음(빈 화면 정상)')
+
+            page.evaluate("() => App.go('settle', 'voucher')")
+            page.wait_for_timeout(350)
+            has_v = page.evaluate("() => App.S.ACC.vouchers.length")
+            if has_v:
+                page.evaluate("() => App.openStatement(App.S.ACC.vouchers[0])")
+                page.wait_for_timeout(500)
+                chk('거래명세표' in page.inner_text('.sheet') and '공급자 보관용' in page.inner_text('.sheet'), '거래명세표 2부 미리보기')
+                page.keyboard.press('Escape'); page.wait_for_timeout(200)
+            page.evaluate("() => App.go('settle', 'recv')")
+            page.wait_for_timeout(350)
+            first = page.evaluate("() => (App.aging('sale')[0] || {}).partner || ''")
+            if first:
+                page.evaluate("(p) => App.ACTS.partnerSettle(p)", first)
+                page.wait_for_timeout(450)
+                chk(page.is_visible('.sheet'), '수금 · 전표별 배분 시트')
+                chk('배분 합계' in page.inner_text('.sheet'), '배분 합계 표시')
+                page.keyboard.press('Escape'); page.wait_for_timeout(200)
+
+            # CSV (원료육 재고) — 다운로드만, 저장 없음
+            page.evaluate("() => App.go('stock', 'raw')")
+            page.wait_for_timeout(400)
+            try:
+                with page.expect_download(timeout=6000) as dl:
+                    page.click('[data-act=csv][data-v=stockRaw]')
+                chk(dl.value.suggested_filename.endswith('.csv'), 'CSV 내려받기', dl.value.suggested_filename)
+            except Exception as e:
+                chk(False, 'CSV 내려받기', str(e)[:60])
+
             wd = words(page)
             chk(sum(wd.values()) == 0, '금지어 0 (줄돈·받을돈·유통기한)', wd)
             page.close()
@@ -134,7 +177,8 @@ def main():
         chk(m.is_visible('#tabbar'), '하단 탭바 5칸')
         chk(over(m) == 0, '폰 가로 넘침 0', over(m))
         m.screenshot(path=os.path.join(OUT, '폰390_대시보드.png'))
-        for g, a in (('stock', 'raw'), ('input', 'in'), ('settle', 'recv'), ('track', '')):
+        for g, a in (('stock', 'raw'), ('input', 'in'), ('settle', 'recv'), ('track', ''),
+                     ('price', ''), ('expiry', 'all'), ('qc', 'status'), ('qc', 'inspect')):
             m.evaluate("([g, a]) => App.go(g, a)", [g, a])
             m.wait_for_timeout(350)
             chk(over(m) == 0, '폰 %s/%s 넘침 0' % (g, a), over(m))

@@ -26,6 +26,9 @@ window.App = (function () {
     dash: ['대시보드', '이번 달 돈 흐름과 경고등'],
     margin: ['마진 분석', '품목별 · 거래처별 매출원가와 남는 돈'],
     stock: ['재고', '품목과 로트를 한 줄로 — 클릭해서 작업 · 추적'],
+    expiry: ['소비기한', '경과 · D-7 · D-30 · 기한 미등록을 한 화면에서'],
+    price: ['단가추이', '품목별 최근가 · 평균 · 변동률과 거래처별 비교'],
+    qc: ['품질관리', '입고검수 · 온도·CCP · 위생 · 부적합 · 기준서'],
     input: ['입력', '입고 · 해동/이동 · 출고 · 생산완료 네 가지'],
     settle: ['정산', '미수금 · 미지급금 · 매입매출 전표'],
     track: ['LOT 역추적', '완제품 → 원료육 · 해동 · 납품 계보'],
@@ -227,7 +230,7 @@ window.App = (function () {
           var needle = (q && q.value || '').trim().toLowerCase(), shown = [], i, it;
           for (i = 0; i < items.length && shown.length < 300; i++) {
             it = items[i];
-            if (needle && (it.title + ' ' + (it.sub || '') + ' ' + (it.key || '')).toLowerCase().indexOf(needle) < 0) continue;
+            if (needle && !ERP.textHit(it.title + ' ' + (it.sub || '') + ' ' + (it.key || ''), needle)) continue;
             shown.push([i, it]);
           }
           list.innerHTML = shown.length ? shown.map(function (p) { return rowHTML(p[1], p[0]); }).join('')
@@ -365,12 +368,17 @@ window.App = (function () {
   var NAV = [
     { g: '대표', items: [
       { go: 'dash', t: '대시보드', ic: 'grid' },
-      { go: 'margin', t: '마진 분석', ic: 'chart' }
+      { go: 'margin', t: '마진 분석', ic: 'chart' },
+      { go: 'price', t: '단가추이', ic: 'trend' }
     ] },
     { g: '재고', items: [
       { go: 'stock', arg: 'raw', t: '원료육', ic: 'box', badge: function () { return S.ST.lots.filter(function (l) { return l.fq + l.cq > 0.004; }).length; } },
       { go: 'stock', arg: 'fp', t: '완제품', ic: 'cube', badge: function () { return S.FP.fpLots.filter(function (l) { return l.qty > 0.0005; }).length; } },
-      { go: 'stock', arg: 'all', t: '전체 재고', ic: 'layers' }
+      { go: 'stock', arg: 'all', t: '전체 재고', ic: 'layers' },
+      { go: 'expiry', t: '소비기한', ic: 'clock', badge: function () { return (expBadge() || ''); } }
+    ] },
+    { g: '품질', items: [
+      { go: 'qc', t: '품질관리 · HACCP', ic: 'shield', badge: function () { return qcBadge(); } }
     ] },
     { g: '입력', items: [
       { go: 'input', arg: 'in', t: '입고', ic: 'in' },
@@ -406,9 +414,37 @@ window.App = (function () {
     tag: '<path d="M11 3.5H4.5v6.5L13 19l6.5-6.5z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     xls: '<path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4"/><path d="m9.5 12 5 5M14.5 12l-5 5"/>',
-    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    trend: '<path d="M3.5 17.5 9 11l4 3.5 7.5-8.5"/><path d="M16.5 6h4v4"/>',
+    shield: '<path d="M12 3.5 19.5 6v6.2c0 4.3-3.1 7.5-7.5 8.8-4.4-1.3-7.5-4.5-7.5-8.8V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>'
   };
   function icon(k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (ICON[k] || '') + '</svg>'; }
+  /* 사이드바 배지 — 미검수(최근 30일)·경과/임박 소비기한 */
+  function qcBadge() {
+    try {
+      if (!window.App || !App.QC || !App.QC.ready) return '';
+      var sm = App.QC.summary();
+      if (sm.uninspectedRecent > 0) return '미검수 ' + sm.uninspectedRecent;
+      if (sm.ncOpen > 0) return '부적합 ' + sm.ncOpen;
+      return sm.uninspected ? String(sm.uninspected) : '';
+    } catch (e) { return ''; }
+  }
+  function expBadge() {
+    try {
+      var n = 0;
+      S.ST.lots.forEach(function (l) {
+        if (l.fq + l.cq <= 0.004 || !l.e) return;
+        var d = daysBetween(l.e, today());
+        if (d !== null && d <= 7) n++;
+      });
+      S.FP.fpLots.forEach(function (l) {
+        if (l.qty <= 0.0005 || !l.e) return;
+        var d = daysBetween(l.e, today());
+        if (d !== null && d <= 7) n++;
+      });
+      return n ? String(n) : '';
+    } catch (e) { return ''; }
+  }
   function navRender() {
     var host = $('navHost'); if (!host) return;
     var h = '';
@@ -432,7 +468,9 @@ window.App = (function () {
     var map = { dash: 'dash', stock: 'stock', input: 'input', settle: 'settle' };
     tabs.querySelectorAll('button').forEach(function (b) {
       var g = b.getAttribute('data-go');
-      b.classList.toggle('on', S.view === g || (g === 'more' && ['margin', 'track', 'manage', 'settings', 'excel'].indexOf(S.view) >= 0));
+      b.classList.toggle('on', S.view === g ||
+        (g === 'stock' && S.view === 'expiry') ||
+        (g === 'more' && ['margin', 'track', 'manage', 'settings', 'excel', 'price', 'qc'].indexOf(S.view) >= 0));
     });
   }
 
@@ -499,6 +537,15 @@ window.App = (function () {
       S.booted = true; S.loading = false;
       setLive('실시간', true);
       render();
+      /* QC 기록은 따로 읽는다 — 표가 없으면 이 브라우저 저장으로 떨어진다 */
+      try {
+        if (window.App && App.QC && App.QC.load) {
+          App.QC.load().then(function () {
+            navRender();
+            if (['qc', 'stock', 'expiry', 'dash'].indexOf(S.view) >= 0) render();
+          });
+        }
+      } catch (e) { }
       return true;
     }, function (e) {
       S.loading = false; setLive('연결 끊김', false);
@@ -676,34 +723,77 @@ window.App = (function () {
     return out;
   }
 
-  /* 장기 미수금 · 미지급금 — 전표를 날짜 순으로 놓고 결제를 앞에서부터 채운다 */
-  function aging(type) {
+  /* 장기 미수금 · 미지급금 — 전표별 배분(수동 [[AL]] + FIFO)을 반영해 남은 금액을 센다 */
+  var AL_RE = /\[\[AL:([\s\S]*?)\]\]/;
+  function parseAlloc(note) {
+    var m = AL_RE.exec(String(note || ''));
+    if (!m) return null;
+    try { return JSON.parse(m[1]); } catch (e) { return null; }
+  }
+  function cleanPayNote(note) { return String(note || '').replace(AL_RE, '').replace(/\s+/g, ' ').trim(); }
+  /* 전표 id → 배분된 금액 / 거래처별 선수금(미배분 입금) */
+  function allocMap(type) {
     var want = type === 'sale' ? 'sale' : 'purchase';
     var payType = type === 'sale' ? 'in' : 'out';
-    var byPartner = {}, order = [], i, v, p;
+    var inv = {}, byPartner = {}, i, v, p;
     voucherRows().forEach(function (x) {
       if (x.t !== want) return;
-      if (!byPartner[x.partner]) { byPartner[x.partner] = { partner: x.partner, invoices: [], paid: 0 }; order.push(x.partner); }
-      byPartner[x.partner].invoices.push(x);
+      inv[x.id] = { v: x, alloc: 0 };
+      if (!byPartner[x.partner]) byPartner[x.partner] = [];
+      byPartner[x.partner].push(x);
     });
-    (S.ACC.payments || []).forEach(function (x) {
-      if (x.t !== payType) return;
-      if (!byPartner[x.partner]) return;
-      byPartner[x.partner].paid += Number(x.amount || 0);
+    Object.keys(byPartner).forEach(function (k) {
+      byPartner[k].sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : (a.id - b.id)); });
     });
-    var out = [], t = today();
+    var pays = (S.ACC.payments || []).filter(function (x) { return x.t === payType; });
+    pays.sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : (a.id - b.id)); });
+    var advances = {};
+    pays.forEach(function (pay) {
+      var left = Number(pay.amount || 0);
+      var al = parseAlloc(pay.note);
+      var keepAdv = false;
+      if (al && al.v && al.v.length) {
+        al.v.forEach(function (x) {
+          var rec = inv[x.id];
+          if (!rec || rec.v.partner !== pay.partner) return;
+          var room = Number(rec.v.total || 0) - rec.alloc;
+          var want2 = Math.max(0, Number(x.a) || 0);
+          var a = Math.min(left, want2, room);
+          if (a > 0.5) { rec.alloc += a; left -= a; }
+        });
+      }
+      if (al && al.adv) keepAdv = true;   /* 남은 금액을 선수금으로 두기로 한 정산 */
+      if (left > 0.5 && !keepAdv && byPartner[pay.partner]) {
+        byPartner[pay.partner].forEach(function (x) {
+          if (left <= 0.5) return;
+          var rec = inv[x.id];
+          var room = Number(rec.v.total || 0) - rec.alloc;
+          if (room <= 0.5) return;
+          var a = Math.min(left, room);
+          rec.alloc += a; left -= a;
+        });
+      }
+      advances[pay.partner] = (advances[pay.partner] || 0) + Math.max(0, left);
+    });
+    return { inv: inv, advances: advances, payType: payType };
+  }
+  function aging(type) {
+    var m = allocMap(type);
+    var byPartner = {}, order = [], t = today();
+    Object.keys(m.inv).forEach(function (id) {
+      var rec = m.inv[id], v = rec.v;
+      var rest = Math.round((Number(v.total || 0) - rec.alloc) * 100) / 100;
+      if (rest <= 0.5) return;
+      if (!byPartner[v.partner]) { byPartner[v.partner] = { partner: v.partner, invoices: [], paid: 0 }; order.push(v.partner); }
+      byPartner[v.partner].invoices.push({ id: v.id, d: v.d, total: rest, vtotal: Number(v.total || 0), alloc: rec.alloc, note: v.note, age: daysBetween(t, v.d) });
+    });
+    var out = [];
     order.forEach(function (k) {
-      var L = byPartner[k], left = L.paid, rows = [];
-      L.invoices.sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : 0); });
-      L.invoices.forEach(function (inv) {
-        var amt = Number(inv.total || 0);
-        if (left >= amt) { left -= amt; return; }
-        var rest = amt - left; left = 0;
-        rows.push({ id: inv.id, d: inv.d, total: rest, note: inv.note, age: daysBetween(t, inv.d) });
-      });
-      var tot = 0, old = 0;
+      var L = byPartner[k];
+      L.invoices.sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : a.id - b.id); });
+      var tot = 0, old = 0, rows = L.invoices;
       rows.forEach(function (r) { tot += r.total; if (r.age > 30) old += r.total; });
-      if (tot > 0.5) out.push({ partner: k, total: Math.round(tot), old: Math.round(old), rows: rows });
+      if (tot > 0.5) out.push({ partner: k, total: Math.round(tot), old: Math.round(old), rows: rows, advance: Math.round(m.advances[k] || 0) });
     });
     out.sort(function (a, b) { return b.total - a.total; });
     return out;
@@ -888,7 +978,7 @@ window.App = (function () {
       alerts.length ? '<button class="btn sm ghost" data-act="gostock" data-v="exp">보기</button>' : '');
     warn += wItem('orange', 'doc', '장기 미수금 (30일 초과)',
       recvOld ? won(recvOld) + ' · 전체 미수 ' + won(recvTot) : '30일 넘긴 미수금 없음',
-      recv.length ? esc(recv[0].partner) + ' ' + won(recv[0].total) : '받을 돈이 정리돼 있습니다',
+      recv.length ? esc(recv[0].partner) + ' ' + won(recv[0].total) : '미수금이 정리돼 있습니다',
       recv.length ? '<button class="btn sm ghost" data-act="gosettle" data-v="recv">보기</button>' : '');
     warn += wItem('blue', 'doc', '장기 미지급금 (30일 초과)',
       payOld ? won(payOld) + ' · 전체 미지급 ' + won(payTot) : '30일 넘긴 미지급금 없음',
@@ -898,6 +988,14 @@ window.App = (function () {
       badItems.length ? badItems.length + '개 품목이 원가보다 싸게 팔렸습니다' : (thinItems.length ? thinItems.length + '개 품목 마진율 5% 미만' : '적자 품목 없음'),
       badItems.length ? esc(badItems[0].k) + ' ' + won(badItems[0].margin) : (byItem.length ? '이번 달 판매 ' + byItem.length + '품목' : '이번 달 판매 기록 없음'),
       '<button class="btn sm ghost" data-act="gomargin">분석</button>');
+    var qcSm = null;
+    try { qcSm = (window.App && App.QC && App.QC.ready) ? App.QC.summary() : null; } catch (e) { qcSm = null; }
+    if (qcSm) {
+      warn += wItem(qcSm.uninspectedRecent ? 'purple' : 'green', 'shield', '미검수 입고 · 부적합',
+        '미검수 ' + qcSm.uninspectedRecent + '로트' + (qcSm.ncOpen ? ' · 부적합 미처리 ' + qcSm.ncOpen + '건' : ''),
+        qcSm.unRecent[0] ? esc(qcSm.unRecent[0].lot.n) + ' · ' + dShort2(qcSm.unRecent[0].d) + ' 입고' : '검수 기록이 모두 있습니다',
+        '<button class="btn sm ghost" data-act="goqc">품질관리</button>');
+    }
 
     /* 6개월 막대 */
     var bars = '<div class="months">';
@@ -991,7 +1089,8 @@ window.App = (function () {
       '<div class="seg"><button type="button" data-act="month" data-v="' + ymAdd(ym, -1) + '">‹</button>' +
       '<button type="button" class="on" style="pointer-events:none">' + esc(ymLabel(ym)) + '</button>' +
       '<button type="button" data-act="month" data-v="' + ymAdd(ym, 1) + '">›</button></div>' +
-      '<div class="spacer"></div><span class="tiny muted">매출 ' + won(rev) + ' · 원가 ' + won(cost) + '</span></div>';
+      '<div class="spacer"></div><span class="tiny muted">매출 ' + won(rev) + ' · 원가 ' + won(cost) + '</span>' +
+      '<button class="btn sm ghost" data-act="csv" data-v="margin">CSV</button></div>';
 
     h += '<div class="kpis k4">' +
       kpi('매출', won(rev), '이번 달 판매(공급가액)') +
@@ -1011,6 +1110,13 @@ window.App = (function () {
       { k: 'last', t: '최근', r: true }
     ];
     var rows = sortRows(list, 'margin:' + tab, cols);
+    try {
+      App.csvJobsCurrent.margin = function () {
+        var out = [[tab === 'partner' ? '거래처' : '품목', '판매 건', '수량', '매출', '원가', '마진', '마진율(%)', '최근']];
+        list.forEach(function (x) { out.push([x.k, x.cnt, x.qty, x.rev, x.cost, x.margin, x.pct, x.last]); });
+        return { rows: out, name: '마진_' + (tab === 'partner' ? '거래처' : '품목') + '_' + ym.replace('-', '') };
+      };
+    } catch (e) { }
     h += '<div class="card"><div class="card-b flush">' + tableHTML(cols, rows, {
       key: 'margin:' + tab, sort: 'rev', dir: -1,
       emptyTitle: '이번 달 판매 기록이 없습니다',
@@ -1032,6 +1138,9 @@ window.App = (function () {
   /* ------------------------------ 화면: 더보기(폰 5번째 탭) ------------------------------ */
   VIEWS.more = function () {
     var items = [
+      ['qc', 'status', '품질관리 · HACCP', '입고검수 · 온도/CCP · 위생 · 부적합 · 기준서', 'shield'],
+      ['price', '', '단가추이', '품목별 최근가 · 변동률 · 거래처 비교', 'trend'],
+      ['expiry', 'all', '소비기한', '경과 · D-7 · D-30 · 미등록', 'clock'],
       ['track', '', 'LOT 역추적', '완제품 → 원료육 · 해동 · 납품 계보', 'trace'],
       ['margin', 'item', '마진 분석', '품목별 · 거래처별 남는 돈', 'chart'],
       ['manage', 'items', '품목 · 거래처', '품목 1,231 · 거래처 2,355', 'tag'],
@@ -1057,7 +1166,8 @@ window.App = (function () {
   act('mtab', function (v) { go('margin', v); });
   act('gomargin', function () { go('margin', 'item'); });
   act('gosettle', function (v) { go('settle', v); });
-  act('gostock', function (v) { go('stock', v === 'exp' ? 'exp' : 'raw'); });
+  act('gostock', function (v) { if (v === 'exp') go('expiry', 'all'); else go('stock', 'raw'); });
+  act('goqc', function () { go('qc', 'status'); });
   act('newin', function () { if (ACTS['io:in']) ACTS['io:in'](); });
   act('newout', function () { ACTS['io:out'] && ACTS['io:out'](); });
   act('newprod', function () { ACTS['io:prod'] && ACTS['io:prod'](); });
@@ -1101,6 +1211,7 @@ window.App = (function () {
     monthMoney: monthMoney, monthsBack: monthsBack, expiryAlerts: expiryAlerts, aging: aging,
     saleLines: saleLines, groupMargin: groupMargin, costOfVoucher: costOfVoucher,
     traceFp: traceFp, traceRaw: traceRaw, traceId: traceId, parsePr: parsePr, prNote: prNote, cleanNote: cleanNote,
+    allocMap: allocMap, parseAlloc: parseAlloc, cleanPayNote: cleanPayNote,
     sum: sum, inRange: inRange, boot: boot, logout: logout, showApp: showApp, setLive: setLive
   };
 })();

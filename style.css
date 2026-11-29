@@ -399,3 +399,65 @@ table.tbl tr.band td{padding:8px 10px}
 .band-in .b-nm{flex:0 0 auto;font-weight:650}
 .band-in .b-tot{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sd-bad{border-color:var(--red) !important;box-shadow:0 0 0 3px var(--red-soft) !important}
+
+/* ============================================================================
+   v2.1 (2026-11-30) — 거래명세표 미리보기 · 단가추이 차트 · 소비기한 · QC/HACCP · 분할정산
+   ========================================================================== */
+.w-ic.purple{background:var(--purple-soft);color:var(--purple)}
+
+/* 차트 (단가추이 · 온도) */
+.chart-wrap{width:100%;overflow:hidden}
+.chart-svg{width:100%;height:auto;display:block}
+
+/* 명세표 미리보기 — 인쇄 창과 같은 모양, 화면 폭에 맞춤 */
+.stmt-mini{overflow-x:auto;border-radius:10px}
+.stmt-mini .stmt-sheet{width:100%;max-width:100%;padding:7mm 7mm;margin:0;box-shadow:none;border:1px solid var(--line);border-radius:10px}
+
+/* 분할 정산 전표 목록 */
+.al-list{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto;padding:2px}
+.al-row{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:12.5px}
+.al-row input[type=checkbox]{width:16px;height:16px;flex:0 0 auto}
+.al-row .al-d{color:var(--mute-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.al-row .al-t{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.al-row .al-r{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.al-row .al-a{width:104px;height:32px;flex:0 0 auto}
+
+/* QC 기록 목록 */
+.qc-list{display:flex;flex-direction:column}
+.qc-row{display:flex;align-items:center;gap:9px;padding:9px 2px;border-bottom:1px solid rgba(60,60,67,.07);font-size:12.5px;min-width:0}
+.qc-row:last-child{border-bottom:0}
+.qc-d{color:var(--mute-2);font-size:11.5px;white-space:nowrap;min-width:44px}
+.qc-t{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qc-a{font-size:11.5px;white-space:nowrap}
+.qc-x{display:flex;gap:2px;flex:0 0 auto}
+.qc-x .btn{height:26px;padding:0 7px;font-size:11.5px}
+.qc-local{align-items:center}
+
+/* QC 체크 항목 */
+.qc-checks{display:flex;flex-direction:column;gap:6px}
+.qc-check{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:12.5px}
+.qc-check>span{min-width:0;flex:1}
+.qc-check .seg button{height:26px;padding:0 10px;font-size:12px}
+
+/* QC 로트 고르기 */
+.qc-pick{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:11px;padding:5px;background:#FCFCFE}
+.qc-pick-row{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:8px;font-size:12.5px;cursor:pointer}
+.qc-pick-row:hover{background:var(--surface-2)}
+.qc-pick-row input{width:16px;height:16px;flex:0 0 auto}
+.qc-pick-row .qpr-n{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qc-pick-row .qpr-s{margin-left:auto;font-size:11px;color:var(--mute-2);white-space:nowrap}
+.qc-orig{max-height:150px;overflow:auto;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:11.5px;line-height:1.6;color:var(--ink-2);font-family:var(--num)}
+
+@media (max-width:900px){
+  .stmt-mini .stmt-sheet{padding:5mm 4mm}
+  .al-row{flex-wrap:wrap}
+  .al-row .al-a{width:100%;flex:1 1 100%}
+  .qc-row{flex-wrap:wrap;gap:6px}
+  .qc-t{flex:1 1 100%;white-space:normal}
+  .qc-x{margin-left:auto}
+  .qc-check{flex-wrap:wrap}
+}
+
+/* 체크박스는 .field 규칙(42px·100%)을 받지 않게 */
+.field input[type=checkbox],.field input[type=radio]{width:18px;height:18px;flex:0 0 auto;padding:0;border-radius:4px}
+.qc-pick-row input[type=checkbox]{width:18px;height:18px}

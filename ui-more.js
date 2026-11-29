@@ -30,10 +30,12 @@
       '<button type="button" class="' + (tab === 'pay' ? 'on' : '') + '" data-act="settleTab" data-v="pay">미지급금</button>' +
       '<button type="button" class="' + (tab === 'voucher' ? 'on' : '') + '" data-act="settleTab" data-v="voucher">매입 · 매출</button>' +
       '</div><div class="spacer"></div>' +
+      '<button class="btn sm" data-act="payCancelList">↩ 정산 취소</button>' +
+      '<button class="btn sm ghost" data-act="csv" data-v="vouchers">CSV</button>' +
       '<button class="btn sm" data-act="unreflected">⚡ 미반영 가져오기</button></div>';
     h += '<div class="kpis k4">' +
-      kpi('미수금 (받을 돈)', won(bal.receivable), recv.length + '개 거래처') +
-      kpi('미지급금 (줄 돈)', won(bal.payable), pay.length + '개 거래처') +
+      kpi('미수금', won(bal.receivable), recv.length + '개 거래처') +
+      kpi('미지급금', won(bal.payable), pay.length + '개 거래처') +
       kpi('30일 초과 미수금', won(recvOld), recvOld ? '먼저 받아야 합니다' : '없음') +
       kpi('30일 초과 미지급금', won(payOld), payOld ? '먼저 갚아야 합니다' : '없음') + '</div>';
 
@@ -76,7 +78,7 @@
     var list = S.ACC.vouchers.filter(function (v) {
       if (F.type !== 'all' && v.t !== F.type) return false;
       if (!A.inRange(v.d, F.from, F.to)) return false;
-      if (F.q && (v.partner + ' ' + v.note + ' ' + v.d).toLowerCase().indexOf(F.q.toLowerCase()) < 0) return false;
+      if (F.q && !ERP.textHit(v.partner + ' ' + v.note + ' ' + v.d, F.q)) return false;
       return true;
     }).sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : 0); });
     var supply = 0, vat = 0, total = 0;
@@ -107,8 +109,19 @@
       { k: 'total', t: '합계', w: 130, r: true, html: function (r) { return '<b>' + nf(r.total) + '</b>'; } },
       { k: 'tax', t: '과세', w: 64, c: true, html: function (r) { return r.tax === 'free' ? '면세' : '과세'; } },
       { k: 'src', t: '출처', w: 80, c: true, html: function (r) { return r.src ? (r.src === 'meat' ? '원료육' : '완제품') : '직접'; } },
-      { k: 'note', t: '적요', w: 220, html: function (r) { return '<span class="muted">' + esc(r.note || '') + '</span>'; } }
+      { k: 'note', t: '적요', w: 200, html: function (r) { return '<span class="muted">' + esc(r.note || '') + '</span>'; } },
+      { k: '_stmt', t: '', w: 100, c: true, sort: false, html: function (r) {
+        return '<button class="btn sm" data-act="stmtVoucher" data-v="' + r.id + '">거래명세표</button>';
+      } }
     ];
+    A.csvJobsCurrent.vouchers = function () {
+      var out = [['전표일자', '구분', '거래처', '공급가액', '부가세', '합계', '과세', '출처', '적요']];
+      list.forEach(function (v) {
+        out.push([v.d, v.t === 'purchase' ? '매입' : '매출', v.partner, v.supply, v.vat, v.total,
+          v.tax === 'free' ? '면세' : '과세', v.src ? (v.src === 'meat' ? '원료육' : '완제품') : '직접', v.note || '']);
+      });
+      return { rows: out, name: '전표_' + (F.type === 'all' ? '전체' : F.type) + '_' + A.today().replace(/-/g, '') };
+    };
     h += '<div class="card"><div class="card-b flush">' + A.tableHTML(cols, A.sortRows(list, 'voucher', cols), {
       key: 'voucher', sort: 'd', dir: -1, emptyTitle: '전표가 없습니다', empty: '입고·판매출고를 저장하면 자동으로 생깁니다.',
       onRow: function (r) { voucherSheet(r.id); }
@@ -134,32 +147,110 @@
     var rows = isRecv ? A.aging('sale') : A.aging('purchase');
     var one = rows.filter(function (r) { return r.partner === partner; })[0];
     var amt = one ? one.total : 0;
-    var pays = (S.ACC.payments || []).filter(function (p) { return p.partner === partner; }).sort(function (a, b) { return a.d < b.d ? 1 : -1; });
+    var invs = one ? one.rows : [];
+    var payType = isRecv ? 'in' : 'out';
+    var pays = (S.ACC.payments || []).filter(function (p) { return p.partner === partner && p.t === payType; })
+      .sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : b.id - a.id); });
     var body = '<div class="stat-line"><span>매출 <b>' + won(led.sale) + '</b></span><span>수금 <b>' + won(led.received) + '</b></span>' +
       '<span>남은 미수금 <b>' + won(led.receivable) + '</b></span>' +
-      (led.purchase || led.payable ? '<span>매입 <b>' + won(led.purchase) + '</b></span><span>남은 미지급 <b>' + won(led.payable) + '</b></span>' : '') + '</div>';
-    body += '<div class="sec-t">미정산 전표</div>';
-    if (one && one.rows.length) {
-      one.rows.forEach(function (r) {
-        body += '<div class="kv"><span>' + A.dShort(r.d) + ' · ' + esc(r.note || '') + (r.age > 30 ? ' ' + badge(r.age + '일', 'red') : '') + '</span><b>' + won(r.total) + '</b></div>';
+      (led.purchase || led.payable ? '<span>매입 <b>' + won(led.purchase) + '</b></span><span>남은 미지급 <b>' + won(led.payable) + '</b></span>' : '') +
+      (one && one.advance ? '<span>선' + (isRecv ? '수' : '지') + '금 <b>' + won(one.advance) + '</b></span>' : '') + '</div>';
+    body += '<div class="sec-t">미정산 전표 — 전표별로 나눠 배분</div>';
+    if (invs.length) {
+      body += '<div class="al-list" id="alList">';
+      invs.forEach(function (r) {
+        body += '<label class="al-row"><input type="checkbox" data-v="' + r.id + '" checked>' +
+          '<span class="al-d">' + A.dShort(r.d) + '</span>' +
+          '<span class="al-t">' + esc(A.cleanNote(r.note) || '전표 ' + r.id) + (r.age > 30 ? ' ' + badge(r.age + '일', 'red') : '') + '</span>' +
+          '<span class="al-r">' + won(r.total) + '</span>' +
+          '<input class="inp r al-a" data-a="' + r.id + '" inputmode="numeric" value="' + Math.round(r.total) + '">' +
+          '</label>';
       });
+      body += '</div>' +
+        '<div class="row" style="margin-top:8px"><button class="btn sm" type="button" data-x="fifo">FIFO 자동 배분</button>' +
+        '<button class="btn sm" type="button" data-x="all">전액</button>' +
+        '<button class="btn sm ghost" type="button" data-x="none">0으로</button>' +
+        '<span class="tiny muted" id="alSum"></span></div>';
     } else body += '<p class="hint">미정산 전표가 없습니다.</p>';
     body += '<div class="sec-t">' + (isRecv ? '수금' : '지급') + ' 등록</div>' +
       '<div class="fgrid">' + field('날짜', A.dateInput(A.today(), 'stDate')) +
       field('금액', '<input class="inp r" id="stAmt" inputmode="numeric" value="' + (amt || '') + '">') +
       field('수단', '<select class="inp" id="stMethod">' + ['계좌이체', '카드', '현금', '어음', '기타'].map(function (m) { return '<option>' + m + '</option>'; }).join('') + '</select>') +
-      field('메모', '<input class="inp" id="stNote" placeholder="예: 11월분 일부">') + '</div>';
+      field('메모', '<input class="inp" id="stNote" placeholder="예: 11월분 일부">') + '</div>' +
+      '<label class="row" style="margin-top:10px;gap:8px;font-size:12.5px"><input type="checkbox" id="stAdvance"> 배분하고 남은 금액은 선' + (isRecv ? '수' : '지') + '금으로 두기</label>' +
+      '<p class="hint" style="margin:6px 0 0">전표를 체크하고 금액을 나눠 적으면 그 전표만 정산됩니다. 금액이 남으면 오래된 전표부터 자동 배분합니다.</p>';
     if (pays.length) {
-      body += '<div class="sec-t">지난 ' + (isRecv ? '수금' : '지급') + '</div>';
-      pays.slice(0, 8).forEach(function (p) {
-        body += '<div class="kv"><span>' + A.dShort(p.d) + ' · ' + esc(p.method || '') + ' ' + esc(p.note || '') + '</span><b>' + won(p.amount) + '</b></div>';
+      body += '<div class="sec-t">지난 ' + (isRecv ? '수금' : '지급') + ' — 잘못 넣었으면 취소</div>';
+      pays.slice(0, 10).forEach(function (p) {
+        var al = A.parseAlloc(p.note);
+        body += '<div class="kv"><span>' + A.dShort(p.d) + ' · ' + esc(p.method || '') + ' ' + esc(A.cleanPayNote(p.note) || '') +
+          (al && al.v && al.v.length ? ' <span class="badge blue">전표 ' + al.v.length + '건 배분</span>' :
+            (al && al.adv ? ' <span class="badge">선' + (isRecv ? '수' : '지') + '금</span>' : '')) + '</span>' +
+          '<span><b>' + won(p.amount) + '</b> <button class="btn sm ghost" data-x="cancelPay" data-p="' + p.id + '">취소</button></span></div>';
       });
     }
     A.openSheet({
-      title: partner, sub: isRecv ? '수금 등록' : '지급 등록', body: body,
+      title: partner, sub: (isRecv ? '수금 · 전표별 배분' : '지급 · 전표별 배분'), size: 'wide', body: body,
       footer: '<button class="btn ghost" data-x="cancel">닫기</button><div class="spacer"></div>' +
         '<button class="btn primary" data-x="save">' + (isRecv ? '수금 저장' : '지급 저장') + '</button>',
       mount: function (box, sh) {
+        function sumSel() {
+          var s = 0;
+          box.querySelectorAll('#alList input[data-a]').forEach(function (el) {
+            var cb = box.querySelector('#alList input[data-v="' + el.getAttribute('data-a') + '"]');
+            if (cb && cb.checked) s += Number(el.value || 0);
+          });
+          var el = box.querySelector('#alSum');
+          if (el) el.textContent = '배분 합계 ' + won(s);
+          return s;
+        }
+        function applyFifo() {
+          var left = Number(box.querySelector('#stAmt').value || 0);
+          box.querySelectorAll('#alList .al-row').forEach(function (row) {
+            var cb = row.querySelector('input[data-v]');
+            var amtEl = row.querySelector('input[data-a]');
+            var rest = Number(row.querySelector('.al-r').textContent.replace(/[^0-9.-]/g, '')) || 0;
+            var a = Math.min(left, rest);
+            cb.checked = a > 0.5;
+            amtEl.value = a > 0.5 ? Math.round(a) : 0;
+            left -= a;
+          });
+          sumSel();
+        }
+        var fifo = box.querySelector('[data-x="fifo"]');
+        if (fifo) fifo.onclick = applyFifo;
+        var all = box.querySelector('[data-x="all"]');
+        if (all) all.onclick = function () {
+          box.querySelectorAll('#alList .al-row').forEach(function (row) {
+            var cb = row.querySelector('input[data-v]');
+            cb.checked = true;
+            row.querySelector('input[data-a]').value = Math.round(Number(row.querySelector('.al-r').textContent.replace(/[^0-9.-]/g, '')) || 0);
+          });
+          box.querySelector('#stAmt').value = sumSel();
+        };
+        var none = box.querySelector('[data-x="none"]');
+        if (none) none.onclick = function () {
+          box.querySelectorAll('#alList .al-row').forEach(function (row) {
+            row.querySelector('input[data-v]').checked = false;
+            row.querySelector('input[data-a]').value = 0;
+          });
+          sumSel();
+        };
+        box.addEventListener('input', function (e) {
+          if (e.target && e.target.getAttribute && e.target.getAttribute('data-a')) sumSel();
+        });
+        box.querySelectorAll('[data-x="cancelPay"]').forEach(function (b) {
+          b.onclick = function () {
+            var id = Number(b.getAttribute('data-p'));
+            var pay = pays.filter(function (p) { return p.id === id; })[0];
+            A.confirmBox('이 ' + (isRecv ? '수금' : '지급') + ' ' + won(pay ? pay.amount : 0) + '을 취소할까요?<br>' +
+              '<span class="tiny muted">전표 잔액이 원래대로 돌아갑니다.</span>', '정산 취소', function () {
+              SB.db.accPaymentDelete(id).then(function () {
+                sh.close(); A.toast('정산을 취소했습니다 — 잔액이 되돌아갔습니다.', 'ok', 4000); A.load({ force: true });
+              }, function (e) { A.toast((e && e.message) || '취소하지 못했습니다.', 'err', 5000); });
+            }, { danger: true, title: '정산 취소' });
+          };
+        });
         box.querySelector('[data-x="cancel"]').onclick = sh.close;
         box.querySelector('[data-x="save"]').onclick = function () {
           var dt = box.querySelector('#stDate').value.trim();
@@ -167,17 +258,72 @@
           var amount = Number(box.querySelector('#stAmt').value || 0);
           if (!date) { A.toast('날짜를 확인해 주세요.', 'err'); return; }
           if (!(amount > 0)) { A.toast('금액을 입력하세요.', 'err'); return; }
+          var allocs = [];
+          if (box.querySelector('#alList')) {
+            box.querySelectorAll('#alList input[data-v]').forEach(function (cb) {
+              if (!cb.checked) return;
+              var id = Number(cb.getAttribute('data-v'));
+              var a = Number(box.querySelector('#alList input[data-a="' + id + '"]').value || 0);
+              if (a > 0.5) allocs.push({ id: id, a: Math.round(a) });
+            });
+          }
+          var sum = allocs.reduce(function (t, x) { return t + x.a; }, 0);
+          if (sum > amount + 0.5) { A.toast('배분 합계(' + won(sum) + ')가 입금액보다 큽니다.', 'err', 5000); return; }
+          var note = box.querySelector('#stNote').value.trim();
+          var keepAdvance = box.querySelector('#stAdvance').checked;
+          if (allocs.length || keepAdvance) {
+            note = (note ? note + ' ' : '') + '[[AL:' + JSON.stringify({ v: allocs, adv: keepAdvance ? 1 : 0 }) + ']]';
+          }
           SB.db.accPaymentSave({
-            date: date, partner: partner, type: isRecv ? 'in' : 'out', amount: amount,
-            method: box.querySelector('#stMethod').value, note: box.querySelector('#stNote').value.trim()
+            date: date, partner: partner, type: payType, amount: amount,
+            method: box.querySelector('#stMethod').value, note: note
           }).then(function () {
-            sh.close(); A.toast((isRecv ? '수금' : '지급') + ' ' + won(amount) + ' 저장 — 잔액이 바로 줄었습니다.', 'ok', 4000);
+            sh.close();
+            A.toast((isRecv ? '수금' : '지급') + ' ' + won(amount) + ' 저장' +
+              (allocs.length ? ' · 전표 ' + allocs.length + '건 배분' : ' · 오래된 전표부터 자동 배분'), 'ok', 4200);
             A.load({ force: true });
           }, function (e) { A.toast((e && e.message) || '저장하지 못했습니다.', 'err', 5000); });
         };
+        sumSel();
+        if (box.querySelector('#alList')) applyFifo();
       }
     });
   }
+  /* ============================== 정산 취소 (전체) ============================== */
+  A.act('payCancelList', function () {
+    var pays = (S.ACC.payments || []).slice().sort(function (a, b) {
+      return a.d < b.d ? 1 : (a.d > b.d ? -1 : b.id - a.id);
+    }).slice(0, 60);
+    var body = '<p class="hint" style="margin:0 0 10px">잘못 넣은 수금·지급을 골라 취소합니다. 취소하면 전표 잔액이 원래대로 돌아가고 그 정산 줄은 목록에서 사라집니다.</p>';
+    if (!pays.length) body += '<div class="empty"><b>정산 기록이 없습니다</b></div>';
+    pays.forEach(function (p) {
+      var al = A.parseAlloc(p.note);
+      body += '<div class="kv"><span>' + A.dShort(p.d) + ' ' + badge(p.t === 'in' ? '수금' : '지급', p.t === 'in' ? 'green' : 'blue') + ' ' +
+        esc(p.partner) + (A.cleanPayNote(p.note) ? ' · ' + esc(A.cleanPayNote(p.note)) : '') +
+        (al && al.v ? ' <span class="badge">전표 ' + al.v.length + '건</span>' : '') + '</span>' +
+        '<span><b>' + won(p.amount) + '</b> <button class="btn sm ghost" data-x="cp" data-p="' + p.id + '">취소</button></span></div>';
+    });
+    A.openSheet({
+      title: '정산 취소', sub: '수금 · 지급 되돌리기', body: body,
+      footer: '<button class="btn ghost" data-x="c">닫기</button>',
+      mount: function (box, sh) {
+        box.querySelector('[data-x="c"]').onclick = sh.close;
+        box.querySelectorAll('[data-x="cp"]').forEach(function (b) {
+          b.onclick = function () {
+            var id = Number(b.getAttribute('data-p'));
+            var pay = pays.filter(function (p) { return p.id === id; })[0];
+            A.confirmBox('이 ' + (pay && pay.t === 'in' ? '수금' : '지급') + ' ' + won(pay ? pay.amount : 0) + '을 취소할까요?<br>' +
+              '<span class="tiny muted">' + esc(pay ? pay.partner : '') + ' · 전표 잔액이 되돌아갑니다.</span>', '정산 취소', function () {
+              SB.db.accPaymentDelete(id).then(function () {
+                sh.close(); A.toast('정산을 취소했습니다.', 'ok'); A.load({ force: true });
+              }, function (e) { A.toast((e && e.message) || '취소하지 못했습니다.', 'err', 5000); });
+            }, { danger: true, title: '정산 취소' });
+          };
+        });
+      }
+    });
+  });
+
   function voucherSheet(id) {
     var v = S.ACC.vouchers.filter(function (x) { return x.id === id; })[0]; if (!v) return;
     var cost = A.costOfVoucher(v);
@@ -193,9 +339,14 @@
     A.openSheet({
       title: v.partner, sub: v.t === 'purchase' ? '매입 전표' : '매출 전표', body: body,
       footer: '<button class="btn ghost" data-x="cancel">닫기</button><div class="spacer"></div>' +
+        '<button class="btn primary" data-x="stmt">거래명세표</button>' +
         '<button class="btn danger" data-x="del">전표 삭제</button>',
       mount: function (box, sh) {
         box.querySelector('[data-x="cancel"]').onclick = sh.close;
+        box.querySelector('[data-x="stmt"]').onclick = function () {
+          if (A.openStatement) A.openStatement(v);
+          else A.toast('명세표를 열 수 없습니다. 새로고침해 주세요.', 'err');
+        };
         box.querySelector('[data-x="del"]').onclick = function () {
           A.confirmBox('이 전표를 지울까요?<br><span class="tiny muted">입출고 재고는 그대로 두고 회계 전표만 지웁니다.</span>', '전표 삭제', function () {
             SB.db.accVoucherDelete(v.id).then(function () {
@@ -307,9 +458,9 @@
   A.VIEWS['track:bind'] = function (host) {
     var q = host.querySelector('#trQ');
     if (q) q.addEventListener('input', function () {
-      var v = q.value.toLowerCase();
+      var v = q.value;
       host.querySelectorAll('.mlist .mcard, .tbl tbody tr.data').forEach(function (el) {
-        el.style.display = (el.textContent || '').toLowerCase().indexOf(v) >= 0 ? '' : 'none';
+        el.style.display = ERP.textHit(el.textContent || '', v) ? '' : 'none';
       });
     });
   };
@@ -457,7 +608,7 @@
     var list = S.FP.fps.filter(function (p) {
       if (F.cat !== 'all' && p.cat !== F.cat) return false;
       if (!F.zero && p.active === false) return false;
-      if (F.q && (p.n + ' ' + p.code + ' ' + (p.spec || '')).toLowerCase().indexOf(F.q.toLowerCase()) < 0) return false;
+      if (F.q && !ERP.textHit(p.n + ' ' + p.code + ' ' + (p.spec || ''), F.q)) return false;
       return true;
     });
     var h = '<div class="toolbar"><div class="search"><input type="text" id="itQ" value="' + esc(F.q) + '" placeholder="품명 · 코드"></div>' +
@@ -612,9 +763,17 @@
       '<div class="kv"><span>입출고 이력</span><b>' + nf(logs) + '</b></div>' +
       '<div class="kv"><span>품목 / 완제품 로트</span><b>' + nf(fp) + ' / ' + nf(fl) + '</b></div>' +
       '<div class="kv"><span>미수금 / 미지급금</span><b>' + won(bal.receivable) + ' / ' + won(bal.payable) + '</b></div>' +
-      '<div class="kv"><span>변경이력</span><b>' + ((S.audit && S.audit.rows || []).length) + '건</b></div></div></div>';
+      '<div class="kv"><span>변경이력</span><b>' + ((S.audit && S.audit.rows || []).length) + '건</b></div>' +
+      '<div class="kv"><span>QC 기록</span><b>' + (A.QC && A.QC.ready ? A.QC.rows.length + '건 · ' + (A.QC.mode === 'server' ? '서버 저장' : '이 브라우저만') : '불러오는 중') + '</b></div></div></div>';
     h += '</div>';
-    h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>이 ERP가 일하는 방식</h2><span class="h-sub">v2 · 2026-11-29</span></div><div class="card-b">' +
+    h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>거래명세표 · 품질관리</h2><span class="h-sub">공급자 칸 · QC 표</span></div><div class="card-b">' +
+      '<div class="kv"><span>공급자 상호 · 등록번호</span><b>' + esc((A.supInfo ? A.supInfo().name : '') + ' · ' + (A.supInfo ? A.supInfo().bizNo : '')) + '</b></div>' +
+      '<div class="kv"><span>QC 저장 위치</span><b>' + (A.QC && A.QC.mode === 'server' ? 'Supabase qc_events' : '이 브라우저(localStorage)') + '</b></div>' +
+      '<div class="row" style="margin-top:12px"><button class="btn" data-act="supEdit">공급자 정보 수정</button>' +
+      '<button class="btn" data-act="goqc2">품질관리 열기</button></div>' +
+      '<p class="hint" style="margin:10px 0 0">QC 기록을 PC·폰에서 함께 보려면 Supabase SQL Editor에서 <b>sql/v2_qc.sql</b>을 한 번 실행하세요. ' +
+      '표를 만들기 전에는 이 브라우저에만 저장되며 화면은 그대로 동작합니다.</p></div></div>';
+    h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>이 ERP가 일하는 방식</h2><span class="h-sub">v2.1 · 2026-11-30</span></div><div class="card-b">' +
       '<div class="kv"><span>실무자 입력</span><b>입고 · 해동/이동 · 출고 · 생산완료 4가지</b></div>' +
       '<div class="kv"><span>입고 저장</span><b>매입 전표 + 미지급금 자동</b></div>' +
       '<div class="kv"><span>판매 출고</span><b>매출 전표 + 미수금 + 로트원가 기반 마진</b></div>' +
@@ -628,4 +787,5 @@
   };
   A.act('reload', function () { A.load({ force: true }).then(function () { A.toast('다시 불러왔습니다.', 'ok'); }); });
   A.act('logout', function () { A.logout(); });
+  A.act('goqc2', function () { A.go('qc', 'status'); });
 })();
