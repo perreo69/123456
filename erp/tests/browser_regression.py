@@ -54,9 +54,20 @@ def run(browser, label, width, height, mobile):
         # Report screens are temporarily unavailable across all menu entry points.
         checks=app.evaluate("""()=>{const names=['재고보고서','매입보고서','매출보고서','생산보고서'],old=data.__prefs,original=JSON.stringify(data);try{data.__prefs={...(old||{}),[device()]:{...preferences(),home:names[0],favorites:names,quickActions:names,widgets:names.map(x=>x+' 건수')}};nav();const checks={menu:!document.querySelector('#sidebar [data-group="보고서"]'),favorites:names.every(x=>!document.querySelector('#sidebar [data-page="'+x+'"]')),catalog:names.every(x=>!allPages().includes(x)&&!quickKeys.includes(x)&&!widgetOptions.includes(x+' 건수')),start:startupPage()==='대시보드',preserved:names.every(x=>Object.hasOwn(cfg,x)&&readOnly.has(x)&&Array.isArray(source(x)))};go(names[0]);checks.direct=page==='대시보드';return checks}finally{if(old===undefined)delete data.__prefs;else data.__prefs=old;nav();render();if(JSON.stringify(data)!==original)throw Error('Report visibility changed data')}}""")
         assert all(checks.values()),checks
+        diet=app.evaluate("""()=>{const retired=['이력추적','재고조정'],before=JSON.stringify(data);const checks={retired:retired.every(x=>!allPages().includes(x)&&!quickOptions.some(o=>o[1]===x)&&Object.hasOwn(cfg,x)),cards:['미처리 작업','월간 현황'].every(x=>!widgetOptions.includes(x)),finance:quickOptions.every(o=>!(linkedFinancePages.has(o[1])&&o[3]==='new')),range:JSON.stringify(priceRangeQuick())===JSON.stringify(listRangeQuick)};go('이력추적');checks.history=page==='입출고내역';go('재고조정');checks.adjust=page==='재고현황';go('대시보드');checks.unchanged=before===JSON.stringify(data);return checks}""")
+        assert all(diet.values()),diet
         layout("dashboard")
         nav("재고관리","입고입력")
         layout("inbound")
+        expect(main.locator(".footerbar")).to_have_count(0)
+        if not mobile:
+            expect(main.locator("#searchsubmit")).not_to_be_visible()
+        main.locator('[data-period="custom"]').click()
+        expect(frame.locator("#rangeDialog")).to_be_visible()
+        expect(frame.locator('[data-range-preset="all"]')).to_have_text("전체")
+        frame.locator("#rangeCancel").click()
+        dates=app.evaluate("""()=>{from='2026-11-01';to='2026-11-30';const ok=match({'날짜':'2026-11-20'})&&!match({'날짜':''})&&!match({'날짜':'2026-02-31'});from=to='';return ok}""")
+        assert dates
         main.locator('[data-new="입고입력"]').click()
         expect(frame.locator("#editor")).to_be_visible()
         form=frame.locator("#editorform")
@@ -95,6 +106,13 @@ def run(browser, label, width, height, mobile):
         assert result["moved"] and result["sold"] and not result["bad"], result
         assert sorted(x[1] for x in result["afterMove"])==[4,6] and result["after"]==8, result
         assert result["edit"] and result["seq"] and result["registered"],result
+        safety=app.evaluate("""()=>{const r=rows('입고입력')[0],snapshot=JSON.stringify(data),old=structuredClone(data);try{r['소비기한']='2027-01-01';const after=JSON.stringify(data);const conflict=saveEvent('입고입력',{...r,'소비기한':'2027-02-01'});const rejected=!conflict&&JSON.stringify(data)===after;const preview=dashboardStockPreview();return {rejected,preview:preview.includes('자동검증꽃갈비')&&preview.includes('8 kg')}}finally{data=old;if(JSON.stringify(data)!==snapshot)throw Error('fixture restore failed')}}""")
+        assert all(safety.values()),safety
+        app.evaluate("go('대시보드')")
+        expect(main.locator(".diet-stock-preview")).to_contain_text("8 kg")
+        app.evaluate("go('매입관리')")
+        expect(main.locator('[data-new="매입관리"]')).to_have_count(0)
+        assert app.evaluate("()=>{openEditor('매입관리');return !$('editor').open}")
         # Raw-meat PC presentation uses Excel names and measured widths only.
         saved_before=page.evaluate("JSON.stringify(window.testState)")
         app.evaluate("go('재고현황',{category:'원료육',warehouse:''})")
@@ -155,11 +173,11 @@ def run(browser, label, width, height, mobile):
                 party=main.locator('[data-price-sort-open="party"]')
                 dialog=frame.locator("#priceSortDialog")
                 expect(history).to_be_visible()
-                expect(party).to_be_visible()
+                expect(party).to_have_count(0)
                 expect(main.locator('[data-price-detail-select],[data-price-detail-direction]')).to_have_count(0)
                 history.click()
                 expect(dialog).to_be_visible()
-                expect(dialog.locator(".price-sort-option")).to_have_count(4)
+                expect(dialog.locator(".price-sort-option")).to_have_count(2)
                 expect(dialog.locator(".price-sort-arrow")).to_have_count(1)
                 dates_button=dialog.locator('[data-price-sort-column="날짜"]')
                 expect(dates_button).to_have_attribute("aria-label","날짜 내림차순")
@@ -185,14 +203,7 @@ def run(browser, label, width, height, mobile):
                 frame.locator("#priceSortClose").click()
                 expect(dialog).not_to_be_visible()
                 expect(history).to_contain_text("단가")
-                party.click()
-                expect(dialog.locator(".price-sort-option")).to_have_count(4)
-                party_button=dialog.locator('[data-price-sort-column="거래처"]')
-                party_button.click()
-                expect(party_button).to_have_attribute("aria-label","거래처 내림차순")
-                expect(dialog.locator(".price-sort-arrow")).to_have_count(1)
-                frame.locator("#priceSortClose").click()
-                expect(dialog).not_to_be_visible()
+                assert app.evaluate("priceDetailSort.party.col")== "최근 단가"
                 expect(main.locator(".price-chart svg").first).to_be_visible()
             else:
                 expect(main.locator('[data-price-sort-open]')).to_have_count(0)
