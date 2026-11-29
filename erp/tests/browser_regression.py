@@ -54,7 +54,13 @@ def run(browser, label, width, height, mobile):
         # Report screens are temporarily unavailable across all menu entry points.
         checks=app.evaluate("""()=>{const names=['재고보고서','매입보고서','매출보고서','생산보고서'],old=data.__prefs,original=JSON.stringify(data);try{data.__prefs={...(old||{}),[device()]:{...preferences(),home:names[0],favorites:names,quickActions:names,widgets:names.map(x=>x+' 건수')}};nav();const checks={menu:!document.querySelector('#sidebar [data-group="보고서"]'),favorites:names.every(x=>!document.querySelector('#sidebar [data-page="'+x+'"]')),catalog:names.every(x=>!allPages().includes(x)&&!quickKeys.includes(x)&&!widgetOptions.includes(x+' 건수')),start:startupPage()==='대시보드',preserved:names.every(x=>Object.hasOwn(cfg,x)&&readOnly.has(x)&&Array.isArray(source(x)))};go(names[0]);checks.direct=page==='대시보드';return checks}finally{if(old===undefined)delete data.__prefs;else data.__prefs=old;nav();render();if(JSON.stringify(data)!==original)throw Error('Report visibility changed data')}}""")
         assert all(checks.values()),checks
-        diet=app.evaluate("""()=>{const retired=['이력추적','재고조정'],before=JSON.stringify(data);const checks={retired:retired.every(x=>!allPages().includes(x)&&!quickOptions.some(o=>o[1]===x)&&Object.hasOwn(cfg,x)),cards:['미처리 작업','월간 현황'].every(x=>!widgetOptions.includes(x)),finance:quickOptions.every(o=>!(linkedFinancePages.has(o[1])&&o[3]==='new')),range:JSON.stringify(priceRangeQuick())===JSON.stringify(listRangeQuick)};go('이력추적');checks.history=page==='입출고내역';go('재고조정');checks.adjust=page==='재고현황';go('대시보드');checks.unchanged=before===JSON.stringify(data);return checks}""")
+        app.evaluate("go('입고입력')")
+        main.locator('[data-new="입고입력"]').click()
+        expect(frame.locator("#fields .receipt-field-heading").first).to_have_text("입고 기본 정보")
+        assert frame.locator('#fields [name="품목명"]').count()==1
+        assert frame.locator('#fields [name="단가"]').count()==1
+        frame.locator("#closeEditor").click()
+        diet=app.evaluate("""()=>{const retired=['이력추적'],before=JSON.stringify(data);const checks={retired:retired.every(x=>!allPages().includes(x)&&!quickOptions.some(o=>o[1]===x)&&Object.hasOwn(cfg,x)),cards:['미처리 작업','월간 현황'].every(x=>!widgetOptions.includes(x)),finance:quickOptions.every(o=>!(linkedFinancePages.has(o[1])&&o[3]==='new')),range:JSON.stringify(priceRangeQuick())===JSON.stringify(listRangeQuick)};go('이력추적');checks.history=page==='입출고내역';go('재고조정');checks.adjust=page==='재고조정'&&!!document.querySelector('[data-stock-adjust]')&&allPages().includes('재고조정')&&quickOptions.some(o=>o[1]==='재고조정'&&o[3]==='page')&&!quickOptions.some(o=>o[1]==='재고조정'&&o[3]==='new');go('대시보드');checks.unchanged=before===JSON.stringify(data);return checks}""")
         assert all(diet.values()),diet
         layout("dashboard")
         nav("재고관리","입고입력")
@@ -331,7 +337,12 @@ def run(browser, label, width, height, mobile):
           const t2={kind:'매입','날짜':'2026-11-25','거래처':'핵심검증업체','품목명':'핵심검증원료','수량':3,'단위':'kg','단가':200,'세금구분':'면세','정산금액':100};
           const linkedExisting=createTrade(t2)&&attachTrade(t2,[direct._seq])&&tradeQuantity(t2)===3&&financeRows('매입관리').filter(r=>r._tradeRecord===t2.id||r._tradeId===t2.id).length===1;
           const noDuplicate=!attachTrade(t2,[direct._seq]);const paid=settleBatch('매입','핵심검증업체','2026-11-26',[{key:'T:'+t.id,amount:200},{key:'T:'+t2.id,amount:500}]);const settled=paid&&financeRows('미지급금').find(r=>r._tradeRecord===t.id)?.['잔액']===500&&!financeRows('미지급금').some(r=>r._tradeRecord===t2.id)&&settlementBatches().at(-1).allocations.length===2;
-          const tooMuch=!settleBatch('매입','핵심검증업체','2026-11-26',[{key:'T:'+t.id,amount:501}]);return {settled,tooMuch,receipts,moved,separate,issued,made,noReuse,created,linked,excess,counted,directOK,linkedExisting,noDuplicate,clean:replayStock().errors.length===0};
+          const tooMuch=!settleBatch('매입','핵심검증업체','2026-11-26',[{key:'T:'+t.id,amount:501}]);
+          const batch=settlementBatches().at(-1),stockBefore=JSON.stringify(inventory()),rev=cancelSettlement(batch.id,'검증 취소')&&!cancelSettlement(batch.id,'중복')&&financeRows('미지급금').find(r=>r._tradeRecord===t.id)?.['잔액']===700&&financeRows('미지급금').find(r=>r._tradeRecord===t2.id)?.['잔액']===500&&JSON.stringify(inventory())===stockBefore&&settlementBatches().at(-1).id===batch.id;
+          const pending={...t,id:undefined,'정산금액':0};const voidTrade=createTrade(pending)&&cancelPendingTrade(pending.id,'가상 취소')&&!tradeOf(pending.id)&&!cancelPendingTrade(t.id,'실물 연결')&&allTradeOrders().some(x=>x.id===pending.id);
+          const item=inventory().find(r=>r.LOT===b.LOT),key=stockKey(item,item['보관상태'],item['창고']),financeBefore=JSON.stringify(financeRows('매입관리'));
+          const adjust=adjustStock(key,'18.5','실사 차이')&&inventory().find(r=>r.LOT===b.LOT)?.['수량']===18.5&&adjustStock(key,'21','재실사')&&inventory().find(r=>r.LOT===b.LOT)?.['수량']===21&&!adjustStock(key,'-1','오류')&&!adjustStock(key,'22','')&&JSON.stringify(financeRows('매입관리'))===financeBefore&&stockAdjustments().length>=2;
+          return {rev,voidTrade,adjust,settled,tooMuch,receipts,moved,separate,issued,made,noReuse,created,linked,excess,counted,directOK,linkedExisting,noDuplicate,clean:replayStock().errors.length===0};
         }finally{data=original;if(JSON.stringify(data)!==copy)throw Error('core fixture changed original state')}}""")
         assert all(core.values()),core
         # Check finance registration dialog in each viewport without persisting test edits.
@@ -350,6 +361,10 @@ def run(browser, label, width, height, mobile):
         main.locator('[data-core-settle]').click()
         expect(frame.locator("#coreSettlementDialog")).to_be_visible()
         frame.locator("#coreSettlementDialog .iconbtn").click()
+        app.evaluate("go('재고조정')")
+        main.locator('[data-stock-adjust]').click()
+        expect(frame.locator("#stockAdjustmentDialog")).to_be_visible()
+        frame.locator("#stockAdjustmentDialog .iconbtn").click()
         print(label+": LOT lineage, bidirectional finance and settlement checks passed",flush=True)
         # Profit indicators use isolated physical records, actual LOT provenance and VAT-exclusive prices.
         original_profit=app.evaluate("""()=>{const original=data;const before=JSON.stringify(data);try{
@@ -512,7 +527,7 @@ if __name__=="__main__":
         executable=os.environ.get("CHROMIUM_EXECUTABLE")
         browser=p.chromium.launch(headless=True, **({"executable_path":executable} if executable else {}))
         try:
-            for args in [("pc",1440,900,False),("mobile",390,844,True),("small-mobile",360,800,True)]:
+            for args in [("pc",1440,900,False),("pc-1280",1280,800,False),("mobile",390,844,True),("small-mobile",360,800,True)]:
                 run(browser,*args)
         finally:
             browser.close()
