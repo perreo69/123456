@@ -362,14 +362,19 @@
 
   /* ============================== 단가추이 ============================== */
   /* 입고 로트 단가(tx_logs type=in, 단가>0)만 쓴다 — 매입 전표와 같은 원천 */
+  function normName(v) {
+    var t = String(v === null || v === undefined ? '' : v);
+    try { t = t.normalize('NFKC'); } catch (e) { }
+    return t.replace(/\s+/g, ' ').trim();
+  }
   function priceRows() {
     var by = {}, order = [], i, e;
     for (i = 0; i < S.ST.logs.length; i++) {
       e = S.ST.logs[i];
       if (e.t !== 'in' || !(Number(e.price) > 0)) continue;
-      var key = String(e.n || '').trim();
+      var key = normName(e.n);
       if (!key) continue;
-      if (!by[key]) { by[key] = { n: key, logs: [] }; order.push(key); }
+      if (!by[key]) { by[key] = { n: String(e.n || '').trim(), logs: [] }; order.push(key); }
       by[key].logs.push(e);
     }
     var list = order.map(function (k) {
@@ -405,7 +410,7 @@
       }).filter(function (p) { return p.p > 0; });
       var lastP = Number(last.price), prevP = prev ? Number(prev.price) : 0;
       return {
-        n: k, cnt: logs.length, kg: Math.round(kgSum * 100) / 100,
+        n: g.n || k, cnt: logs.length, kg: Math.round(kgSum * 100) / 100,
         last: lastP, lastD: last.d, lastV: last.v || '',
         prev: prevP, prevD: prev ? prev.d : '',
         avg: kgSum > 0 ? Math.round(sum / kgSum) : (logs.length ? Math.round(sum / logs.length) : 0),
@@ -623,7 +628,7 @@
     var d30 = all.filter(function (r) { return r.d !== null && r.d > 7 && r.d <= 30; });
     var none = all.filter(function (r) { return r.d === null; });
     var list = {
-      all: all.filter(function (r) { return r.d !== null && r.d <= 90; }).concat(none),
+      all: all,
       over: past, d7: d7, d30: d30, none: none
     }[tab] || all;
     list = list.filter(function (r) { return !F.q || ERP.textHit(r.n + ' ' + r.lot + ' ' + r.sup, F.q); });

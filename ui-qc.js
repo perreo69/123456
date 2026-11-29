@@ -411,10 +411,9 @@
     }).join('') + '</div><div class="spacer"></div>' +
       '<button class="btn sm ghost qc-reload" data-act="qcReload">↻ 새로고침</button>' + csvBtnQc(tab) + '</div>';
     if (QC.mode === 'local') {
-      h += '<div class="warnline qc-local"><b>이 브라우저에만 저장 중</b>' +
+      h += '<div class="warnline qc-local"><div><b>이 브라우저에만 저장 중</b> — ' +
         'QC 표(qc_events)가 아직 없어 기록이 이 기기에만 남습니다. Supabase SQL Editor에서 <b>sql/v2_qc.sql</b>을 한 번 실행하면 ' +
-        '그다음부터 서버에 쌓이고 PC·폰에서 함께 보입니다. (지금 기록은 지워지지 않습니다.)' +
-        '<span></span></div>';
+        '그다음부터 서버에 쌓이고 PC·폰에서 함께 보입니다. (지금까지 이 브라우저에 남긴 기록은 지워지지 않고, 표를 만든 뒤 한 번만 서버로 올립니다.)</div></div>';
     }
     if (tab === 'status') h += qcStatus();
     else if (tab === 'inspect') h += qcInspect();
