@@ -131,6 +131,9 @@ def make_server(state):
                     elif f.startswith("thread_id="):v=[CLONE(r) for r in state.qc if r["thread_id"]==f[10:]]
                     else:v=CLONE(state.qc)
                 return self.respond(200,v)
+            if path=="/rest/v1/erp_next_company_state":
+                if not self.user():return self.respond(401,{"message":"login required"})
+                with state.lock:return self.respond(200,[{"revision":state.revision,"body":CLONE(state.company)}])
             if path=="/test-read":
                 user=self.user()
                 if not user:return self.respond(401,{"message":"login required"})
@@ -343,8 +346,18 @@ async def run(browser):
         await sync_all()
         assert all(await race(range(10),"()=>replayStock().errors.length===0"))
         assert len({r["_seq"] for p in ("입고입력","출고입력","이동입력") for r in state.company.get(p,[])})==sum(count(p) for p in ("입고입력","출고입력","이동입력"))
-        assert not errors,errors
         print("Network loss before commit and lost acknowledgement after commit: blocked and refresh reconciled; no duplicate",flush=True)
+        await sync_all()
+        old_count=count("입고입력")
+        independent=await race(range(10),"(base)=>{const r={...base,'품목명':'독립입고-'+host.actor().id};const ok=saveEvent('입고입력',r);return ok&&persist()}",BASE)
+        assert all(independent),independent
+        assert count("입고입력")==old_count+10
+        await sync_all()
+        created=[r for r in state.company["입고입력"] if r["품목명"].startswith("독립입고-")]
+        assert len(created)==10 and len({r["LOT"] for r in created})==10 and len({r["_seq"] for r in created})==10 and len({r["_registeredBy"] for r in created})==10
+        assert all(await race(range(10),"()=>replayStock().errors.length===0"))
+        assert not errors,errors
+        print("Independent 10-way receipt operations: automatic revalidation and retries; all saved with unique LOTs and sequences",flush=True)
         print(f"PASS ten-session isolated regression: {state.revision} company commits; {state.conflicts} stale-save rejections; {len(state.logins)} distinct actors; zero inventory replay errors",flush=True)
     finally:
         await asyncio.gather(*(c.close() for c in contexts),return_exceptions=True)
