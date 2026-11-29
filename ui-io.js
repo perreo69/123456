@@ -390,14 +390,33 @@
           var nfz = Number(box.querySelector('#ltF').value || 0), ncz = Number(box.querySelector('#ltC').value || 0);
           if (!(nfz >= 0) || !(ncz >= 0)) { A.toast('재고는 0 이상으로 입력하세요.', 'err'); return; }
           var why = box.querySelector('#ltWhy').value.trim();
+          var nv = box.querySelector('#ltVendor').value.trim(), nb = box.querySelector('#ltBrand').value.trim();
+          var no = box.querySelector('#ltOrigin').value.trim(), nm = box.querySelector('#ltMeat').value;
+          var chg = [];
+          if (name !== l.n) chg.push('품명 ' + l.n + '→' + name);
+          if (nv !== l.v) chg.push('업체 ' + (l.v || '없음') + '→' + (nv || '없음'));
+          if (nb !== l.b) chg.push('브랜드 ' + (l.b || '없음') + '→' + (nb || '없음'));
+          if (no !== l.o) chg.push('원산지 ' + (l.o || '없음') + '→' + (no || '없음'));
+          if (nm !== l.mt) chg.push('육류 ' + (l.mt || '없음') + '→' + (nm || '없음'));
+          if (exp !== l.e) chg.push('소비기한 ' + (l.e || '없음') + '→' + (exp || '없음'));
+          if (inD !== l.i) chg.push('입고일 ' + (l.i || '없음') + '→' + (inD || '없음'));
+          if (price !== null && Number(price) !== Number(l.price)) chg.push('단가 ' + (l.price || 0) + '→' + Number(price));
           var jobs = Promise.resolve();
           jobs = jobs.then(function () {
             return SB.db.lotUpdate({
-              lotId: l.dbid, name: name, vendor: box.querySelector('#ltVendor').value.trim(),
-              brand: box.querySelector('#ltBrand').value.trim(), origin: box.querySelector('#ltOrigin').value.trim(),
-              meat: box.querySelector('#ltMeat').value, price: price, in_date: inD || null, exp_date: exp || null
+              lotId: l.dbid, name: name, vendor: nv, brand: nb, origin: no,
+              meat: nm, price: price, in_date: inD || null, exp_date: exp || null
             });
           });
+          if (chg.length) {
+            jobs = jobs.then(function () {
+              return SB.db.auditAdd({
+                action_type: '정보수정', target_type: '원료육', target_id: 'lot:' + l.dbid, product_name: name,
+                summary: chg.join(' · '), before_val: l.n, after_val: name, reason: why || '정보수정',
+                actor_email: S.user.email || '', actor_name: S.user.name || ''
+              });
+            });
+          }
           var changed = (Math.abs(nfz - l.fq) > 0.004 || Math.abs(ncz - l.cq) > 0.004);
           if (changed) {
             if (!why) { A.toast('재고를 고치려면 수정 사유를 적어 주세요.', 'err'); return; }

@@ -392,7 +392,7 @@
         '<div class="st-b muted">창고에 있습니다. 출고하면 이 자리에 납품처가 붙습니다.</div></div>';
     }
     h += '</div>';
-    A.openSheet({ title: 'LOT 계보', sub: l.n, size: 'wide', body: h, footer: '<div class="spacer"></div><button class="btn" data-x="close">닫기</button>', mount: function (box, sh) {
+    A.openSheet({ title: 'LOT 계보', sub: l.n, body: h, footer: '<div class="spacer"></div><button class="btn" data-x="close">닫기</button>', mount: function (box, sh) {
       box.querySelector('[data-x="close"]').onclick = sh.close;
       var o = box.querySelector('[data-x="out"]');
       if (o) o.onclick = function () { sh.close(); };
@@ -430,7 +430,7 @@
     if (!tr.ins.length) h += '<div class="warnline">이 로트는 입출고 이력 없이 재고만 등록돼 있습니다(초기 이관). 입고 기록이 없어 매입처·입고일을 보여 줄 수 없습니다.</div>';
     if (!tr.ins.length && !tr.thaws.length && !tr.uses.length) h += '<div class="empty">이 로트에는 아직 이력이 없습니다.</div>';
     h += '</div>';
-    A.openSheet({ title: 'LOT 계보', sub: l.n, size: 'wide', body: h, footer: '<div class="spacer"></div><button class="btn" data-x="close">닫기</button>', mount: function (box, sh) {
+    A.openSheet({ title: 'LOT 계보', sub: l.n, body: h, footer: '<div class="spacer"></div><button class="btn" data-x="close">닫기</button>', mount: function (box, sh) {
       box.querySelector('[data-x="close"]').onclick = sh.close;
     } });
   }
