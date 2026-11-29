@@ -380,7 +380,7 @@ html body #gate #message:empty{display:none!important}
     try{
       const doc=frame.contentDocument,url=new URL(frame.contentWindow.location.href);
       if(!doc||url.origin!==location.origin||url.pathname!==new URL(APP,location.href).pathname||!doc.getElementById('editorform')||doc.getElementById('erp-mobile-stock-compact-module'))return;
-      const s=doc.createElement('script');s.id='erp-mobile-stock-compact-module';s.src=new URL('mobile-stock-compact.js?v=b0088e7f',location.href).href;doc.head.append(s);
+      const s=doc.createElement('script');s.id='erp-mobile-stock-compact-module';s.src=new URL('mobile-stock-compact.js?v=20261129-column-polish',location.href).href;doc.head.append(s);
     }catch(e){console.warn('Compact mobile inventory unavailable',e);}
   });
 })();

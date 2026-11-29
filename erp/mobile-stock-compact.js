@@ -3,7 +3,7 @@
 'use strict';
 if(document.getElementById('erp-mobile-stock-style')||typeof mobileStockList!=='function'||typeof mobileSortBar!=='function')return;
 const baseList=mobileStockList,baseBar=mobileSortBar;
-const fields=[['품목명','품목명'],['원산지','원산지'],['업체명','업체'],['브랜드','브랜드'],['수량','수량(단위별)'],['소비기한','소비기한'],['분류','분류'],['보관상태','보관상태'],['LOT','LOT']];
+const fields=[['품목명','품목명'],['원산지','원산지'],['업체명','거래처'],['수량','수량(단위별)'],['소비기한','소비기한'],['보관상태','보관상태']];
 let field='품목명',direction=1;
 const mobileStock=()=>device()==='mobile'&&page==='재고현황';
 const str=v=>String(v??'').trim();
