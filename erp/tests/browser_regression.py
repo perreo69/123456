@@ -123,7 +123,7 @@ def run(browser, label, width, height, mobile):
         expect(main.locator('[data-new="매입관리"]')).to_have_count(0)
         assert app.evaluate("viewValue({상태:'미정산'},'상태','미지급금')==='미정산 · 별도 자료'")
         assert app.evaluate("()=>{openEditor('매입관리');return !$('editor').open}")
-        # Raw-meat PC presentation uses Excel names and measured widths only.
+        # Raw-meat PC presentation keeps measured widths and unified display names.
         saved_before=page.evaluate("JSON.stringify(window.testState)")
         app.evaluate("go('재고현황',{category:'원료육',warehouse:''})")
         if mobile:
@@ -133,11 +133,11 @@ def run(browser, label, width, height, mobile):
         else:
             meat_table=main.locator("table.raw-meat-fit")
             expect(meat_table).to_be_visible()
-            for key,label_text in [('하위분류','육류'),('품목명','제품명'),('수량','재고중량'),('업체명','업체명')]:
+            for key,label_text in [('하위분류','육류'),('품목명','품목명'),('수량','중량(kg)'),('업체명','거래처')]:
                 expect(meat_table.locator('th[data-sort="'+key+'"]')).to_have_text(label_text)
             measure_columns="()=>[...document.querySelectorAll('table.raw-meat-fit th')].map(e=>e.getBoundingClientRect().width)"
             widths=app.evaluate(measure_columns)
-            assert len(widths)==11 and widths[5]>widths[1],widths
+            assert len(widths)==10 and widths[5]>widths[1],widths
             check_fit=app.evaluate("""()=>{const t=document.querySelector('table.raw-meat-fit');const rr=[...t.tBodies[0].rows];return {heights:rr.map(r=>r.getBoundingClientRect().height),fit:[...t.querySelectorAll('th,td')].every(c=>c.scrollWidth<=c.clientWidth+2),totals:[...t.querySelectorAll('.stock-inline-total')].every(x=>getComputedStyle(x).visibility==='visible')}}""")
             assert max(check_fit["heights"])-min(check_fit["heights"])<1 and check_fit["fit"] and check_fit["totals"],check_fit
             main.locator("#search").fill("없는품목")
@@ -146,6 +146,10 @@ def run(browser, label, width, height, mobile):
             main.locator("#reset").click()
             meat_table.locator('th[data-sort="품목명"]').click()
             assert all(abs(a-b)<1 for a,b in zip(widths,app.evaluate(measure_columns)))
+            expect(meat_table.locator('th[data-sort="단위"]')).to_have_count(0)
+            assert app.evaluate("getComputedStyle(document.querySelector('table.raw-meat-fit td[data-column=수량]')).textAlign")=="right"
+            assert app.evaluate("getComputedStyle(document.querySelector('table.raw-meat-fit td[data-column=소비기한]')).textAlign")=="center"
+            assert app.evaluate("getComputedStyle(document.querySelector('table.raw-meat-fit td[data-column=품목명]')).textAlign")=="left"
             layout("raw-meat-fit")
         app.evaluate("go('재고현황',{category:'',warehouse:''})")
         expect(main.locator("table.raw-meat-fit")).to_have_count(0)
@@ -153,7 +157,23 @@ def run(browser, label, width, height, mobile):
             expect(main.locator('th[data-sort="품목명"]')).to_have_text("품목명")
         assert page.evaluate("JSON.stringify(window.testState)")==saved_before
         nav("재고관리","입출고내역")
+        if mobile:
+            expect(main.locator(".erp-record-meta").first).to_contain_text("테스트업체")
+            assert main.locator("#mobileSort option").count()<=7
+        else:
+            expect(main.locator('th[data-sort="단위"]')).to_have_count(0)
+            expect(main.locator('th[data-sort="업체명"]')).to_have_text("거래처")
+            assert main.locator('td[data-column="수량"]').first.inner_text().endswith(" kg")
         layout("transactions")
+        # Synthetic long strings, mixed units, zero vs missing, and visual-only state.
+        polish=app.evaluate("""()=>{const old=data,previous=page;try{data=structuredClone(data);const base=rows('입고입력')[0],name='아주긴품목명'.repeat(8),supplier='아주긴공급거래처명'.repeat(6),brand='LONG-BRAND-'.repeat(10);for(const [i,u,q] of [[1,'kg',12345.678],[2,'kg',1.2],[3,'개',12]]){const r={...base,'품목명':name,'업체명':supplier,'브랜드':brand,'LOT':'POLISH-'+i,'수량':q,'단위':u,'날짜':'2026-11-25'};if(!saveEvent('입고입력',r))throw Error('fixture saveEvent')}go('재고현황',{category:'원료육',warehouse:''});query=name;refresh();const checks={format:displayNumber(12345.678)==='12,345.678'&&displayNumber(0)==='0'&&displayNumber(null)==='—',single:stockInlineTotals([inventory().find(x=>x['LOT']==='POLISH-1')]).size===0,total:document.querySelectorAll('.diet-stock-total,.stock-inline-total').length===1,units:document.querySelector('#main').textContent.includes('12,345.678')&&document.querySelector('#main').textContent.includes('12 개'),label:device()==='mobile'||document.querySelector('th[data-sort=수량]').textContent==='수량',width:document.documentElement.scrollWidth<=innerWidth+2};if(device()==='pc'){checks.cells=[...document.querySelectorAll('table.raw-meat-fit th,table.raw-meat-fit td')].every(c=>c.scrollWidth<=c.clientWidth+2);sortCol='수량';sortDir=-1;const rr=filtered();checks.sort=rr.filter(x=>unitOf(x)==='kg').map(qtyOf).join(',')==='12345.678,1.2'}return checks}finally{data=old;go(previous)}}""")
+        assert all(polish.values()),polish
+        assert page.evaluate("JSON.stringify(window.testState)")==saved_before
+        main.locator("#filterbtn").click()
+        frame.locator('[data-addfield="업체명"]').click()
+        expect(frame.locator('#conditionrows select')).to_have_value("업체명")
+        expect(frame.locator('#conditionrows select option:checked')).to_have_text("거래처")
+        frame.locator("#closefilter").click()
         app.evaluate("go('일정관리')")
         main.locator("#workNew").click()
         expect(frame.locator("#workScope")).not_to_be_visible()
@@ -177,6 +197,10 @@ def run(browser, label, width, height, mobile):
             actual=page.evaluate("window.testState['입고입력'].slice(-3).map(r=>r['단가'])")
             assert actual==[100,None,0],actual
             nav("기준정보","단가관리")
+            if mobile:
+                expect(main.locator(".price-mobile-metrics").first).to_contain_text("최근 매입단가")
+            else:
+                expect(main.locator('th[data-sort="최근 단가"]')).to_have_text("최근 매입단가")
             main.locator('[data-price-detail]').first.click()
             expect(main.locator(".price-detail")).to_be_visible()
             expect(main.locator(".price-detail")).to_contain_text("가중평균 단가")
@@ -295,6 +319,8 @@ def run(browser, label, width, height, mobile):
             app.evaluate("go('재고현황')")
             expect(main.locator("#mobileStockList .erp-stock-compact-item").first).to_be_visible()
             expect(main.locator("#mobileStockList .diet-stock-total").first).to_be_visible()
+            expect(main.locator("#erpStockSortField option")).to_have_count(6)
+            expect(main.locator('#erpStockSortField option[value="업체명"]')).to_have_text("거래처")
         persisted=page.evaluate("JSON.stringify(window.testState)")
         audited=app.evaluate("allPages()")
         for i,target in enumerate(audited):
