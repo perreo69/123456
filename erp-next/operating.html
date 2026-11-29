@@ -289,7 +289,7 @@ html.erp-popup-keyboard .filterpanel{bottom:auto!important;top:var(--erp-popup-t
 .price-page .price-chart-foot{margin:4px 0 0;font-size:11px;color:var(--muted)}
 .price-page .price-history-compact th,.price-page .price-history-compact td{padding:6px 10px!important;font-size:13px}
 .price-page .price-history-compact td button{min-height:27px!important;padding:3px 7px!important;font-size:12px}
-.price-page .price-history-compact td:nth-child(5){font-weight:650;font-variant-numeric:tabular-nums}
+.price-page .price-history-compact td[data-column="단가"]{font-weight:650;font-variant-numeric:tabular-nums}
 @media(max-width:760px){
 .price-page .price-detail-summary{padding:11px}
 .price-page .price-detail-title{display:grid;gap:3px}
@@ -569,7 +569,7 @@ function priceHistoryTable(rr,detail=false){
  if(!rr.length)return '<p class="price-note">조회 결과가 없습니다.</p>';
  const val=(r,c)=>esc(c==='단가'?priceWon(r[c]):c==='금액'?money(r[c]):c==='수량'?quantityText(r,'단가관리'):r[c]??'—');
  if(device()==='mobile')return (detail?priceDetailMobileSort('history'):'')+'<div class="price-history-mobile'+(detail?' price-history-compact':'')+'">'+rr.map(r=>'<details class="stock-mobile-item mobile-record"><summary><div class="stock-mobile-top"><strong>'+esc(detail?r['거래처']||'거래처 미입력':r['품목명']||'품목명 미입력')+'</strong><span class="stock-mobile-state">'+esc(r['단가상태']||'')+'</span>'+I('down','stock-mobile-chevron')+'</div><div class="price-history-sub">'+esc([r['날짜'],...(detail?[]:[r['거래처'],r['원산지'],r['브랜드']])].filter(Boolean).join(' · '))+'</div><div class="stock-mobile-bottom"><div><span class="price-note">단가</span> <strong>'+priceWon(r['단가'])+'</strong></div><div class="price-note">'+esc(quantityText(r,'단가관리'))+(detail?'':' · '+priceWon(r['금액']))+'</div></div></summary><dl class="stock-mobile-details">'+cols.map(c=>'<div><dt>'+esc(columnLabel(c,'단가관리'))+'</dt><dd>'+val(r,c)+'</dd></div>').join('')+'</dl><div class="mobile-record-actions price-actions">'+priceRowActions(r)+'</div></details>').join('')+'</div>';
- return '<div class="tablewrap price-history-pc'+(detail?' price-history-compact':'')+'"><table><thead><tr>'+cols.map(c=>detail?priceDetailSortHead('history',c):tableHead(c)).join('')+'<th>작업</th></tr></thead><tbody>'+rr.map(r=>'<tr>'+cols.map(c=>'<td data-align="'+columnAlign(c)+'">'+val(r,c)+'</td>').join('')+'<td>'+priceRowActions(r)+'</td></tr>').join('')+'</tbody></table></div>';
+ return '<div class="tablewrap price-history-pc'+(detail?' price-history-compact':'')+'"><table><thead><tr>'+cols.map(c=>detail?priceDetailSortHead('history',c):tableHead(c)).join('')+'<th>작업</th></tr></thead><tbody>'+rr.map(r=>'<tr>'+cols.map(c=>'<td data-column="'+esc(c)+'" data-align="'+columnAlign(c)+'">'+val(r,c)+'</td>').join('')+'<td>'+priceRowActions(r)+'</td></tr>').join('')+'</tbody></table></div>';
 }
 function priceGroupDetails(g,t){
  const graphKey='group:'+g.key,show=priceGraphKey===graphKey,ordered=g.rows.slice().sort(newestWorkDate),confirmed=ordered.filter(r=>r['거래유형']==='매입'&&r['금액']!==null&&Number.isFinite(parsePrice(r['단가'])));
