@@ -80,6 +80,7 @@ def run(browser, label, width, height, mobile):
         form=frame.locator("#editorform")
         def field(name): return form.locator('[name="'+name+'"]')
         def setfield(name,value):
+            if name=="LOT" and field("제조사 LOT").count(): name="제조사 LOT"
             el=field(name)
             if el.count():
                 if el.evaluate("(e)=>e.tagName")== "SELECT": el.select_option(label=value)
@@ -98,6 +99,7 @@ def run(browser, label, width, height, mobile):
         state=page.evaluate("window.testState")
         assert len(state["입고입력"])==1, state
         assert float(state["입고입력"][0]["수량"])==10
+        assert state['입고입력'][0]['LOT']=='R-261120-001' and state['입고입력'][0]['제조사 LOT']=='TEST-1',state
         expect(main.locator("#resultcount")).to_contain_text("1")
         main.locator("#search").fill("없는품목")
         expect(main.locator("#resultcount")).to_contain_text("0")
@@ -290,21 +292,60 @@ def run(browser, label, width, height, mobile):
                 app.evaluate("()=>{priceGraphView=null;refresh()}")
             layout("price-analysis")
             # Keep purchase accounting, snapshot and missing-price regression coverage.
-            checks=app.evaluate("""()=>{const rr=priceHistory(),old=rows('입고입력').find(x=>x['LOT']==='TEST-2');const snapshot=old['단가']===100;old['정산금액']=200;const due=financeRows('미지급금');const row=due.find(r=>r['LOT']==='TEST-2');return {snapshot,partial:row?.['잔액']===300,unknown:due.some(r=>r['LOT']==='TEST-3'&&r['잔액']===null),freeExcluded:!due.some(r=>r['LOT']==='TEST-4'),weighted:priceStats(rr.filter(r=>r['거래유형']==='매입')).avg===100}}""")
+            checks=app.evaluate("""()=>{const rr=priceHistory(),old=rows('입고입력').find(x=>x['제조사 LOT']==='TEST-2');const snapshot=old['단가']===100;old['정산금액']=200;const due=financeRows('미지급금');const row=due.find(r=>r['제조사 LOT']==='TEST-2');return {snapshot,partial:row?.['잔액']===300,unknown:due.some(r=>r['제조사 LOT']==='TEST-3'&&r['잔액']===null),freeExcluded:!due.some(r=>r['제조사 LOT']==='TEST-4'),weighted:priceStats(rr.filter(r=>r['거래유형']==='매입')).avg===100}}""")
             assert all(checks.values()),checks
             # Real outbound editor: stock supplier stays unchanged; buyer is separately recorded.
             nav("재고관리","출고입력")
             main.locator('[data-new="출고입력"]').click()
-            for k,v in {"날짜":"2026-11-26","품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"우육","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":"TEST-2","수량":"1","단위":"kg","거래유형":"매출","판매처":"테스트판매처","단가":"200","세금구분":"면세","정산금액":"50"}.items():
+            for k,v in {"날짜":"2026-11-26","품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"우육","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":app.evaluate("rows('입고입력').find(x=>x['제조사 LOT']==='TEST-2').LOT"),"수량":"1","단위":"kg","거래유형":"매출","판매처":"테스트판매처","단가":"200","세금구분":"면세","정산금액":"50"}.items():
                 setfield(k,v)
             form.locator('button[type="submit"]').click()
             expect(frame.locator("#editor")).not_to_be_visible()
-            sales=app.evaluate("""()=>({sales:financeRows('매출관리').filter(x=>x._pricePage).map(x=>[x['업체명'],x['금액']]),receivable:financeRows('미수금').find(x=>x._pricePage)?.['잔액'],supplier:rows('출고입력').at(-1)['업체명'],stock:inventory().find(x=>x['LOT']==='TEST-2')?.['수량']})""")
+            sales=app.evaluate("""()=>({sales:financeRows('매출관리').filter(x=>x._pricePage).map(x=>[x['업체명'],x['금액']]),receivable:financeRows('미수금').find(x=>x._pricePage)?.['잔액'],supplier:rows('출고입력').at(-1)['업체명'],stock:inventory().find(x=>x['제조사 LOT']==='TEST-2')?.['수량']})""")
             assert sales=={"sales":[["테스트판매처",200]],"receivable":150,"supplier":"테스트업체","stock":4},sales
             nav("정산관리","미지급금")
             expect(main.locator("#resultcount")).to_contain_text("2")
             layout("payables")
             print(label+": price UI and accounting regression passed",flush=True)
+        # New identifiers, split thaw lineage, production trace, finance-first and
+        # receipt-first linking are exercised in an isolated copy of actual app state.
+        core=app.evaluate("""()=>{const original=data,copy=JSON.stringify(data);try{
+          data=structuredClone(data);const base={'날짜':'2026-11-20','분류':'원료육','하위분류':'우육','품목명':'핵심검증원료','원산지':'미국','업체명':'핵심검증업체','브랜드':'CORE','보관상태':'냉동','창고':'냉동고','소비기한':'2027-11-20','수량':20,'단위':'kg','거래유형':'비거래'};
+          const a={...base,_autoLot:true},b={...base,_autoLot:true,'소비기한':'2027-12-20'};
+          const receipts=saveEvent('입고입력',a)&&saveEvent('입고입력',b)&&a.LOT!==b.LOT;
+          const h1={...base,LOT:a.LOT,'날짜':'2026-11-21','구분':'해동','출발상태':'냉동','도착상태':'해동','출발창고':'냉동고','도착창고':'냉장고','수량':5,'생산품목':'핵심검증완제품',_trackThaw:true};
+          const h2={...h1,'날짜':'2026-11-22',_trackThaw:true};const moved=saveEvent('이동입력',h1)&&saveEvent('이동입력',h2)&&h1._toLot!==h2._toLot;
+          const separate=inventory().filter(r=>[h1._toLot,h2._toLot].includes(r.LOT)).length===2;
+          const issue={...inventory().find(r=>r.LOT===h1._toLot),'날짜':'2026-11-23','구분':'생산 투입','거래유형':'비거래','수량':3};const issued=saveEvent('출고입력',issue)&&issue['생산품목']==='핵심검증완제품';
+          const finished={...base,'날짜':'2026-11-23','분류':'완제품','하위분류':'자체생산','품목명':'핵심검증완제품','업체명':'','원산지':'','브랜드':'','수량':2,'보관상태':'냉장','창고':'냉장고',_autoLot:true,_productionIssues:[issue._seq]};
+          const made=saveEvent('입고입력',finished)&&finished.LOT.startsWith('P-')&&traceReceipt(issue.LOT)?.LOT===a.LOT;
+          const noReuse=!saveEvent('입고입력',{...finished,_autoLot:true})&&inventory().find(r=>r.LOT===h1._toLot)?.['수량']===2;
+          const t={kind:'매입','날짜':'2026-11-24','거래처':'핵심검증업체','품목명':'핵심검증원료','수량':10,'단위':'kg','단가':100,'세금구분':'면세','정산금액':300};
+          const oldQty=inventory().reduce((n,r)=>n+kg(qtyOf(r)),0);const created=createTrade(t)&&inventory().reduce((n,r)=>n+kg(qtyOf(r)),0)===oldQty;
+          const part={...base,_autoLot:true,_tradeId:t.id,'거래유형':'매입','수량':4,'날짜':'2026-11-24'};
+          const linked=saveEvent('입고입력',part)&&tradeQuantity(t)===4&&financeRows('미지급금').find(r=>r._tradeRecord===t.id)?.['잔액']===700;
+          const excess=!saveEvent('입고입력',{...part,_autoLot:true,'수량':7});
+          const counted=financeRows('매입관리').filter(r=>r._tradeRecord===t.id||r._tradeId===t.id).length===1;
+          const direct={...base,_autoLot:true,_autoTrade:true,'거래유형':'매입','수량':3,'단가':200,'세금구분':'면세','정산금액':100,'날짜':'2026-11-25'};
+          const directOK=saveEvent('입고입력',direct);
+          const t2={kind:'매입','날짜':'2026-11-25','거래처':'핵심검증업체','품목명':'핵심검증원료','수량':3,'단위':'kg','단가':200,'세금구분':'면세','정산금액':100};
+          const linkedExisting=createTrade(t2)&&attachTrade(t2,[direct._seq])&&tradeQuantity(t2)===3&&financeRows('매입관리').filter(r=>r._tradeRecord===t2.id||r._tradeId===t2.id).length===1;
+          const noDuplicate=!attachTrade(t2,[direct._seq]);return {receipts,moved,separate,issued,made,noReuse,created,linked,excess,counted,directOK,linkedExisting,noDuplicate,clean:replayStock().errors.length===0};
+        }finally{data=original;if(JSON.stringify(data)!==copy)throw Error('core fixture changed original state')}}""")
+        assert all(core.values()),core
+        # Check finance registration dialog in each viewport without persisting test edits.
+        app.evaluate("go('매입관리')")
+        main.locator('[data-core-trade-new="매입"]').click()
+        expect(frame.locator("#coreTradeDialog")).to_be_visible()
+        assert app.evaluate("()=>{const r=$('coreTradeDialog').getBoundingClientRect();return r.left>=-2&&r.right<=innerWidth+2&&r.top>=-2&&r.bottom<=innerHeight+2}")
+        frame.locator("#coreTradeDialog .iconbtn").click()
+        app.evaluate("go('해동관리')")
+        main.locator('[data-core-trace-search]').click()
+        expect(frame.locator("#coreTraceSearch")).to_be_visible()
+        frame.locator("#coreTraceSearch [data-core-trace]").first.click()
+        expect(frame.locator("#coreTraceDialog")).to_be_visible()
+        frame.locator("#coreTraceDialog .iconbtn").click()
+        print(label+": LOT lineage and bidirectional finance checks passed",flush=True)
         # Audit every active screen using the same local helper modules and injected
         # mobile UI styles as the operating shell, with network and production writes blocked.
         shell_source=(ROOT / "erp" / "index.html").read_text(encoding="utf-8")
