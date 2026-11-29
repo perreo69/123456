@@ -351,6 +351,46 @@ def run(browser, label, width, height, mobile):
         expect(frame.locator("#coreSettlementDialog")).to_be_visible()
         frame.locator("#coreSettlementDialog .iconbtn").click()
         print(label+": LOT lineage, bidirectional finance and settlement checks passed",flush=True)
+        # Profit indicators use isolated physical records, actual LOT provenance and VAT-exclusive prices.
+        original_profit=app.evaluate("""()=>{const original=data;const before=JSON.stringify(data);try{
+          data={};
+          const base={'날짜':'2026-11-01','분류':'원료육','하위분류':'우육','품목명':'검증육','원산지':'미국','업체명':'공급처','브랜드':'TEST','보관상태':'냉동','창고':'냉동고','소비기한':'2027-11-01','단위':'kg','거래유형':'매입','입고구분':'일반 입고','세금구분':'면세','단가':5000,'수량':100,LOT:'R-TEST',_newLot:true,_seq:1};
+          const h={...base,'날짜':'2026-11-02','구분':'해동','수량':80,_toLot:'H-TEST',_seq:2,'출발상태':'냉동','도착상태':'해동','출발창고':'냉동고','도착창고':'냉장고','생산품목':'검증완제품'};
+          const issue={...base,'날짜':'2026-11-03','구분':'생산 투입','거래유형':'비거래','수량':80,LOT:'H-TEST','보관상태':'해동','창고':'냉장고','생산품목':'검증완제품',_seq:3};
+          const made={...base,'날짜':'2026-11-03','분류':'완제품','하위분류':'자체생산','품목명':'검증완제품','원산지':'','업체명':'','브랜드':'','거래유형':'비거래','입고구분':'자체생산','단가':null,'보관상태':'냉장','창고':'냉장고','수량':50,LOT:'P-TEST',_seq:4,_productionIssues:[3]};
+          const a={...made,'날짜':'2026-11-04','거래유형':'매출','구분':'출고','판매처':'A업체','수량':20,'단가':11000,'세금구분':'과세(포함)',_seq:5};
+          const b={...a,'판매처':'B업체','수량':10,'단가':7000,'세금구분':'과세(별도)',_seq:6};
+          const material={...base,'분류':'부재료','하위분류':'소스','품목명':'검증소스','원산지':'','브랜드':'','보관상태':'냉장','창고':'냉장고','수량':10,'단가':2200,'세금구분':'과세(포함)',LOT:'I-MAT',_seq:7};
+          const pack={...material,'분류':'부자재','하위분류':'박스','품목명':'검증박스','단위':'개','수량':100,'단가':100,'세금구분':'면세',LOT:'I-PACK',_seq:8};
+          const use={...material,'날짜':'2026-11-04','거래유형':'비거래','구분':'생산 투입','수량':3,_seq:9};
+          const usepack={...pack,'날짜':'2026-11-04','거래유형':'비거래','구분':'생산 투입','수량':20,_seq:10};
+          const zero={...material,'품목명':'무상재료','단가':0,'세금구분':'',LOT:'I-ZERO',_seq:11};
+          const usezero={...zero,'날짜':'2026-11-04','거래유형':'비거래','구분':'생산 투입','수량':1,_seq:12};
+          data['입고입력']=[base,made,material,pack,zero];data['이동입력']=[h];data['출고입력']=[issue,a,b,use,usepack,usezero];
+          const snapshot=JSON.stringify(data),s=profitSnapshot('2026-11-01','2026-11-30'),aa=s.saleRows.find(r=>r.party==='A업체'),bb=s.saleRows.find(r=>r.party==='B업체');
+          const correct=aa.averagePrice===10000&&aa.rawUnit===8000&&aa.margin===40000&&aa.rate===20&&bb.averagePrice===7000&&bb.margin===-10000;
+          const totals=s.sales.amount===270000&&s.soldCost.amount===240000&&s.rawInput.amount===400000&&s.materials.amount===6000&&s.packing.amount===2000&&s.estimated===22000;
+          const readonly=JSON.stringify(data)===snapshot,valid=replayStock().errors.length===0;
+          const day=profitSnapshot('2026-11-04','2026-11-04'),date=day.rawInput.known===0&&day.soldCost.amount===240000&&day.estimated===22000;
+          base['단가']=null;const missing=profitSnapshot('2026-11-01','2026-11-30');const unknown=missing.saleRows.every(r=>r.margin===null)&&missing.estimated===null&&missing.soldCost.missing===2;
+          base['단가']=0;const free=profitSnapshot('2026-11-01','2026-11-30');const zeroOK=free.soldCost.amount===0&&free.soldCost.missing===0&&free.saleRows.every(r=>r.rawUnit===0);
+          base['단가']=5000;data['입고입력'].push({...base,_seq:20});const ambiguous=profitSnapshot('2026-11-01','2026-11-30').saleRows.every(r=>r.margin===null);data['입고입력'].pop();
+          material['단가']=null;const unknownMaterial=profitSnapshot('2026-11-01','2026-11-30');const missingMaterial=unknownMaterial.materials.missing===1&&unknownMaterial.estimated===null;material['단가']=2200;
+          const unknownUse={...material,'날짜':'2026-11-04','거래유형':'비거래','구분':'출고','수량':1,_seq:13};data['출고입력'].push(unknownUse);
+          const purpose=profitSnapshot('2026-11-01','2026-11-30');const noPurpose=purpose.unclassified.materials===1&&purpose.estimated===null;data['출고입력'].pop();
+          data.__tradeOrders=[{id:'S-TEST',kind:'매출','거래처':'A업체','품목명':'검증완제품','수량':25,'단위':'kg','단가':12000,'세금구분':'면세','날짜':'2026-11-04'}];a._tradeId='S-TEST';const linked=profitSnapshot('2026-11-01','2026-11-30');const linkedOK=linked.sales.amount===310000&&linked.saleRows.find(r=>r.party==='A업체').averagePrice===12000;
+          return {correct,totals,readonly,valid,date,unknown,zeroOK,ambiguous,missingMaterial,noPurpose,linkedOK};
+        }finally{data=original;if(JSON.stringify(data)!==before)throw Error('profit fixture changed original')}}""")
+        assert all(original_profit.values()),original_profit
+        for p in ("수익성","재료비 현황"):
+            app.evaluate("(p)=>go(p)",p)
+            expect(main.locator("h1")).to_have_text(p)
+            expect(main.locator(".profit-note").first).to_be_visible()
+            expect(main.locator("[data-period='month']")).to_have_attribute("aria-pressed","true")
+            main.locator("[data-period='all']").click()
+            expect(main.locator("[data-period='all']")).to_have_attribute("aria-pressed","true")
+            layout("profit-"+("raw" if p=="수익성" else "materials"))
+        print(label+": raw-meat contribution, material-use estimate, missing/zero/ambiguous cost, VAT, linked trade and period checks passed",flush=True)
         # Audit every active screen using the same local helper modules and injected
         # mobile UI styles as the operating shell, with network and production writes blocked.
         shell_source=(ROOT / "erp" / "index.html").read_text(encoding="utf-8")
