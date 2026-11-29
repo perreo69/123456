@@ -330,7 +330,8 @@ def run(browser, label, width, height, mobile):
           const directOK=saveEvent('입고입력',direct);
           const t2={kind:'매입','날짜':'2026-11-25','거래처':'핵심검증업체','품목명':'핵심검증원료','수량':3,'단위':'kg','단가':200,'세금구분':'면세','정산금액':100};
           const linkedExisting=createTrade(t2)&&attachTrade(t2,[direct._seq])&&tradeQuantity(t2)===3&&financeRows('매입관리').filter(r=>r._tradeRecord===t2.id||r._tradeId===t2.id).length===1;
-          const noDuplicate=!attachTrade(t2,[direct._seq]);return {receipts,moved,separate,issued,made,noReuse,created,linked,excess,counted,directOK,linkedExisting,noDuplicate,clean:replayStock().errors.length===0};
+          const noDuplicate=!attachTrade(t2,[direct._seq]);const paid=settleBatch('매입','핵심검증업체','2026-11-26',[{key:'T:'+t.id,amount:200},{key:'T:'+t2.id,amount:500}]);const settled=paid&&financeRows('미지급금').find(r=>r._tradeRecord===t.id)?.['잔액']===500&&!financeRows('미지급금').some(r=>r._tradeRecord===t2.id)&&settlementBatches().at(-1).allocations.length===2;
+          const tooMuch=!settleBatch('매입','핵심검증업체','2026-11-26',[{key:'T:'+t.id,amount:501}]);return {settled,tooMuch,receipts,moved,separate,issued,made,noReuse,created,linked,excess,counted,directOK,linkedExisting,noDuplicate,clean:replayStock().errors.length===0};
         }finally{data=original;if(JSON.stringify(data)!==copy)throw Error('core fixture changed original state')}}""")
         assert all(core.values()),core
         # Check finance registration dialog in each viewport without persisting test edits.
@@ -345,7 +346,11 @@ def run(browser, label, width, height, mobile):
         frame.locator("#coreTraceSearch [data-core-trace]").first.click()
         expect(frame.locator("#coreTraceDialog")).to_be_visible()
         frame.locator("#coreTraceDialog .iconbtn").click()
-        print(label+": LOT lineage and bidirectional finance checks passed",flush=True)
+        app.evaluate("go('미지급금')")
+        main.locator('[data-core-settle]').click()
+        expect(frame.locator("#coreSettlementDialog")).to_be_visible()
+        frame.locator("#coreSettlementDialog .iconbtn").click()
+        print(label+": LOT lineage, bidirectional finance and settlement checks passed",flush=True)
         # Audit every active screen using the same local helper modules and injected
         # mobile UI styles as the operating shell, with network and production writes blocked.
         shell_source=(ROOT / "erp" / "index.html").read_text(encoding="utf-8")
