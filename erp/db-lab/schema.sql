@@ -57,7 +57,7 @@ $$;
 -- Competing commands on different lots lock different rows. Same-lot commands serialize on that lot.
 CREATE FUNCTION erp_next_rowlab.apply_stock(p_id uuid,p_actor uuid,p_kind text,p_changes jsonb) RETURNS jsonb
 LANGUAGE plpgsql SET search_path='' AS $$
-DECLARE n int; c erp_next_rowlab.command%ROWTYPE; e record; result jsonb;
+DECLARE n int; c erp_next_rowlab.command%ROWTYPE; e record; answer jsonb;
 BEGIN
  IF p_actor IS NULL OR p_id IS NULL OR p_kind NOT IN ('receipt','output','move','adjust') OR
  jsonb_typeof(p_changes) IS DISTINCT FROM 'array' OR jsonb_array_length(p_changes) NOT BETWEEN 1 AND 100 THEN
@@ -91,10 +91,10 @@ BEGIN
   UPDATE erp_next_rowlab.stock SET quantity=quantity+e.delta,version=version+1 WHERE lot_key=e.key;
   INSERT INTO erp_next_rowlab.stock_event(command_id,lot_key,delta) VALUES(p_id,e.key,e.delta);
  END LOOP;
- SELECT jsonb_agg(jsonb_build_object('key',s.lot_key,'quantity',s.quantity,'version',s.version) ORDER BY s.lot_key) INTO result
+ SELECT jsonb_agg(jsonb_build_object('key',s.lot_key,'quantity',s.quantity,'version',s.version) ORDER BY s.lot_key) INTO answer
  FROM erp_next_rowlab.stock s WHERE s.lot_key IN(SELECT x->>'key' FROM jsonb_array_elements(p_changes) x);
- UPDATE erp_next_rowlab.command SET result=apply_stock.result WHERE id=p_id;
- RETURN result;
+ UPDATE erp_next_rowlab.command SET result=answer WHERE id=p_id;
+ RETURN answer;
 END $$;
 CREATE FUNCTION erp_next_rowlab.apply_payment(p_id uuid,p_actor uuid,p_allocations jsonb) RETURNS jsonb
 LANGUAGE plpgsql SET search_path='' AS $$
