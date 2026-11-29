@@ -93,7 +93,16 @@ class State:
             if (c is not None and p.get("p_revision")!=self.revision) or (v is not None and p.get("p_personal_revision")!=pr):
                 self.conflicts+=1
                 return 409,{"code":"40001","message":"revision conflict"}
-            if c is not None:self.company=CLONE(c);self.revision+=1
+            if c is not None:
+                latest=[r for r in self.qc if not any(x.get("previous_id")==r["id"] for x in self.qc)]
+                claims={str(x["seq"]) for r in latest if r["kind"]=="inspection" and r["payload"].get("status")!="void" for x in r["payload"].get("receipts",[])}
+                for seq in claims:
+                    old=[r for r in self.company.get("입고입력",[]) if str(r.get("_seq"))==seq]
+                    new=[r for r in c.get("입고입력",[]) if str(r.get("_seq"))==seq]
+                    fields=("날짜","품목명","LOT","업체명","제조사 LOT","분류","하위분류","원산지","브랜드","수량","중량(kg)","단위","소비기한","보관조건","창고","보관상태","입고구분","실제 입고일","제조일")
+                    if len(old)!=1 or len(new)!=1 or any(old[0].get(k)!=new[0].get(k) for k in fields):
+                        return 400,{"code":"P0001","message":"erp_next_qc_receipt_locked"}
+                self.company=CLONE(c);self.revision+=1
             if v is not None:pr+=1;self.personal[uid]=(pr,CLONE(v))
             self.audit.append((uid,self.revision,pr))
             if fail=="after":return 503,{"message":"injected lost acknowledgement"}
@@ -113,7 +122,7 @@ def make_server(state):
             if path=="/test-auth":return self.respond(*state.login(p.get("email",""),p.get("password","")))
             user=self.user()
             if not user:return self.respond(401,{"message":"login required"})
-            if path=="/rest/v1/rpc/erp_next_save":return self.respond(*state.save(user,p))
+            if path in ("/rest/v1/rpc/erp_next_save","/rest/v1/rpc/erp_next_cancel_receipt_save"):return self.respond(*state.save(user,p))
             if path=="/test-logout":
                 with state.lock:state.tokens.pop(self.headers.get("Authorization","").removeprefix("Bearer "),None)
                 return self.respond(200,{})
@@ -244,6 +253,15 @@ async def run(browser):
         assert list_counts==[2]*10 and company()==qc_before and state.revision==rev_before
         assert len({r['id'] for r in state.qc})==2
         print("QC: 10 concurrent receipt claims / one saved; concurrent review / one saved; all accounts see same history; company snapshot and revision unchanged",flush=True)
+        blocked=await frames[3].evaluate("(seq)=>{const ok=cancelPhysical('입고입력',seq,'격리 검수 차단');return {ok,saved:ok&&persist()}}",records[0]["_seq"])
+        assert not blocked["saved"] and company()==qc_before and await pages[3].evaluate("()=>erpNextHost.ready()")
+        unclaimed=records[9]["_seq"]
+        assert await frames[3].evaluate("(seq)=>cancelPhysical('입고입력',seq,'격리 취소')&&persist()",unclaimed)
+        await sync_all()
+        assert not any(r["_seq"]==unclaimed for r in state.company["입고입력"])
+        assert (await frames[3].evaluate(receipt,BASE))["saved"]
+        await sync_all()
+        print("QC-linked cancellation rejected at server; independent receipt cancellation archived",flush=True)
         # Two sessions withdraw 8 kg from one 10 kg lot. Only one can commit.
         lot=records[0]["LOT"]
         out="(lot)=>{const r={...inventory().find(x=>x.LOT===lot),'날짜':'2026-11-29','구분':'출고','수량':8,'거래유형':'비거래'};const valid=saveEvent('출고입력',r);return {valid,saved:valid&&persist()}}"

@@ -1,0 +1,36 @@
+name: ChatGPT ERP QC and row projection database regression
+on:
+  pull_request:
+    paths:
+      - 'erp/qc-receipt-cancel-schema.sql'
+      - 'erp/row-projection-schema.sql'
+      - 'erp/tests/qc_row_projection_regression.py'
+      - '.github/workflows/chatgpt-erp-qc-row.yml'
+permissions:
+  contents: read
+jobs:
+  qc-row-projection:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: qc_rowlab_test
+          POSTGRES_USER: rowlab
+          POSTGRES_PASSWORD: rowlab-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rowlab -d qc_rowlab_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      QC_ROWLAB_DSN: "host=127.0.0.1 port=5432 dbname=qc_rowlab_test user=rowlab password=rowlab-test-only"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install "psycopg[binary]==3.2.9"
+      - run: python erp/tests/qc_row_projection_regression.py

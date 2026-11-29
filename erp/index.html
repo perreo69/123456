@@ -135,10 +135,11 @@ function saveNext(state){
  const original=splitState(state),cc=JSON.stringify(original.company)!==lastCompany,pc=JSON.stringify(original.personal)!==lastPersonal;
  if(!cc&&!pc)return true;
  const originalBase=combine(),started=Date.now();
+ const receiptRemoved=cc&&(original.company['입고입력']?.length||0)<(companyBody['입고입력']?.length||0);
  let company=original.company,personal=original.personal,expected=revision,rebased=null;
  try{
   for(let attempt=0;attempt<10;attempt++){
-   const response=saveRequest('POST','/rest/v1/rpc/erp_next_save',{p_revision:expected,p_personal_revision:personalRevision,p_company:cc?company:null,p_personal:pc?personal:null});
+   const response=saveRequest('POST',receiptRemoved?'/rest/v1/rpc/erp_next_cancel_receipt_save':'/rest/v1/rpc/erp_next_save',{p_revision:expected,p_personal_revision:personalRevision,p_company:cc?company:null,p_personal:pc?personal:null});
    if(response.status===200){
     const result=response.result;
     if((cc&&Number(result?.company_revision)!==expected+1)||(pc&&Number(result?.personal_revision)!==personalRevision+1))throw Error('revision mismatch');
@@ -147,6 +148,7 @@ function saveNext(state){
     if(rebased){for(const k of Object.keys(state))delete state[k];Object.assign(state,copy(rebased))}
     notice('저장 완료 · '+new Date().toLocaleTimeString('ko-KR'));return true
    }
+   if(response.result?.code==='P0001'&&response.result?.message==='erp_next_qc_receipt_locked'){notice('검수 연결 · 입고 변경 불가');alert('검수에 연결된 입고입니다. 품질관리에서 정정 취소한 뒤 다시 진행하세요.');return false}
    // Retry only an explicit database rejection, never a timeout, uncertain acknowledgement or personal-state conflict.
    if(response.result?.code!=='40001'||!cc||pc||attempt===9||Date.now()-started>8000)throw Error('save rejected');
    const current=saveRequest('GET','/rest/v1/erp_next_company_state?select=revision,body&id=eq.1');
