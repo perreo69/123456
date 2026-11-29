@@ -38,6 +38,7 @@ language plpgsql security definer set search_path='' as $$
 declare
  uid uuid:=auth.uid(); prior public.erp_next_qc_events%rowtype; rule_record public.erp_next_qc_events%rowtype;
  item jsonb; key text; owner_thread uuid; day date; company jsonb; file_ref jsonb;
+ lo numeric; hi numeric; measured numeric; ln text; parts text[]; reading_at timestamp; prior_at timestamp; readings integer;
 begin
  if uid is null or not exists(select 1 from public.erp_staff s where s.user_id=uid) then raise exception 'not a staff member' using errcode='42501'; end if;
  new.created_by:=uid;
@@ -62,6 +63,36 @@ begin
    if not found or rule_record.thread_id::text is distinct from new.payload->'rule'->>'thread_id' or rule_record.payload is distinct from new.payload->'rule'->'payload' or rule_record.payload->>'type' is distinct from new.kind or (rule_record.payload->>'date')::date>day or rule_record.payload->>'active'<>'true' then raise exception 'invalid rule snapshot'; end if;
   end if;
   if new.payload->>'status'='reviewed' and (coalesce(new.payload->>'decision','') not in ('확인','적합','부적합') or coalesce(btrim(new.payload->>'reviewNote'),'')='' or (new.payload->>'decision'='적합' and rule_record.id is null)) then raise exception 'manual review and applicable rule required'; end if;
+  if new.payload->>'status'='reviewed' then
+   if prior.id is null or prior.payload->>'status'<>'draft' or (new.payload-array['status','decision','reviewNote','reason']) is distinct from (prior.payload-array['status','decision','reviewNote','reason']) then raise exception 'review must preserve draft data'; end if;
+   if new.payload->>'decision'='적합' then
+    lo:=nullif(rule_record.payload->>'lower','')::numeric; hi:=nullif(rule_record.payload->>'upper','')::numeric;
+    if new.kind in ('inspection','temperature','ccp') and coalesce(new.payload->>'time','') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then raise exception 'measurement time required'; end if;
+    if new.kind='inspection' and (coalesce(new.payload->>'packaging','')<>'적합' or coalesce(new.payload->>'label','')<>'적합' or coalesce(new.payload->>'expiry','')<>'적합' or coalesce(new.payload->>'productCheck','')<>'적합') then raise exception 'inspection checks not confirmed'; end if;
+    if lo is not null or hi is not null then
+     if new.kind='inspection' then
+      if rule_record.payload->>'unit' is distinct from '℃' then raise exception 'temperature unit mismatch'; end if;
+      readings:=0;
+      for ln in select btrim(value) from regexp_split_to_table(coalesce(new.payload->>'transport',''),E'\\r?\\n') as value loop
+       if ln='' then continue; end if;
+       parts:=regexp_match(ln,'^(?:(\d{4}-\d{2}-\d{2})[ T])?([01]\d|2[0-3]):([0-5]\d)[,;[:space:]]+(-?\d{1,3}(?:\.\d{1,3})?)[[:space:]]*(?:°?C|℃)?$','i');
+       if parts is null then raise exception 'invalid transport reading'; end if;
+       reading_at:=(coalesce(parts[1],day::text)||' '||parts[2]||':'||parts[3])::timestamp;
+       measured:=parts[4]::numeric;
+       if abs(measured)>100 or (prior_at is not null and reading_at<=prior_at) or (lo is not null and measured<lo) or (hi is not null and measured>hi) then raise exception 'transport reading outside approved limit or invalid order'; end if;
+       prior_at:=reading_at; readings:=readings+1;
+      end loop;
+      if readings=0 then raise exception 'transport readings required'; end if;
+     else
+      if btrim(coalesce(new.payload->>'unit','')) is distinct from btrim(coalesce(rule_record.payload->>'unit','')) then raise exception 'measurement unit mismatch'; end if;
+      measured:=nullif(new.payload->>'value','')::numeric;
+      if measured is null or measured='NaN'::numeric or (lo is not null and measured<lo) or (hi is not null and measured>hi) then raise exception 'measurement outside approved limit'; end if;
+     end if;
+    elsif new.kind in ('temperature','ccp','hygiene','lab','document','issue') and coalesce(btrim(new.payload->>'note'),'')='' then raise exception 'measurement or inspection detail required';
+    end if;
+   end if;
+  elsif new.payload->>'status'='void' and (new.payload-array['status','reason']) is distinct from (prior.payload-array['status','reason']) then raise exception 'cancel must preserve record'; 
+  end if;
   if new.payload->'files' is not null then
    if jsonb_typeof(new.payload->'files')<>'array' or jsonb_array_length(new.payload->'files')>10 then raise exception 'invalid evidence list'; end if;
    for file_ref in select value from jsonb_array_elements(new.payload->'files') loop
