@@ -342,7 +342,11 @@ def run(browser, label, width, height, mobile):
           const pending={...t,id:undefined,'정산금액':0};const voidTrade=createTrade(pending)&&cancelPendingTrade(pending.id,'가상 취소')&&!tradeOf(pending.id)&&!cancelPendingTrade(t.id,'실물 연결')&&allTradeOrders().some(x=>x.id===pending.id);
           const item=inventory().find(r=>r.LOT===b.LOT),key=stockKey(item,item['보관상태'],item['창고']),financeBefore=JSON.stringify(financeRows('매입관리'));
           const adjust=adjustStock(key,'18.5','실사 차이')&&inventory().find(r=>r.LOT===b.LOT)?.['수량']===18.5&&adjustStock(key,'21','재실사')&&inventory().find(r=>r.LOT===b.LOT)?.['수량']===21&&!adjustStock(key,'-1','오류')&&!adjustStock(key,'22','')&&JSON.stringify(financeRows('매입관리'))===financeBefore&&stockAdjustments().length>=2;
-          return {rev,voidTrade,adjust,settled,tooMuch,receipts,moved,separate,issued,made,noReuse,created,linked,excess,counted,directOK,linkedExisting,noDuplicate,clean:replayStock().errors.length===0};
+          const zero=adjustStock(key,'0','실사 0')&&!inventory().some(r=>r.LOT===b.LOT)&&adjustStock(key,'2','실사 복원')&&inventory().find(r=>r.LOT===b.LOT)?.['수량']===2;
+          const directCancel=cancelDirectSettlement('T:'+t.id,'300','기존 지급 취소')&&!cancelDirectSettlement('T:'+t.id,'1','초과')&&financeRows('미지급금').find(r=>r._tradeRecord===t.id)?.['잔액']===1000;
+          const prior=nextSeq();const canceled=cancelPhysical('출고입력',issue._seq,'생산 연결 차단')===false&&cancelPhysical('입고입력',part._seq,'공급처 QC 차단')===false;
+          const out={...inventory().find(r=>r.LOT===a.LOT),'날짜':'2026-11-27','구분':'출고','거래유형':'비거래','수량':1};const outOK=saveEvent('출고입력',out),qty=inventory().find(r=>r.LOT===a.LOT)?.['수량'];const physical=outOK&&cancelPhysical('출고입력',out._seq,'가상 출고 취소')&&!cancelPhysical('출고입력',out._seq,'중복')&&inventory().find(r=>r.LOT===a.LOT)?.['수량']===qty+1&&nextSeq()>out._seq&&nextSeq()>prior&&physicalCancellations().at(-1).original._seq===out._seq;
+          return {zero,directCancel,canceled,physical,rev,voidTrade,adjust,settled,tooMuch,receipts,moved,separate,issued,made,noReuse,created,linked,excess,counted,directOK,linkedExisting,noDuplicate,clean:replayStock().errors.length===0};
         }finally{data=original;if(JSON.stringify(data)!==copy)throw Error('core fixture changed original state')}}""")
         assert all(core.values()),core
         # Check finance registration dialog in each viewport without persisting test edits.
