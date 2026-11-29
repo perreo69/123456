@@ -142,7 +142,7 @@ async def run(browser):
         pg=pages[i]
         if reload:await pg.reload(wait_until="domcontentloaded")
         else:await pg.goto(origin+"/erp/",wait_until="domcontentloaded")
-        if not await pg.locator("#shell").is_visible():
+        if not reload:
             await pg.locator("#uid").fill(f"erp-test-{i+1:02}")
             await pg.locator("#pw").fill(state.passwords[f"erp-test-{i+1:02}"])
             await pg.locator("#submit").click()
@@ -260,6 +260,36 @@ async def run(browser):
         await recover_all();assert not (await frames[8].evaluate(link,d["seq"]))["valid"]
         assert await frames[8].evaluate("()=>financeRows('매입관리').filter(r=>r['품목명']==='역연결검증').length")==1
         print("Receipt-first concurrent accounting attachment: one match, duplicate rejected",flush=True)
+        # Sales-first flow and simultaneous fulfillment from the same finished-goods stock.
+        final_lot=next(x["lot"] for x in made if x["saved"])
+        sales_trade={"kind":"매출","날짜":DAY,"거래처":"동시검증판매처","품목명":"동시검증완제품","수량":3,"단위":"kg","단가":200,"세금구분":"면세","정산금액":0}
+        st=await frames[2].evaluate(create,sales_trade);assert st["saved"]
+        await sync_all()
+        ship="(v)=>{const r={...inventory().find(x=>x.LOT===v.lot),'날짜':'2026-11-29','구분':'출고','수량':v.amount,'거래유형':'매출','판매처':'동시검증판매처',_tradeId:v.id};const valid=saveEvent('출고입력',r);return {valid,saved:valid&&persist()}}"
+        order={"lot":final_lot,"id":st["id"],"amount":2}
+        ships=await race([2,7],ship,order);assert all(x["valid"] for x in ships) and sum(x["saved"] for x in ships)==1,ships
+        await recover_all()
+        assert not (await frames[3].evaluate(ship,order))["valid"]
+        assert (await frames[3].evaluate(ship,{**order,"amount":1}))["saved"]
+        await sync_all()
+        assert await frames[5].evaluate("(id)=>financeRows('미수금').find(r=>r._tradeRecord===id)['잔액']",st["id"])==600
+        take="(id)=>{const valid=settleBatch('매출','동시검증판매처','2026-11-29',[{key:'T:'+id,amount:400}]);return {valid,saved:valid&&persist()}}"
+        collections=await race([4,9],take,st["id"]);assert all(x["valid"] for x in collections) and sum(x["saved"] for x in collections)==1,collections
+        await recover_all()
+        assert not (await frames[5].evaluate(take,st["id"]))["valid"]
+        assert await frames[5].evaluate("(id)=>financeRows('미수금').find(r=>r._tradeRecord===id)['잔액']",st["id"])==200
+        print("Concurrent shipment and receivable collection: stock and sales remain correct; excess collection rejected",flush=True)
+        # Open dialog blocks remote application; stale write cannot silently overwrite.
+        await frames[0].evaluate("()=>openEditor('입고입력')")
+        fresh=await frames[1].evaluate(receipt,{**BASE,"품목명":"편집중 동기화검증"})
+        assert fresh["saved"]
+        await sync(0)
+        assert await frames[0].evaluate("()=>!rows('입고입력').some(r=>r['품목명']==='편집중 동기화검증')")
+        await frames[0].evaluate("()=>$('editor').close()")
+        await sync(0)
+        assert await frames[0].evaluate("()=>rows('입고입력').some(r=>r['품목명']==='편집중 동기화검증')")
+        await sync_all()
+        print("Open editor defers remote sync; closing and refreshing applies another employee's saved record",flush=True)
         # Simulate both precommit loss and lost acknowledgement after commit.
         before=company();state.fail_next["test-user-08"]="before"
         failed=await frames[7].evaluate(receipt,{**BASE,"품목명":"연결실패검증"})
