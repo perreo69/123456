@@ -1,0 +1,626 @@
+/* ============================================================================
+   미르스타푸드 ERP v2 · 정산 · LOT 역추적 · 품목/거래처 · 설정
+   ========================================================================== */
+(function () {
+  'use strict';
+  var A = App, S = A.S;
+  var $ = A.$, esc = A.esc, nf = A.nf, won = A.won, kgv = A.kg, qty = A.qty;
+  function field(label, inner, cls) {
+    return '<label class="field ' + (cls || '') + '"><span>' + esc(label) + '</span>' + inner + '</label>';
+  }
+  function kpi(l, v, s) {
+    return '<div class="kpi"><div class="k-lbl"><i class="dot"></i>' + esc(l) + '</div>' +
+      '<div class="k-val">' + v + '</div><div class="k-sub">' + esc(s || '') + '</div></div>';
+  }
+  function badge(t, k) { return '<span class="badge ' + (k || '') + '">' + esc(t) + '</span>'; }
+  function fpOf(code) {
+    for (var i = 0; i < S.FP.fps.length; i++) if (S.FP.fps[i].code === code) return S.FP.fps[i];
+    return null;
+  }
+
+  /* ============================== 정산 ============================== */
+  A.VIEWS.settle = function (q) {
+    var tab = q === 'pay' ? 'pay' : (q === 'voucher' ? 'voucher' : 'recv');
+    var recv = A.aging('sale'), pay = A.aging('purchase');
+    var bal = ERP.accBalance(S.ACC);
+    var recvOld = recv.reduce(function (a, r) { return a + r.old; }, 0);
+    var payOld = pay.reduce(function (a, r) { return a + r.old; }, 0);
+    var h = '<div class="toolbar"><div class="seg">' +
+      '<button type="button" class="' + (tab === 'recv' ? 'on' : '') + '" data-act="settleTab" data-v="recv">미수금</button>' +
+      '<button type="button" class="' + (tab === 'pay' ? 'on' : '') + '" data-act="settleTab" data-v="pay">미지급금</button>' +
+      '<button type="button" class="' + (tab === 'voucher' ? 'on' : '') + '" data-act="settleTab" data-v="voucher">매입 · 매출</button>' +
+      '</div><div class="spacer"></div>' +
+      '<button class="btn sm" data-act="unreflected">⚡ 미반영 가져오기</button></div>';
+    h += '<div class="kpis k4">' +
+      kpi('미수금 (받을 돈)', won(bal.receivable), recv.length + '개 거래처') +
+      kpi('미지급금 (줄 돈)', won(bal.payable), pay.length + '개 거래처') +
+      kpi('30일 초과 미수금', won(recvOld), recvOld ? '먼저 받아야 합니다' : '없음') +
+      kpi('30일 초과 미지급금', won(payOld), payOld ? '먼저 갚아야 합니다' : '없음') + '</div>';
+
+    if (tab === 'voucher') return h + voucherBody();
+
+    var list = tab === 'recv' ? recv : pay;
+    var total = list.reduce(function (a, r) { return a + r.total; }, 0);
+    if (A.isMobile()) {
+      h += '<div class="mlist" style="margin-top:14px">';
+      if (!list.length) h += '<div class="empty"><b>남은 돈이 없습니다</b>모두 정산됐습니다.</div>';
+      list.forEach(function (r) {
+        h += '<div class="mcard" data-act="partnerSettle" data-v="' + esc(r.partner) + '">' +
+          '<div class="mc-h"><span class="mc-n">' + esc(r.partner) + '</span><span class="mc-r">' + won(r.total) + '</span></div>' +
+          '<div class="mc-m"><span>' + r.rows.length + '건</span>' + (r.old ? '<span>' + badge('30일 초과 ' + A.short(r.old), 'red') + '</span>' : '') + '</div>' +
+          '<div class="mc-a"><button class="btn sm" data-act="partnerSettle" data-v="' + esc(r.partner) + '">' + (tab === 'recv' ? '수금' : '지급') + '</button></div></div>';
+      });
+      return h + '</div>';
+    }
+    var cols = [
+      { k: 'partner', t: '거래처', w: 260, html: function (r) { return '<span class="nm">' + esc(r.partner) + '</span>'; } },
+      { k: 'cnt', t: '미정산 건', w: 100, r: true, sortVal: function (r) { return r.rows.length; }, html: function (r) { return r.rows.length; } },
+      { k: 'old', t: '30일 초과', w: 140, r: true, html: function (r) { return r.old ? '<span style="color:var(--red);font-weight:600">' + nf(r.old) + '</span>' : '-'; } },
+      { k: 'total', t: tab === 'recv' ? '남은 미수금' : '남은 미지급금', w: 160, r: true, html: function (r) { return '<b>' + nf(r.total) + '</b>'; } },
+      { k: 'first', t: '가장 오래된 전표', w: 130, r: true, sortVal: function (r) { return r.rows[0] ? r.rows[0].d : ''; }, html: function (r) { return r.rows[0] ? A.dShort(r.rows[0].d) : '-'; } },
+      { k: '_act', t: '정산', w: 90, c: true, sort: false, html: function (r) {
+        return '<button class="btn sm primary" data-act="partnerSettle" data-v="' + esc(r.partner) + '">' + (tab === 'recv' ? '수금' : '지급') + '</button>';
+      } }
+    ];
+    h += '<div class="card"><div class="card-b flush">' + A.tableHTML(cols, A.sortRows(list, 'settle:' + tab, cols), {
+      key: 'settle:' + tab, sort: 'total', dir: -1,
+      emptyTitle: '남은 돈이 없습니다', empty: '모든 전표가 정산됐습니다.',
+      foot: '합계 <b>' + won(total) + '</b>'
+    }) + '</div></div>';
+    return h;
+  };
+  A.act('settleTab', function (v) { A.go('settle', v); });
+
+  function voucherBody() {
+    var F = S.vf = S.vf || { q: '', type: 'all', from: '', to: '' };
+    var list = S.ACC.vouchers.filter(function (v) {
+      if (F.type !== 'all' && v.t !== F.type) return false;
+      if (!A.inRange(v.d, F.from, F.to)) return false;
+      if (F.q && (v.partner + ' ' + v.note + ' ' + v.d).toLowerCase().indexOf(F.q.toLowerCase()) < 0) return false;
+      return true;
+    }).sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : 0); });
+    var supply = 0, vat = 0, total = 0;
+    list.forEach(function (v) { supply += v.supply; vat += v.vat; total += v.total; });
+    var h = '<div class="toolbar" style="margin-top:14px">' +
+      '<div class="chips">' + [['all', '전체'], ['purchase', '매입'], ['sale', '매출']].map(function (x) {
+        return '<button class="chip soft' + (F.type === x[0] ? ' on' : '') + '" data-act="vfType" data-v="' + x[0] + '">' + x[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="search"><input type="text" id="vfQ" value="' + esc(F.q) + '" placeholder="거래처 · 적요"></div>' +
+      '<div class="spacer"></div><span class="tiny muted">' + list.length + '건 · 공급가 ' + won(supply) + ' · 부가세 ' + won(vat) + '</span></div>';
+    if (A.isMobile()) {
+      h += '<div class="mlist">';
+      list.slice(0, 200).forEach(function (v) {
+        h += '<div class="mcard" data-act="voucherSheet" data-v="' + v.id + '">' +
+          '<div class="mc-h"><span class="mc-n">' + esc(v.partner) + '</span><span class="mc-r">' + won(v.total) + '</span></div>' +
+          '<div class="mc-m"><span>' + A.dShort(v.d) + '</span>' + badge(v.t === 'purchase' ? '매입' : '매출', v.t === 'purchase' ? 'blue' : 'green') +
+          (v.tax === 'free' ? '<span>면세</span>' : '<span>과세</span>') + '<span>' + esc(v.note || '') + '</span></div></div>';
+      });
+      if (!list.length) h += '<div class="empty"><b>전표가 없습니다</b>입고·판매출고를 저장하면 자동으로 생깁니다.</div>';
+      return h + '</div>';
+    }
+    var cols = [
+      { k: 'd', t: '전표일자', w: 100 },
+      { k: 't', t: '구분', w: 72, html: function (r) { return badge(r.t === 'purchase' ? '매입' : '매출', r.t === 'purchase' ? 'blue' : 'green'); } },
+      { k: 'partner', t: '거래처', w: 240, html: function (r) { return '<span class="nm">' + esc(r.partner) + '</span>'; } },
+      { k: 'supply', t: '공급가액', w: 120, r: true, html: function (r) { return nf(r.supply); } },
+      { k: 'vat', t: '부가세', w: 100, r: true, html: function (r) { return r.vat ? nf(r.vat) : '-'; } },
+      { k: 'total', t: '합계', w: 130, r: true, html: function (r) { return '<b>' + nf(r.total) + '</b>'; } },
+      { k: 'tax', t: '과세', w: 64, c: true, html: function (r) { return r.tax === 'free' ? '면세' : '과세'; } },
+      { k: 'src', t: '출처', w: 80, c: true, html: function (r) { return r.src ? (r.src === 'meat' ? '원료육' : '완제품') : '직접'; } },
+      { k: 'note', t: '적요', w: 220, html: function (r) { return '<span class="muted">' + esc(r.note || '') + '</span>'; } }
+    ];
+    h += '<div class="card"><div class="card-b flush">' + A.tableHTML(cols, A.sortRows(list, 'voucher', cols), {
+      key: 'voucher', sort: 'd', dir: -1, emptyTitle: '전표가 없습니다', empty: '입고·판매출고를 저장하면 자동으로 생깁니다.',
+      onRow: function (r) { voucherSheet(r.id); }
+    }) + '</div></div>';
+    return h;
+  }
+  A.VIEWS['settle:bind'] = function (host) {
+    var q = host.querySelector('#vfQ');
+    if (q) q.addEventListener('input', function () {
+      S.vf.q = q.value; clearTimeout(q._t);
+      q._t = setTimeout(function () { A.render(); var n = $('#vfQ'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250);
+    });
+    var tbl = host.querySelector('.tbl');
+    if (tbl) { /* 행 클릭 정리는 전역 표 바인딩이 한다 */ }
+  };
+  A.act('vfType', function (v) { S.vf.type = v; A.render(); });
+  A.act('partnerSettle', function (v) { partnerSettle(v); });
+  A.act('voucherSheet', function (v) { voucherSheet(Number(v)); });
+
+  function partnerSettle(partner) {
+    var isRecv = (S.q.settle || 'recv') !== 'pay';
+    var led = ERP.accLedger(S.ACC, '', '', partner)[0] || { sale: 0, received: 0, receivable: 0, purchase: 0, paid: 0, payable: 0 };
+    var rows = isRecv ? A.aging('sale') : A.aging('purchase');
+    var one = rows.filter(function (r) { return r.partner === partner; })[0];
+    var amt = one ? one.total : 0;
+    var pays = (S.ACC.payments || []).filter(function (p) { return p.partner === partner; }).sort(function (a, b) { return a.d < b.d ? 1 : -1; });
+    var body = '<div class="stat-line"><span>매출 <b>' + won(led.sale) + '</b></span><span>수금 <b>' + won(led.received) + '</b></span>' +
+      '<span>남은 미수금 <b>' + won(led.receivable) + '</b></span>' +
+      (led.purchase || led.payable ? '<span>매입 <b>' + won(led.purchase) + '</b></span><span>남은 미지급 <b>' + won(led.payable) + '</b></span>' : '') + '</div>';
+    body += '<div class="sec-t">미정산 전표</div>';
+    if (one && one.rows.length) {
+      one.rows.forEach(function (r) {
+        body += '<div class="kv"><span>' + A.dShort(r.d) + ' · ' + esc(r.note || '') + (r.age > 30 ? ' ' + badge(r.age + '일', 'red') : '') + '</span><b>' + won(r.total) + '</b></div>';
+      });
+    } else body += '<p class="hint">미정산 전표가 없습니다.</p>';
+    body += '<div class="sec-t">' + (isRecv ? '수금' : '지급') + ' 등록</div>' +
+      '<div class="fgrid">' + field('날짜', A.dateInput(A.today(), 'stDate')) +
+      field('금액', '<input class="inp r" id="stAmt" inputmode="numeric" value="' + (amt || '') + '">') +
+      field('수단', '<select class="inp" id="stMethod">' + ['계좌이체', '카드', '현금', '어음', '기타'].map(function (m) { return '<option>' + m + '</option>'; }).join('') + '</select>') +
+      field('메모', '<input class="inp" id="stNote" placeholder="예: 11월분 일부">') + '</div>';
+    if (pays.length) {
+      body += '<div class="sec-t">지난 ' + (isRecv ? '수금' : '지급') + '</div>';
+      pays.slice(0, 8).forEach(function (p) {
+        body += '<div class="kv"><span>' + A.dShort(p.d) + ' · ' + esc(p.method || '') + ' ' + esc(p.note || '') + '</span><b>' + won(p.amount) + '</b></div>';
+      });
+    }
+    A.openSheet({
+      title: partner, sub: isRecv ? '수금 등록' : '지급 등록', body: body,
+      footer: '<button class="btn ghost" data-x="cancel">닫기</button><div class="spacer"></div>' +
+        '<button class="btn primary" data-x="save">' + (isRecv ? '수금 저장' : '지급 저장') + '</button>',
+      mount: function (box, sh) {
+        box.querySelector('[data-x="cancel"]').onclick = sh.close;
+        box.querySelector('[data-x="save"]').onclick = function () {
+          var dt = box.querySelector('#stDate').value.trim();
+          var date = dt ? A.parseSmartDate(dt) : A.today();
+          var amount = Number(box.querySelector('#stAmt').value || 0);
+          if (!date) { A.toast('날짜를 확인해 주세요.', 'err'); return; }
+          if (!(amount > 0)) { A.toast('금액을 입력하세요.', 'err'); return; }
+          SB.db.accPaymentSave({
+            date: date, partner: partner, type: isRecv ? 'in' : 'out', amount: amount,
+            method: box.querySelector('#stMethod').value, note: box.querySelector('#stNote').value.trim()
+          }).then(function () {
+            sh.close(); A.toast((isRecv ? '수금' : '지급') + ' ' + won(amount) + ' 저장 — 잔액이 바로 줄었습니다.', 'ok', 4000);
+            A.load({ force: true });
+          }, function (e) { A.toast((e && e.message) || '저장하지 못했습니다.', 'err', 5000); });
+        };
+      }
+    });
+  }
+  function voucherSheet(id) {
+    var v = S.ACC.vouchers.filter(function (x) { return x.id === id; })[0]; if (!v) return;
+    var cost = A.costOfVoucher(v);
+    var body = '<div class="stat-line"><span>' + badge(v.t === 'purchase' ? '매입' : '매출', v.t === 'purchase' ? 'blue' : 'green') +
+      '</span><span>' + esc(v.d) + '</span><span>출처 <b>' + (v.src ? (v.src === 'meat' ? '원료육 입출고' : '완제품 입출고') : '직접 입력') + '</b></span></div>' +
+      '<div class="kv"><span>공급가액</span><b>' + won(v.supply) + '</b></div>' +
+      '<div class="kv"><span>부가세</span><b>' + won(v.vat) + '</b></div>' +
+      '<div class="kv"><span>합계</span><b>' + won(v.total) + '</b></div>' +
+      '<div class="kv"><span>세금계산서</span><b>' + esc(ERP.ACC_DOC[v.doc] || '-') + '</b></div>' +
+      '<div class="kv"><span>적요</span><b>' + esc(v.note || '-') + '</b></div>' +
+      (v.t === 'sale' && cost !== null ? '<div class="kv"><span>연결 원가</span><b>' + won(cost) + '</b></div>' +
+        '<div class="kv"><span>마진</span><b style="' + (v.supply - cost < 0 ? 'color:var(--red)' : '') + '">' + won(v.supply - cost) + '</b></div>' : '');
+    A.openSheet({
+      title: v.partner, sub: v.t === 'purchase' ? '매입 전표' : '매출 전표', body: body,
+      footer: '<button class="btn ghost" data-x="cancel">닫기</button><div class="spacer"></div>' +
+        '<button class="btn danger" data-x="del">전표 삭제</button>',
+      mount: function (box, sh) {
+        box.querySelector('[data-x="cancel"]').onclick = sh.close;
+        box.querySelector('[data-x="del"]').onclick = function () {
+          A.confirmBox('이 전표를 지울까요?<br><span class="tiny muted">입출고 재고는 그대로 두고 회계 전표만 지웁니다.</span>', '전표 삭제', function () {
+            SB.db.accVoucherDelete(v.id).then(function () {
+              sh.close(); A.toast('전표를 지웠습니다.', 'ok'); A.load({ force: true });
+            }, function (e) { A.toast((e && e.message) || '지우지 못했습니다.', 'err'); });
+          }, { danger: true });
+        };
+      }
+    });
+  }
+  /* 입출고에 단가가 있는데 전표가 없는 줄을 한 번에 전표로 만든다 */
+  A.act('unreflected', function () {
+    var have = {};
+    S.ACC.vouchers.forEach(function (v) { if (v.src && v.srcId) have[v.src + ':' + v.srcId] = 1; });
+    var free = [], tax = [];
+    S.ST.logs.forEach(function (e) {
+      if (!(e.amt > 0)) return;
+      if (e.t === 'in') { if (!have['meat:' + e.dbid]) free.push({ kind: 'meat', id: e.dbid }); }
+      else if (e.t === 'out' && ERP.destKey(e.dt) !== 'site') { if (!have['meat:' + e.dbid]) free.push({ kind: 'meat', id: e.dbid }); }
+    });
+    S.FP.fpLogs.forEach(function (g) {
+      if (g.undone || !(g.amt > 0)) return;
+      if (A.parsePr(g.note)) return;
+      if (g.src === 'site' || (g.p || '').indexOf('현장') === 0) return;
+      if (!have['fp:' + g.id]) tax.push({ kind: 'fp', id: g.id });
+    });
+    var n = free.length + tax.length;
+    if (!n) { A.toast('미반영 전표가 없습니다. 모두 연결돼 있습니다.', 'ok'); return; }
+    A.confirmBox('미반영 ' + n + '건을 매입·매출 전표로 만들까요?', '가져오기', function () {
+      var jobs = [];
+      if (free.length) jobs.push(SB.db.accReflect(free, 'free'));
+      if (tax.length) jobs.push(SB.db.accReflect(tax, 'tax'));
+      Promise.all(jobs).then(function (rs) {
+        var made = 0; rs.forEach(function (x) { made += Number(x && x.ok) || 0; });
+        A.toast(made + '건 전표 반영', 'ok'); A.load({ force: true });
+      }, function (e) { A.toast((e && e.message) || '실패했습니다.', 'err'); });
+    });
+  });
+
+  /* ============================== LOT 역추적 ============================== */
+  A.VIEWS.track = function (q) {
+    var h = '';
+    if (q && /^(fp|raw):\d+$/.test(q) && S._openTrace !== q) {
+      S._openTrace = q;
+      var tg = q.split(':');
+      setTimeout(function () { traceModal(tg[0], Number(tg[1])); }, 120);
+    }
+    if (!q) S._openTrace = '';
+    var produced = S.FP.fpLots.filter(function (l) { return l.qty > -0.0005; }).map(function (l) {
+      var tr = A.traceFp(l.id);
+      return tr && tr.pr ? { lot: l, tr: tr } : null;
+    }).filter(Boolean).sort(function (a, b) { return (b.tr.pr.d > a.tr.pr.d) ? 1 : -1; });
+
+    h += '<div class="toolbar"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>' +
+      '<input type="text" id="trQ" placeholder="완제품 · 원료육 이름"></div><div class="spacer"></div>' +
+      '<span class="tiny muted">' + produced.length + '개 생산 로트</span></div>';
+
+    h += '<div class="grid split">';
+    h += '<div class="card"><div class="card-h"><h2>생산완료 로트</h2><span class="h-sub">누르면 계보가 펼쳐집니다</span></div><div class="card-b flush">';
+    if (A.isMobile()) {
+      h += '<div class="mlist" style="padding:10px">';
+      if (!produced.length) h += '<div class="empty"><b>생산완료 기록이 없습니다</b>입력 → 생산완료에서 첫 로트를 만들어 보세요.</div>';
+      produced.forEach(function (x) {
+        h += '<div class="mcard" data-act="traceOpen" data-v="fp:' + x.lot.id + '">' +
+          '<div class="mc-h"><span class="mc-n">' + esc(x.lot.n) + '</span><span class="mc-r">' + qty(x.lot.qty, x.lot.unit) + '</span></div>' +
+          '<div class="mc-m"><span>' + A.dShort(x.tr.pr.d) + '</span><span>원료 ' + x.tr.inputs.length + '종</span>' +
+          '<span>원가 ' + (x.lot.inp ? won(x.lot.inp) : '-') + '</span></div>' +
+          '<div class="mc-a"><button class="btn sm" data-act="traceOpen" data-v="fp:' + x.lot.id + '">계보 보기</button></div></div>';
+      });
+      h += '</div>';
+    } else {
+      var cols = [
+        { k: 'n', t: '완제품', w: 260, html: function (r) { return '<span class="nm">' + esc(r.n) + '</span><div class="sub">' + esc(r.lotNo || '') + '</div>'; } },
+        { k: 'd', t: '생산일', w: 100 },
+        { k: 'q', t: '수량', w: 100, r: true },
+        { k: 'ins', t: '투입 원료', w: 150, html: function (r) { return r.insNames; } },
+        { k: 'cost', t: '제조원가', w: 120, r: true },
+        { k: 'x', t: '', w: 100, c: true, sort: false, html: function (r) { return '<button class="btn sm" data-act="traceOpen" data-v="fp:' + r.id + '">계보</button>'; } }
+      ];
+      var rows = produced.map(function (x) {
+        return { n: x.lot.n, lotNo: x.lot.lot, d: x.tr.pr.d, q: qty(x.lot.qty, x.lot.unit),
+          insNames: x.tr.inputs.map(function (i) { return i.name; }).slice(0, 2).join(', ') + (x.tr.inputs.length > 2 ? ' 외' : ''),
+          cost: x.lot.inp > 0 ? won(x.lot.inp) : '-', id: x.lot.id };
+      });
+      h += A.tableHTML(cols, A.sortRows(rows, 'track', cols), { key: 'track', sort: 'd', dir: -1, emptyTitle: '생산완료 기록이 없습니다', empty: '입력 → 생산완료에서 첫 로트를 만들어 보세요.' });
+    }
+    h += '</div></div>';
+
+    /* 원료육에서 찾기 */
+    h += '<div class="card"><div class="card-h"><h2>원료육에서 찾기</h2></div><div class="card-b">' +
+      '<p class="hint" style="margin:0 0 10px">원료육 로트를 고르면 <b>입고 → 해동 → 어떤 제품 → 어디로 납품</b>이 한 줄로 나옵니다.</p>' +
+      '<div id="trRawList" style="max-height:380px;overflow:auto">';
+    var rawList = S.ST.lots.filter(function (l) { return l.fq + l.cq > 0.004 || A.traceRaw(l.dbid).ins.length; }).slice(0, 60);
+    rawList.forEach(function (l) {
+      var tr = A.traceRaw(l.dbid);
+      h += '<button class="pick-row" data-act="traceOpen" data-v="raw:' + l.dbid + '"><span class="pr-n">' + esc(l.n) + '</span>' +
+        '<span class="pr-s">' + kgv(l.fq + l.cq) + (tr.uses.length ? ' · 생산 ' + tr.uses.length + '회' : '') + '</span></button>';
+    });
+    if (!rawList.length) h += '<div class="empty">원료육이 없습니다.</div>';
+    h += '</div></div></div></div>';
+    h += '<p class="hint" style="margin-top:10px">추적 번호(IN · TH · PR)는 표에 보이지 않고 이 계보 화면 안에서만 작게 표시됩니다.</p>';
+    return h;
+  };
+  A.VIEWS['track:bind'] = function (host) {
+    var q = host.querySelector('#trQ');
+    if (q) q.addEventListener('input', function () {
+      var v = q.value.toLowerCase();
+      host.querySelectorAll('.mlist .mcard, .tbl tbody tr.data').forEach(function (el) {
+        el.style.display = (el.textContent || '').toLowerCase().indexOf(v) >= 0 ? '' : 'none';
+      });
+    });
+  };
+  A.act('traceOpen', function (v) {
+    var p = String(v).split(':');
+    traceModal(p[0], Number(p[1]));
+  });
+
+  function traceModal(kind, id) {
+    if (kind === 'fp') return traceFpModal(id);
+    return traceRawModal(id);
+  }
+  function traceIdChip(t) { return '<span class="trace-ref">' + esc(t) + '</span>'; }
+
+  function traceFpModal(lotId) {
+    var tr = A.traceFp(lotId);
+    if (!tr) { A.toast('로트를 찾을 수 없습니다. 새로고침해 주세요.', 'err'); return; }
+    var l = tr.lot;
+    if (!tr.pr) {
+      A.openSheet({
+        title: l.n, sub: '생산 계보 없음',
+        body: '<p class="hint">이 로트는 생산완료로 만들어진 것이 아니라 직접 입고된 재고입니다.<br>' +
+          '입고 기록: ' + (S.FP.fpLogs.filter(function (g) { return g.lotId === l.id && g.t === 'IN'; }).map(function (g) { return A.dShort(g.d) + ' ' + (g.p || '거래처 없음'); }).join(' · ') || '없음') + '</p>'
+      });
+      return;
+    }
+    var prDate = tr.pr.d;
+    var totalIn = 0; tr.inputs.forEach(function (x) { totalIn += x.cost; });
+    var h = '<div class="trace-head"><div><div class="th-n">' + esc(l.n) + '</div>' +
+      '<div class="th-s">' + esc(l.lot || '') + ' · ' + qty(l.qty, l.unit) + ' · 소비기한 ' + A.dShort2(l.e) + '</div>' +
+      '<div class="th-s">생산 ' + A.dFull(prDate) + ' · 투입원가 ' + won(totalIn) + ' · 개당 ' + won(l.inp) + '</div></div>' +
+      '<div class="th-r"><b>' + won(totalIn) + '</b><span>총 제조원가</span><br>' + traceIdChip(tr.prId) + '</div></div>';
+
+    h += '<div class="chain">';
+    /* 1. 원료육 입고 */
+    tr.inputs.forEach(function (x, idx) {
+      if (x.kind !== 'meat') return;
+      var L = x.lot;
+      var inLog = x.inLogs[0];
+      h += '<div class="step in"><span class="dot"></span><div class="st-h"><b>원료육 입고</b>' +
+        '<span class="st-d">' + A.dFull(inLog ? inLog.d : (L ? L.i : '')) + '</span>' +
+        (inLog ? traceIdChip(A.traceId('IN', inLog.dbid, inLog.d)) : '') + '</div>' +
+        '<div class="st-b">' + esc(x.name) + ' <b>' + kgv(x.kg) + '</b> · ' + won(x.price) + '/kg' +
+        (x.cost ? ' (투입원가 ' + won(x.cost) + ')' : '') + '</div>' +
+        '<div class="st-t">' +
+        '<span>매입처 <b>' + esc((L && L.v) || (inLog ? inLog.v : '') || '-') + '</b></span>' +
+        '<span>브랜드 <b>' + esc((L && L.b) || '-') + '</b></span>' +
+        '<span>원산지 <b>' + esc((L && L.o) || '-') + '</b></span>' +
+        '<span>소비기한 <b>' + A.dShort2(L ? L.e : '') + '</b></span>' +
+        '</div></div>';
+      /* 2. 해동 */
+      var th = x.thaws.filter(function (t) { return t.d <= prDate; })[0] || x.thaws[0];
+      if (th) {
+        h += '<div class="step th"><span class="dot"></span><div class="st-h"><b>해동</b>' +
+          '<span class="st-d">' + A.dFull(th.d) + '</span>' + traceIdChip(A.traceId('TH', th.dbid, th.d)) + '</div>' +
+          '<div class="st-b">' + kgv(th.k) + ' 냉동 → 냉장' + (A.cleanNote(th.note) ? ' · 메모 “' + esc(A.cleanNote(th.note)) + '”' : '') + '</div></div>';
+      }
+    });
+    /* 3. 부자재 */
+    tr.inputs.forEach(function (x) {
+      if (x.kind !== 'fp') return;
+      h += '<div class="step in"><span class="dot"></span><div class="st-h"><b>부자재 · 소스 투입</b><span class="st-d">—</span></div>' +
+        '<div class="st-b">' + esc(x.name) + ' <b>' + qty(x.qty, x.unit) + '</b> · ' + won(x.cost) + '</div></div>';
+    });
+    /* 4. 생산완료 */
+    h += '<div class="step pr"><span class="dot"></span><div class="st-h"><b>생산완료</b>' +
+      '<span class="st-d">' + A.dFull(prDate) + '</span>' + traceIdChip(tr.prId) + '</div>' +
+      '<div class="st-b">' + esc(l.n) + ' <b>' + qty(l.qty, l.unit) + '</b> 생산 · 개당 제조원가 <b>' + won(l.inp) + '</b></div>' +
+      '<div class="st-t"><span>담당 <b>' + esc(tr.pr.worker || '-') + '</b></span>' +
+      (tr.block && tr.block.n ? '<span>메모 <b>' + esc(tr.block.n) + '</b></span>' : '') + '</div></div>';
+    /* 5. 납품 */
+    if (tr.outs.length) {
+      tr.outs.forEach(function (g) {
+        h += '<div class="step out"><span class="dot"></span><div class="st-h"><b>납품 · 출고</b>' +
+          '<span class="st-d">' + A.dFull(g.d) + '</span></div>' +
+          '<div class="st-b">' + esc(g.p || '거래처 없음') + ' · ' + qty(g.q, g.unit) + (g.amt ? ' · ' + won(g.amt) : '') + '</div></div>';
+      });
+    } else {
+      h += '<div class="step out"><span class="dot"></span><div class="st-h"><b>납품</b><span class="st-d">아직 없음</span></div>' +
+        '<div class="st-b muted">창고에 있습니다. 출고하면 이 자리에 납품처가 붙습니다.</div></div>';
+    }
+    h += '</div>';
+    A.openSheet({ title: 'LOT 계보', sub: l.n, size: 'wide', body: h, footer: '<div class="spacer"></div><button class="btn" data-x="close">닫기</button>', mount: function (box, sh) {
+      box.querySelector('[data-x="close"]').onclick = sh.close;
+      var o = box.querySelector('[data-x="out"]');
+      if (o) o.onclick = function () { sh.close(); };
+    } });
+  }
+
+  function traceRawModal(lotId) {
+    var tr = A.traceRaw(lotId);
+    if (!tr) { A.toast('로트를 찾을 수 없습니다.', 'err'); return; }
+    var l = tr.lot;
+    var h = '<div class="trace-head"><div><div class="th-n">' + esc(l.n) + '</div>' +
+      '<div class="th-s">' + esc(l.v || '') + (l.b ? ' · ' + esc(l.b) : '') + ' · 재고 ' + kgv(l.fq + l.cq) + '</div>' +
+      '<div class="th-s">입고 ' + A.dFull(l.i) + ' · 소비기한 ' + A.dShort2(l.e) + (l.price ? ' · ' + won(l.price) + '/kg' : '') + '</div></div>' +
+      '<div class="th-r"><b>' + (tr.uses.length ? tr.uses.length + '회' : '—') + '</b>생산에 투입</div></div>';
+    h += '<div class="chain">';
+    tr.ins.forEach(function (e) {
+      h += '<div class="step in"><span class="dot"></span><div class="st-h"><b>입고</b><span class="st-d">' + A.dFull(e.d) + '</span>' +
+        traceIdChip(A.traceId('IN', e.dbid, e.d)) + '</div><div class="st-b">' + kgv(e.k) + (e.amt ? ' · ' + won(e.amt) : '') +
+        (A.cleanNote(e.note) ? ' · ' + esc(A.cleanNote(e.note)) : '') + '</div></div>';
+    });
+    tr.thaws.forEach(function (e) {
+      h += '<div class="step th"><span class="dot"></span><div class="st-h"><b>해동</b><span class="st-d">' + A.dFull(e.d) + '</span>' +
+        traceIdChip(A.traceId('TH', e.dbid, e.d)) + '</div><div class="st-b">' + kgv(e.k) +
+        (A.cleanNote(e.note) ? ' · 메모 “' + esc(A.cleanNote(e.note)) + '”' : '') + '</div></div>';
+    });
+    tr.uses.forEach(function (u) {
+      h += '<div class="step pr"><span class="dot"></span><div class="st-h"><b>생산투입</b><span class="st-d">' + A.dFull(u.d) + '</span>' +
+        traceIdChip(A.traceId('PR', u.log.id, u.d)) + '</div>' +
+        '<div class="st-b">' + esc(u.name) + ' · ' + kgv(u.kg) + '</div></div>';
+    });
+    tr.outs.forEach(function (e) {
+      h += '<div class="step out"><span class="dot"></span><div class="st-h"><b>출고</b><span class="st-d">' + A.dFull(e.d) + '</span></div>' +
+        '<div class="st-b">' + esc(e.p || '-') + ' · ' + kgv(e.k) + (e.amt ? ' · ' + won(e.amt) : '') + '</div></div>';
+    });
+    if (!tr.ins.length) h += '<div class="warnline">이 로트는 입출고 이력 없이 재고만 등록돼 있습니다(초기 이관). 입고 기록이 없어 매입처·입고일을 보여 줄 수 없습니다.</div>';
+    if (!tr.ins.length && !tr.thaws.length && !tr.uses.length) h += '<div class="empty">이 로트에는 아직 이력이 없습니다.</div>';
+    h += '</div>';
+    A.openSheet({ title: 'LOT 계보', sub: l.n, size: 'wide', body: h, footer: '<div class="spacer"></div><button class="btn" data-x="close">닫기</button>', mount: function (box, sh) {
+      box.querySelector('[data-x="close"]').onclick = sh.close;
+    } });
+  }
+
+  /* ============================== 품목 · 거래처 · 이력 ============================== */
+  A.VIEWS.manage = function (q) {
+    var tab = (q || 'items');
+    var h = '<div class="toolbar"><div class="seg">' +
+      [['items', '품목'], ['partners', '거래처'], ['audit', '변경이력']].map(function (x) {
+        return '<button type="button" class="' + (tab === x[0] ? 'on' : '') + '" data-act="manageTab" data-v="' + x[0] + '">' + x[1] + '</button>';
+      }).join('') + '</div></div>';
+    if (tab === 'partners') return h + partnersBody();
+    if (tab === 'audit') return h + auditBody();
+    return h + itemsBody();
+  };
+  A.act('manageTab', function (v) { A.go('manage', v); });
+  A.act('productEdit', function (v) { productSheet(v); });
+  A.act('productToggle', function (v) { toggleProduct(v); });
+  A.act('productNew', function () { productSheet(''); });
+
+  function itemsBody() {
+    var F = S.if_ = S.if_ || { q: '', cat: 'all', zero: false };
+    var cats = {}; S.FP.fps.forEach(function (p) { cats[p.cat] = (cats[p.cat] || 0) + 1; });
+    var list = S.FP.fps.filter(function (p) {
+      if (F.cat !== 'all' && p.cat !== F.cat) return false;
+      if (!F.zero && p.active === false) return false;
+      if (F.q && (p.n + ' ' + p.code + ' ' + (p.spec || '')).toLowerCase().indexOf(F.q.toLowerCase()) < 0) return false;
+      return true;
+    });
+    var h = '<div class="toolbar"><div class="search"><input type="text" id="itQ" value="' + esc(F.q) + '" placeholder="품명 · 코드"></div>' +
+      '<div class="chips"><button class="chip soft' + (F.cat === 'all' ? ' on' : '') + '" data-act="itCat" data-v="all">전체 ' + S.FP.fps.length + '</button>' +
+      Object.keys(cats).sort().map(function (c) {
+        return '<button class="chip soft' + (F.cat === c ? ' on' : '') + '" data-act="itCat" data-v="' + esc(c) + '">' + esc(c) + ' ' + cats[c] + '</button>';
+      }).join('') + '</div><div class="spacer"></div>' +
+      '<button class="btn sm" data-act="productNew">＋ 새 품목</button></div>';
+    if (A.isMobile()) {
+      h += '<div class="mlist">';
+      list.slice(0, 120).forEach(function (p) {
+        h += '<div class="mcard" data-act="productEdit" data-v="' + esc(p.code) + '">' +
+          '<div class="mc-h"><span class="mc-n">' + esc(p.n) + '</span><span class="mc-r">' + qty(p.stock, p.unit) + '</span></div>' +
+          '<div class="mc-m"><span>' + esc(p.cat) + '</span><span class="mono" style="font-size:10.5px">' + esc(p.code) + '</span>' +
+          (p.outp ? '<span>판매 ' + won(p.outp) + '</span>' : '') + (p.active === false ? badge('미사용', 'red') : '') + '</div></div>';
+      });
+      if (!list.length) h += '<div class="empty"><b>품목이 없습니다</b>새 품목을 등록하세요.</div>';
+      return h + '</div>';
+    }
+    var cols = [
+      { k: 'code', t: '품목코드', w: 110, html: function (r) { return '<span class="mono" style="font-size:11.5px">' + esc(r.code) + '</span>'; } },
+      { k: 'n', t: '품명', w: 300, html: function (r) { return '<span class="nm">' + esc(r.n) + '</span>' + (r.active === false ? ' ' + badge('미사용', 'red') : ''); } },
+      { k: 'cat', t: '구분', w: 90 },
+      { k: 'spec', t: '규격', w: 130 },
+      { k: 'unit', t: '단위', w: 60, c: true },
+      { k: 'stock', t: '재고', w: 90, r: true, html: function (r) { return qty(r.stock, ''); } },
+      { k: 'inp', t: '입고단가', w: 100, r: true, html: function (r) { return r.inp ? nf(r.inp) : '-'; } },
+      { k: 'outp', t: '판매단가', w: 100, r: true, html: function (r) { return r.outp ? nf(r.outp) : '-'; } },
+      { k: '_act', t: '', w: 80, c: true, sort: false, html: function (r) { return '<button class="btn sm" data-act="productEdit" data-v="' + esc(r.code) + '">수정</button>'; } }
+    ];
+    h += '<div class="card"><div class="card-b flush">' + A.tableHTML(cols, A.sortRows(list, 'items', cols), {
+      key: 'items', sort: 'n', dir: 1, emptyTitle: '품목이 없습니다', empty: '새 품목을 등록하세요.',
+      onRow: function (r) { productSheet(r.code); }
+    }) + '</div></div>';
+    return h;
+  }
+  A.VIEWS['manage:bind'] = function (host) {
+    var q = host.querySelector('#itQ');
+    if (q) q.addEventListener('input', function () {
+      S.if_.q = q.value; clearTimeout(q._t);
+      q._t = setTimeout(function () { A.render(); var n = $('#itQ'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250);
+    });
+    var pq = host.querySelector('#ptQ');
+    if (pq) pq.addEventListener('input', function () {
+      var v = pq.value.toLowerCase();
+      host.querySelectorAll('#ptList .pick-row').forEach(function (el) {
+        el.style.display = (el.textContent || '').toLowerCase().indexOf(v) >= 0 ? '' : 'none';
+      });
+    });
+    var aq = host.querySelector('#auQ');
+    if (aq) aq.addEventListener('input', function () {
+      var v = aq.value.toLowerCase();
+      host.querySelectorAll('#auList .lf, #auList .kv').forEach(function (el) {
+        el.style.display = (el.textContent || '').toLowerCase().indexOf(v) >= 0 ? '' : 'none';
+      });
+    });
+  };
+  A.act('itCat', function (v) { S.if_.cat = v; A.render(); });
+
+  function productSheet(code) {
+    var p = code ? fpOf(code) : null;
+    var body = '<div class="fgrid">' +
+      field('품명', '<input class="inp" id="pfName" value="' + esc(p ? p.n : '') + '">') +
+      field('구분', '<select class="inp" id="pfCat">' + ['완제품', '소스', '향신료', '야채류', '부재료', '부자재', '기타'].map(function (c) {
+        return '<option' + (p && p.cat === c ? ' selected' : '') + '>' + c + '</option>';
+      }).join('') + '</select>') +
+      field('규격', '<input class="inp" id="pfSpec" value="' + esc(p ? p.spec : '') + '">') +
+      field('단위', '<input class="inp" id="pfUnit" value="' + esc(p ? p.unit : '개') + '">') +
+      field('입고단가', '<input class="inp r" id="pfIn" inputmode="numeric" value="' + (p ? (p.inp || '') : '') + '">') +
+      field('판매단가', '<input class="inp r" id="pfOut" inputmode="numeric" value="' + (p ? (p.outp || '') : '') + '">') +
+      '</div>' +
+      (p ? '<p class="hint" style="margin:8px 0 0">코드 ' + esc(p.code) + ' · 현재고 ' + qty(p.stock, p.unit) + '</p>' : '<p class="hint" style="margin:8px 0 0">코드는 자동으로 붙습니다.</p>');
+    A.openSheet({
+      title: p ? '품목 수정' : '새 품목', body: body,
+      footer: (p ? '<button class="btn ' + (p.active === false ? '' : 'danger') + '" data-x="toggle">' + (p.active === false ? '사용으로' : '미사용으로') + '</button>' : '') +
+        '<div class="spacer"></div><button class="btn ghost" data-x="cancel">취소</button><button class="btn primary" data-x="save">저장</button>',
+      mount: function (box, sh) {
+        box.querySelector('[data-x="cancel"]').onclick = sh.close;
+        var tg = box.querySelector('[data-x="toggle"]');
+        if (tg) tg.onclick = function () { sh.close(); toggleProduct(p.code, p.active !== false); };
+        box.querySelector('[data-x="save"]').onclick = function () {
+          var name = box.querySelector('#pfName').value.trim();
+          if (!name) { A.toast('품명을 입력하세요.', 'err'); return; }
+          SB.db.fpProductSave({
+            code: p ? p.code : ERP.fpNextCode(S.FP.fps), cat: box.querySelector('#pfCat').value, name: name,
+            spec: box.querySelector('#pfSpec').value.trim(), unit: box.querySelector('#pfUnit').value.trim() || '개',
+            inp: Number(box.querySelector('#pfIn').value || 0), outp: Number(box.querySelector('#pfOut').value || 0),
+            active: p ? p.active !== false : true
+          }).then(function () {
+            sh.close(); A.toast('저장했습니다.', 'ok'); A.load({ force: true });
+          }, function (e) { A.toast((e && e.message) || '저장하지 못했습니다.', 'err', 5000); });
+        };
+      }
+    });
+  }
+  function toggleProduct(code, on) {
+    var p = fpOf(code); if (!p) return;
+    A.confirmBox((on ? '이 품목을 사용으로 되돌릴까요?' : '이 품목을 미사용으로 숨길까요?<br><span class="tiny muted">재고·이력은 그대로 남습니다.</span>'), '적용', function () {
+      SB.db.fpProductSave({ code: p.code, cat: p.cat, name: p.n, spec: p.spec, unit: p.unit, inp: p.inp, outp: p.outp, active: !!on })
+        .then(function () { A.toast('바꿨습니다.', 'ok'); A.load({ force: true }); },
+          function (e) { A.toast((e && e.message) || '바꾸지 못했습니다.', 'err'); });
+    });
+  }
+
+  function partnersBody() {
+    var list = ERP.partnerList() || [];
+    var h = '<div class="toolbar"><div class="search"><input type="text" id="ptQ" placeholder="거래처 · 사업자번호 · 대표"></div>' +
+      '<div class="spacer"></div><span class="tiny muted">' + nf(list.length) + '곳</span></div>';
+    h += '<div class="card"><div class="card-b flush"><div id="ptList" style="max-height:none">';
+    var shown = 0;
+    for (var i = 0; i < list.length && shown < 150; i++) {
+      var p = list[i]; if (p.off) continue; shown++;
+      h += '<div class="pick-row" style="border-bottom:1px solid rgba(60,60,67,.06);border-radius:0">' +
+        '<span class="pr-n">' + esc(p.n || p.a) + '</span>' +
+        '<span class="pr-s">' + esc(p.a && p.a !== p.n ? p.a : '') + (p.tel ? ' · ' + esc(p.tel) : '') + (p.item ? ' · ' + esc(String(p.item).slice(0, 22)) : '') + '</span></div>';
+    }
+    if (!list.length) h += '<div class="empty">거래처 자료를 불러오지 못했습니다.</div>';
+    h += '</div></div></div><p class="hint" style="margin-top:8px">2,355곳 중 앞 150곳만 보여 줍니다. 검색으로 찾으세요. 거래처는 입고·출고 칸에서 바로 검색해 고를 수 있습니다.</p>';
+    return h;
+  }
+  function auditBody() {
+    var rows = (S.audit && S.audit.rows) || [];
+    var h = '<div class="toolbar"><div class="search"><input type="text" id="auQ" placeholder="품목 · 사유 · 사람"></div><div class="spacer"></div>' +
+      '<span class="tiny muted">' + rows.length + '건</span></div>';
+    if (!S.audit || S.audit.ok === false) h += '<div class="warnline">변경이력 표(audit_logs)를 읽지 못했습니다. 앱은 그대로 동작합니다.</div>';
+    h += '<div class="card"><div class="card-b" id="auList" style="padding-top:4px">';
+    if (!rows.length) h += '<div class="empty"><b>기록이 없습니다</b>재고 수정·삭제를 하면 여기에 쌓입니다.</div>';
+    rows.slice(0, 300).forEach(function (r) {
+      h += '<div class="lf"><span class="lf-d">' + A.dShort(String(r.created_at || '').slice(0, 10)) + '</span>' +
+        badge(r.action_type || '-', r.action_type === '삭제' ? 'red' : (r.action_type === '재고조정' ? 'orange' : 'blue')) +
+        '<span class="lf-t">' + esc(r.product_name || r.target_id || '') +
+        (r.summary ? ' <span class="muted" style="font-size:11px">' + esc(String(r.summary).slice(0, 60)) + '</span>' : '') + '</span>' +
+        '<span class="lf-a muted">' + esc(r.actor_name || '') + '</span></div>';
+    });
+    h += '</div></div>';
+    return h;
+  }
+
+  /* ============================== 설정 ============================== */
+  A.VIEWS.settings = function () {
+    var lots = S.ST.lots.length, logs = S.ST.logs.length, fp = S.FP.fps.length, fl = S.FP.fpLots.length;
+    var bal = ERP.accBalance(S.ACC);
+    var h = '<div class="grid grid2">';
+    h += '<div class="card"><div class="card-h"><h2>내 계정</h2></div><div class="card-b">' +
+      '<div class="kv"><span>이름</span><b>' + esc(S.user.name) + '</b></div>' +
+      '<div class="kv"><span>이메일</span><b>' + esc(S.user.email || '-') + '</b></div>' +
+      '<div class="kv"><span>마지막 불러옴</span><b>' + (S.loadedAt ? new Date(S.loadedAt).toLocaleTimeString('ko-KR') : '-') + '</b></div>' +
+      '<div class="row" style="margin-top:12px"><button class="btn" data-act="reload">↻ 서버에서 다시 불러오기</button>' +
+      '<button class="btn danger" data-act="logout">로그아웃</button></div></div></div>';
+    h += '<div class="card"><div class="card-h"><h2>자료 현황</h2></div><div class="card-b">' +
+      '<div class="kv"><span>원료육 로트</span><b>' + nf(lots) + '</b></div>' +
+      '<div class="kv"><span>입출고 이력</span><b>' + nf(logs) + '</b></div>' +
+      '<div class="kv"><span>품목 / 완제품 로트</span><b>' + nf(fp) + ' / ' + nf(fl) + '</b></div>' +
+      '<div class="kv"><span>미수금 / 미지급금</span><b>' + won(bal.receivable) + ' / ' + won(bal.payable) + '</b></div>' +
+      '<div class="kv"><span>변경이력</span><b>' + ((S.audit && S.audit.rows || []).length) + '건</b></div></div></div>';
+    h += '</div>';
+    h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>이 ERP가 일하는 방식</h2><span class="h-sub">v2 · 2026-11-29</span></div><div class="card-b">' +
+      '<div class="kv"><span>실무자 입력</span><b>입고 · 해동/이동 · 출고 · 생산완료 4가지</b></div>' +
+      '<div class="kv"><span>입고 저장</span><b>매입 전표 + 미지급금 자동</b></div>' +
+      '<div class="kv"><span>판매 출고</span><b>매출 전표 + 미수금 + 로트원가 기반 마진</b></div>' +
+      '<div class="kv"><span>현장투입 출고</span><b>매출 0원 · 생산투입 원가로만</b></div>' +
+      '<div class="kv"><span>생산완료</span><b>실투입 kg → 완제품 로트 + 제조원가</b></div>' +
+      '<div class="kv"><span>추적 번호</span><b>IN · TH · PR 은 계보 화면에서만 표시</b></div>' +
+      '<p class="hint" style="margin:10px 0 0">기존 Supabase 표(lots · tx_logs · fp_products · fp_lots · fp_logs · acc_vouchers · audit_logs)를 그대로 씁니다. ' +
+      'DB 구조를 바꾸지 않아 지금 있던 계정·자료가 그대로 살아 있습니다.</p></div></div>';
+    h += '<p class="hint" style="margin-top:12px">문제가 생기면 이 화면의 <b>서버에서 다시 불러오기</b>를 먼저 눌러 주세요. 그래도 안 되면 새로고침 주소 뒤의 ?v= 숫자를 바꿔 열면 캐시를 건너뜁니다.</p>';
+    return h;
+  };
+  A.act('reload', function () { A.load({ force: true }).then(function () { A.toast('다시 불러왔습니다.', 'ok'); }); });
+  A.act('logout', function () { A.logout(); });
+})();
