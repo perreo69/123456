@@ -123,21 +123,42 @@ $('login').onsubmit=async e=>{
 function currentActor(){const u=session?.user;if(!u)return null;const email=u.email||'';const login=email.endsWith(DOMAIN)?email.slice(0,-DOMAIN.length):email;return {id:u.id,name:String(staffName||'').trim()||login||u.id,admin:staffAdmin};}
 function splitState(state){const company={},personal={};for(const [k,v] of Object.entries(state)){(personalKeys.has(k)?personal:company)[k]=v}return {company,personal}}
 function blockSave(){blocked=true;shell.classList.add('save-blocked');frame.style.pointerEvents='none';frame.inert=true;notice('저장 확인 실패 · 새로고침 필요');alert('서버 저장을 확인하지 못했습니다. 다른 직원의 변경이나 연결 오류일 수 있습니다. 상단 새로고침 후 실제 기록을 확인하세요.');}
+function saveRequest(method,path,body){
+ const xhr=new XMLHttpRequest();xhr.open(method,URL_BASE+path,false);
+ xhr.setRequestHeader('apikey',KEY);xhr.setRequestHeader('Authorization','Bearer '+session.access_token);
+ if(body!==undefined){xhr.setRequestHeader('Content-Type','application/json');xhr.send(JSON.stringify(body))}else xhr.send();
+ let result=null;try{result=JSON.parse(xhr.responseText)}catch{}
+ return {status:xhr.status,result}
+}
 function saveNext(state){
  if(blocked||!session?.access_token||shell.hidden)return false;
- const {company,personal}=splitState(state),cs=JSON.stringify(company),ps=JSON.stringify(personal),cc=cs!==lastCompany,pc=ps!==lastPersonal;
+ const original=splitState(state),cc=JSON.stringify(original.company)!==lastCompany,pc=JSON.stringify(original.personal)!==lastPersonal;
  if(!cc&&!pc)return true;
+ const originalBase=combine(),started=Date.now();
+ let company=original.company,personal=original.personal,expected=revision,rebased=null;
  try{
-  const xhr=new XMLHttpRequest();xhr.open('POST',URL_BASE+'/rest/v1/rpc/erp_next_save',false);
-  xhr.setRequestHeader('apikey',KEY);xhr.setRequestHeader('Authorization','Bearer '+session.access_token);xhr.setRequestHeader('Content-Type','application/json');
-  xhr.send(JSON.stringify({p_revision:revision,p_personal_revision:personalRevision,p_company:cc?company:null,p_personal:pc?personal:null}));
-  if(xhr.status!==200)throw Error('server '+xhr.status);
-  const result=JSON.parse(xhr.responseText);
-  if((cc&&Number(result.company_revision)!==revision+1)||(pc&&Number(result.personal_revision)!==personalRevision+1))throw Error('revision mismatch');
-  if(cc){revision=Number(result.company_revision);lastCompany=cs;companyBody=copy(company)}
-  if(pc){personalRevision=Number(result.personal_revision);lastPersonal=ps;personalBody=copy(personal)}
-  notice('저장 완료 · '+new Date().toLocaleTimeString('ko-KR'));return true;
+  for(let attempt=0;attempt<10;attempt++){
+   const response=saveRequest('POST','/rest/v1/rpc/erp_next_save',{p_revision:expected,p_personal_revision:personalRevision,p_company:cc?company:null,p_personal:pc?personal:null});
+   if(response.status===200){
+    const result=response.result;
+    if((cc&&Number(result?.company_revision)!==expected+1)||(pc&&Number(result?.personal_revision)!==personalRevision+1))throw Error('revision mismatch');
+    if(cc){revision=Number(result.company_revision);companyBody=copy(company);lastCompany=JSON.stringify(company)}
+    if(pc){personalRevision=Number(result.personal_revision);personalBody=copy(personal);lastPersonal=JSON.stringify(personal)}
+    if(rebased){for(const k of Object.keys(state))delete state[k];Object.assign(state,copy(rebased))}
+    notice('저장 완료 · '+new Date().toLocaleTimeString('ko-KR'));return true
+   }
+   // Retry only an explicit database rejection, never a timeout, uncertain acknowledgement or personal-state conflict.
+   if(response.result?.code!=='40001'||!cc||pc||attempt===9||Date.now()-started>8000)throw Error('save rejected');
+   const current=saveRequest('GET','/rest/v1/erp_next_company_state?select=revision,body&id=eq.1');
+   const latest=Array.isArray(current.result)&&current.result.length===1?current.result[0]:null;
+   if(current.status!==200||!latest||!Number.isSafeInteger(Number(latest.revision))||Number(latest.revision)<=expected||!latest.body||typeof latest.body!=='object')throw Error('invalid latest snapshot');
+   const next=frame.contentWindow?.erpRebaseState?.(originalBase,state,{...copy(latest.body),...copy(personalBody)});
+   if(!next)throw Error('dependent or non-append change');
+   const split=splitState(next);if(JSON.stringify(split.personal)!==JSON.stringify(personal))throw Error('unexpected personal state');
+   rebased=next;company=split.company;expected=Number(latest.revision)
+  }
  }catch(e){blockSave();return false}
+ blockSave();return false
 }
 async function workRequest(action,payload={}){if(!session?.user||shell.hidden)throw Error('로그인이 필요합니다.');const ticket=epoch;const {data,error}=await db.rpc('erp_next_work',{p_action:action,p_payload:payload});if(ticket!==epoch)throw Error('로그인 상태가 변경되었습니다.');if(error)throw Error('업무 처리 실패 · 다시 확인해 주세요.');return data;}
 
