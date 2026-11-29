@@ -1,0 +1,35 @@
+name: ChatGPT ERP isolated PostgreSQL row-storage lab
+on:
+  pull_request:
+    paths:
+      - 'erp/db-lab/**'
+      - '.github/workflows/chatgpt-erp-row-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  row-storage-lab:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: rowlab_test
+          POSTGRES_USER: rowlab
+          POSTGRES_PASSWORD: rowlab-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rowlab -d rowlab_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ROWLAB_TEST_DSN: "host=127.0.0.1 port=5432 dbname=rowlab_test user=rowlab password=rowlab-test-only"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install "psycopg[binary]==3.2.9"
+      - run: python erp/db-lab/regression.py
