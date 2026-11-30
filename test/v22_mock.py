@@ -61,7 +61,7 @@ LOGS = [
          created_at='2026-11-20T01:00:00Z'),
     dict(id=15, tx_date='2026-10-02', tx_type='in', warehouse='F', lot_id=3, product_name='알전각', major_category='원료육',
          meat_type='돈육', vendor='선우프레시', in_date='2026-10-02', exp_date='2028-09-24', qty=200, dest_type='',
-         dest_detail='', note='[[VL:{"vid":110,"a":2400000}]]', unit_price=12000, total_amount=2400000,
+         dest_detail='', note='[[VL:{"vid":130,"a":1050000}]]', unit_price=12000, total_amount=2400000,
          worker_name='테스터', is_manual=True, created_at='2026-10-02T01:00:00Z'),
     dict(id=19, tx_date='2026-11-27', tx_type='out', warehouse='C', lot_id=1, product_name='닭가리', major_category='원료육',
          meat_type='돈육', vendor='', in_date='2026-11-20', exp_date='2026-12-01', qty=20, dest_type='vendor',
@@ -85,8 +85,11 @@ VOUCHERS = [
     dict(id=111, v_date='2026-11-20', v_type='purchase', partner='선우프레시', tax_type='free', supply_amount=1050000,
          vat_amount=0, total_amount=1050000, source='meat', source_kind='meat', source_id=11, note='입고',
          tax_status='none', worker_name='테스터'),
-    dict(id=130, v_date='2026-11-24', v_type='purchase', partner='태경', tax_type='free', supply_amount=1100000,
-         vat_amount=0, total_amount=1100000, source='', source_kind='', source_id=None, note='계산서 먼저',
+    dict(id=130, v_date='2026-11-24', v_type='purchase', partner='선우프레시', tax_type='free', supply_amount=1050000,
+         vat_amount=0, total_amount=1050000, source='', source_kind='', source_id=None, note='계산서 먼저',
+         tax_status='none', worker_name='테스터'),
+    dict(id=131, v_date='2026-11-25', v_type='purchase', partner='태경', tax_type='free', supply_amount=1100000,
+         vat_amount=0, total_amount=1100000, source='', source_kind='', source_id=None, note='12월 선매입',
          tax_status='none', worker_name='테스터'),
     dict(id=120, v_date='2026-11-27', v_type='sale', partner='한마음식당', tax_type='tax', supply_amount=220000,
          vat_amount=22000, total_amount=242000, source='meat', source_kind='meat', source_id=19, note='출고',
@@ -270,7 +273,7 @@ def pc_pass(b):
     page.click('.in-row [data-k="vl"]')
     page.wait_for_timeout(400)
     ptxt = last_text(page)
-    chk('기존 매입 전표에 연결' in ptxt and '태경' in ptxt, '전표 고르기 목록(직접 등록한 매입 전표만)')
+    chk('기존 매입 전표에 연결' in ptxt and '태경' in ptxt, '전표 고르기 목록(직접 등록·남은 금액 있는 전표만)')
     chk('남은' in ptxt, '남은 금액 표시')
     page.click('.pick-row')          # 자동 생성 전표(110·111)는 목록에 없고, 직접 등록한 130만 남는다
     page.wait_for_timeout(350)
@@ -283,16 +286,16 @@ def pc_pass(b):
     refl = posts('acc_reflect')
     note = json.loads(applied[-1][2]).get('p_note') if applied else ''
     chk(bool(applied) and '[[VL:' in (note or ''), '저장된 입고 비고에 [[VL:]] 연결', note)
-    chk('"vid":130' in (note or '').replace(' ', ''), '연결된 전표 id 130(직접 등록)', note)
+    chk('"vid":131' in (note or '').replace(' ', ''), '연결된 전표 id 131(직접 등록)', note)
     chk(not refl, '연결한 줄은 매입 전표를 새로 만들지 않는다', refl)
 
     # ---------------- 전표 상세: 연결 표시 + 연결 해제
     page.evaluate("() => App.go('settle','voucher')")
     page.wait_for_timeout(300)
-    page.evaluate("() => App.ACTS.voucherSheet(110)")
+    page.evaluate("() => App.ACTS.voucherSheet(130)")
     page.wait_for_timeout(400)
     stxt = last_text(page)
-    chk('연결된 입고' in stxt and '자동으로' in stxt and '입고 완료' in stxt, '전표 상세에 연결된 입고 표시(자동 생성 전표)')
+    chk('연결된 입고' in stxt and '알전각' in stxt, '전표 상세에 연결된 입고 표시(직접 연결)')
     chk('연결 금액' in stxt and '실물 처리' in stxt, '연결 금액·실물 처리 표시')
     STATE['posts'].clear()
     page.click('[data-act="vlUnlink"]')
@@ -304,6 +307,13 @@ def pc_pass(b):
     for _ in range(3):
         page.keyboard.press('Escape'); page.wait_for_timeout(180)
     page.wait_for_timeout(200)
+    # 자동 생성 전표는 1:1로 붙어 있다고만 말한다(미입고 금액 오해 없음)
+    page.evaluate("() => App.ACTS.voucherSheet(110)")
+    page.wait_for_timeout(400)
+    atxt = last_text(page)
+    chk('자동으로' in atxt and '입고 완료' in atxt and '아직 붙은' not in atxt, '자동 생성 전표 — 실물 1:1 표시', atxt[:60].replace('\n', '|'))
+    for _ in range(3):
+        page.keyboard.press('Escape'); page.wait_for_timeout(180)
 
     # ---------------- 표 머리글 우클릭 값 필터
     page.evaluate("() => App.go('settle','voucher')")
