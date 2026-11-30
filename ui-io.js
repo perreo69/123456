@@ -140,14 +140,33 @@
       items[l.n].lots.push(l); items[l.n].q += q; items[l.n].v += q * l.price;
     });
     order.sort(function (a, b) { return items[b].q - items[a].q; });
+    /* 폰 — 표 머리글 대신 정렬 칩 */
+    function msList() {
+      var ms = S.msort || 'q', arr = order.slice();
+      function ex(n) { var e = '9999-99-99'; items[n].lots.forEach(function (l) { if (l.e && l.e < e) e = l.e; }); return e; }
+      function inn(n) { var b = ''; items[n].lots.forEach(function (l) { if (l.i && l.i > b) b = l.i; }); return b; }
+      if (ms === 'n') arr.sort(function (a, b) { return a.localeCompare(b, 'ko'); });
+      else if (ms === 'e') arr.sort(function (a, b) { var x = ex(a), y = ex(b); return x < y ? -1 : (x > y ? 1 : items[b].q - items[a].q); });
+      else if (ms === 'i') arr.sort(function (a, b) { var x = inn(a), y = inn(b); return x > y ? -1 : (x < y ? 1 : items[b].q - items[a].q); });
+      else arr.sort(function (a, b) { return items[b].q - items[a].q; });
+      return arr;
+    }
     if (A.isMobile()) {
       var h = '<div class="kpis k3" style="margin-bottom:12px">' +
         A_kpi('냉동', kgv(totalF), lots + '로트') + A_kpi('냉장', kgv(totalC), '') + A_kpi('재고금액', won(totalV), '단가 있는 로트 기준') + '</div>';
+      h += '<div class="chips" style="margin:0 0 10px">' +
+        [['q', '재고 많은 순'], ['e', '소비기한 임박'], ['i', '최근 입고'], ['n', '품명']].map(function (x) {
+          return '<button class="chip soft' + ((S.msort || 'q') === x[0] ? ' on' : '') + '" data-act="stkMsort" data-v="' + x[0] + '">' + x[1] + '</button>';
+        }).join('') + '</div>';
       if (!order.length) return h + '<div class="empty"><b>조건에 맞는 재고가 없습니다</b>검색어나 필터를 바꿔 보세요.</div>';
-      order.forEach(function (n) {
+      msList().forEach(function (n) {
         h += '<div class="mband"><b>' + esc(n) + '</b><span>' + items[n].lots.length + '로트</span><span class="sp">' + kgv(items[n].q) + '</span></div>';
         h += '<div class="mlist" style="margin:6px 0 12px">';
-        items[n].lots.forEach(function (l) {
+        items[n].lots.slice().sort(function (a, b) {
+          if ((S.msort || 'q') === 'e') { var ae = a.e || '9999', be = b.e || '9999'; if (ae !== be) return ae < be ? -1 : 1; }
+          if ((S.msort || 'q') === 'i') { var ai = a.i || '', bi = b.i || ''; if (ai !== bi) return ai > bi ? -1 : 1; }
+          return (b.fq + b.cq) - (a.fq + a.cq);
+        }).forEach(function (l) {
           h += '<div class="mcard" data-act="lotSheet" data-v="' + l.dbid + '">' +
             '<div class="mc-h"><span class="mc-n">' + esc(l.v || l.b || '업체 미입력') + '</span>' +
             '<span class="mc-r">' + (l.fq > 0.004 ? kgv(l.fq) : '') + (l.cq > 0.004 ? (l.fq > 0.004 ? ' / ' : '') + kgv(l.cq) : '') + '</span></div>' +
@@ -224,6 +243,7 @@
       '</div></div>' +
       '<p class="hint" style="margin-top:8px">품목 이름을 눌러 로트를 펼치고, 로트 줄의 [작업]에서 출고 · 해동 · 수정 · 추적을 합니다.</p>';
   }
+  A.act('stkMsort', function (v) { S.msort = v; A.render(); });
   function A_kpi(l, v, s) {
     return '<div class="kpi"><div class="k-lbl"><i class="dot"></i>' + esc(l) + '</div>' +
       '<div class="k-val">' + v + '</div><div class="k-sub">' + esc(s || '') + '</div></div>';
@@ -653,7 +673,8 @@
   var IND = null;
   function newInRow(p) {
     return { kind: (p && p.kind) || 'raw', name: (p && p.name) || '', code: (p && p.code) || '', wh: 'F',
-      kg: '', exp: '', vendor: '', price: '', brand: '', origin: '', meat: (p && p.meat) || '', unit: 'kg' };
+      kg: '', exp: '', vendor: '', price: '', brand: '', origin: '', meat: (p && p.meat) || '', unit: 'kg',
+      vid: 0, vlabel: '' };
   }
   function openInSheet(pre) {
     IND = IND || { date: A.today(), rows: [newInRow(pre)] };
@@ -702,6 +723,17 @@
                 if (k === 'wh') { IND.rows[i].wh = f; }
                 if (k === 'kind') { IND.rows[i].kind = f; IND.rows[i].name = ''; IND.rows[i].code = ''; }
                 if (k === 'del') { IND.rows.splice(i, 1); if (!IND.rows.length) IND.rows.push(newInRow()); }
+                if (k === 'vl') {
+                  readIn(false);
+                  if (!A.v22 || !A.v22.pickVoucher) { A.toast('새로고침한 뒤 다시 해 주세요.', 'err'); return; }
+                  A.v22.pickVoucher(IND.rows[i].vendor, function (x) {
+                    IND.rows[i].vid = x.v.id;
+                    IND.rows[i].vlabel = A.dShort(x.v.d) + ' · ' + (x.v.partner || '') + ' · 남은 ' + won(x.left);
+                    refresh();
+                  });
+                  return;
+                }
+                if (k === 'vclear') { IND.rows[i].vid = 0; IND.rows[i].vlabel = ''; refresh(); return; }
                 refresh();
               });
             });
@@ -759,11 +791,16 @@
       '<div class="fgrid3" style="margin-top:8px">' +
       field('브랜드', '<input class="inp" data-f="brand" value="' + esc(r.brand) + '">') +
       field('원산지', '<input class="inp" data-f="origin" value="' + esc(r.origin) + '">') +
-      '</div></div>';
+      (isRaw ? field('매입 전표', '<button class="selbtn" type="button" data-k="vl"><span class="' + (r.vid ? '' : 'ph') + '" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
+        esc(r.vid ? (r.vlabel || '매입 전표 #' + r.vid) : '연결 안 함 · 새 전표 자동') + '</span><span class="cv">고르기</span></button>') : '') +
+      '</div>' +
+      (isRaw && r.vid ? '<div class="row" style="margin-top:6px;gap:8px"><span class="tiny muted">이미 있는 매입 전표에 붙습니다 — 매입이 두 번 잡히지 않습니다.</span>' +
+        '<button class="btn sm ghost" type="button" data-k="vclear">해제</button></div>' : '') +
+      '</div>';
   }
   function saveIn(sh, date, rows) {
     sh.el.querySelector('[data-x="save"]').disabled = true;
-    var links = { free: [], tax: [] }, done = 0, fails = [];
+    var links = { free: [], tax: [] }, done = 0, fails = [], linked = 0;
     var i = 0;
     function next() {
       if (i >= rows.length) return Promise.resolve();
@@ -773,13 +810,16 @@
       var price = Number(r.price || 0);
       if (r.kind === 'raw') {
         if (!exp) { fails.push(r.name + ' — 소비기한 없음'); return next(); }
+        var vlink = r.vid && A.v22 && A.v22.vlNote ? { vid: Number(r.vid), amt: Math.round(Number(r.kg) * price) } : null;
         return SB.db.apply({
           date: date, type: 'in', wh: r.wh || 'F', name: r.name.trim(), kg: Number(r.kg),
           vendor: r.vendor.trim(), in_date: date, exp_date: exp, meat: r.meat || '', origin: r.origin.trim(),
-          brand: r.brand.trim(), price: price, major: '원료육', note: ''
+          brand: r.brand.trim(), price: price, major: '원료육',
+          note: vlink ? A.v22.vlNote(vlink.vid, vlink.amt) : ''
         }).then(function (log) {
           done++;
-          if (price > 0 && log && log.id) links.free.push({ kind: 'meat', id: log.id });
+          if (vlink) linked++;
+          else if (price > 0 && log && log.id) links.free.push({ kind: 'meat', id: log.id });
           return next();
         }, function (e) { fails.push(r.name + ' — ' + ((e && e.message) || '저장 실패')); return next(); });
       }
@@ -811,7 +851,8 @@
     }).then(function (made) {
       sh.close(); IND = null;
       if (fails.length) A.toast(done + '건 저장 · ' + fails.length + '건 실패: ' + fails[0], 'err', 7000);
-      else A.toast(done + '건 입고 완료' + (made > 0 ? ' · 매입 전표 ' + made + '건 자동 반영' : ''), 'ok', 4200);
+      else A.toast(done + '건 입고 완료' + (made > 0 ? ' · 매입 전표 ' + made + '건 자동 반영' : '') +
+        (linked ? ' · 기존 매입 전표 ' + linked + '건에 연결' : ''), 'ok', 4500);
       A.load({ force: true });
     });
   }
@@ -1039,7 +1080,21 @@
   var PROD = null;
   function openProdSheet() {
     PROD = { date: A.today(), code: '', name: '', qty: '', unit: '개', exp: '', memo: '', ins: [], mats: [] };
+    /* v2.2 — 오늘 해동한 로트를 투입 후보로 미리 채운다 (kg만 적으면 된다) */
+    PROD.ins = todayThawLots();
+    if (PROD.ins.length) A.toast('오늘 해동한 로트 ' + PROD.ins.length + '건을 투입 칸에 채웠습니다.', 'ok', 3500);
     prodSheet();
+  }
+  function todayThawLots() {
+    var td = A.today(), seen = {}, out = [];
+    (S.ST.logs || []).forEach(function (e) {
+      if (e.t !== 'thaw' || e.d !== td || !e.lid) return;
+      var l = A.lotById(Number(e.lid));
+      if (!l || l.cq <= 0.004 || seen[l.dbid]) return;
+      seen[l.dbid] = 1;
+      out.push({ lotId: l.dbid, name: l.n, kg: '', price: l.price || 0 });
+    });
+    return out;
   }
   function prodSheet() {
     var P = PROD;
@@ -1051,7 +1106,7 @@
       field('소비기한', A.dateInput(P.exp, 'pdExp')) +
       field('메모', '<input class="inp" id="pdMemo" value="' + esc(P.memo) + '" placeholder="예: 양념목전지">') +
       '</div>' +
-      '<div class="sec-t">실제 투입한 원료육</div><div id="pdIns">' + P.ins.map(prodInHTML).join('') + '</div>' +
+      '<div class="sec-t">실제 투입한 원료육' + (P.ins.length ? ' <span class="tiny muted">— 오늘 해동한 로트를 채워 두었습니다. kg만 적으세요.</span>' : '') + '</div><div id="pdIns">' + P.ins.map(prodInHTML).join('') + '</div>' +
       '<button class="btn sm" type="button" id="pdAddIn" style="margin-top:8px">＋ 원료육 추가</button>' +
       '<div class="sec-t">부자재 · 소스 (선택)</div><div id="pdMats">' + P.mats.map(prodMatHTML).join('') + '</div>' +
       '<button class="btn sm" type="button" id="pdAddMat" style="margin-top:8px">＋ 부자재 추가</button>' +
@@ -1276,15 +1331,20 @@
   var XLS = { rows: [], name: '' };
   A.VIEWS.excel = function () {
     var h = '<div class="card"><div class="card-b">' +
-      '<p class="hint" style="margin:0 0 12px">입고 명세 엑셀(.xlsx)이나 CSV를 올리면 아래에서 확인한 뒤 한 번에 입고합니다. ' +
-      '열 이름은 <b>품명 · 중량 · 입고일 · 소비기한 · 업체 · 단가 · 브랜드 · 원산지</b>를 알아서 찾습니다.</p>' +
-      '<label class="btn primary" style="display:inline-flex"><input type="file" id="xlsFile" accept=".xlsx,.csv,.txt" style="display:none">엑셀 파일 고르기</label>' +
+      '<p class="hint" style="margin:0 0 12px">입고 명세 엑셀(.xlsx · .xls · .csv)을 올리면 아래에서 확인한 뒤 한 번에 입고합니다. ' +
+      '열 이름은 <b>품명 · 중량 · 입고일 · 소비기한 · 업체 · 단가 · 브랜드 · 원산지</b>를 알아서 찾습니다. ' +
+      '구분(원료육·완제품·부자재) 열이 있으면 그대로 나눠 저장합니다.</p>' +
+      '<div class="row" style="flex-wrap:wrap;gap:8px">' +
+      '<label class="btn primary" style="display:inline-flex"><input type="file" id="xlsFile" accept=".xlsx,.xls,.csv,.txt" style="display:none">엑셀 파일 고르기</label>' +
+      '<button class="btn" type="button" data-act="xlTemplate">양식 받기 (.xlsx)</button>' +
+      '</div>' +
       '<span id="xlsName" class="tiny muted" style="margin-left:10px"></span>' +
       '<div id="xlsPrev" style="margin-top:14px"></div></div></div>' +
       '<div class="card" style="margin-top:12px"><div class="card-h"><h2>양식</h2></div><div class="card-b">' +
-      '<table class="tbl"><thead><tr><th>품명</th><th>중량</th><th>입고일</th><th>소비기한</th><th>업체</th><th>단가</th><th>브랜드</th><th>원산지</th></tr></thead>' +
-      '<tbody><tr class="data"><td>알전각</td><td>963.14</td><td>26/11/24</td><td>2028-09-24</td><td>선우프레시</td><td>10500</td><td>에이엠에이치</td><td>호주</td></tr></tbody></table>' +
-      '<p class="hint" style="margin:10px 0 0">사방넷 8열(매입처·출고상품코드·출고상품명·수량·제조일자·기한·로케이션·입고메모)도 읽습니다.</p>' +
+      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>구분</th><th>품명</th><th>중량</th><th>입고일</th><th>소비기한</th><th>업체</th><th>단가</th><th>브랜드</th><th>원산지</th></tr></thead>' +
+      '<tbody><tr class="data"><td>원료육</td><td>알전각</td><td>963.14</td><td>26/11/24</td><td>2028-09-24</td><td>선우프레시</td><td>10500</td><td>에이엠에이치</td><td>호주</td></tr></tbody></table></div>' +
+      '<p class="hint" style="margin:10px 0 0">[양식 받기]로 받은 13열(구분·품목코드·세부분류·보관위치 포함)과 ' +
+      '사방넷 8열(매입처·출고상품코드·출고상품명·수량·제조일자·기한·로케이션·입고메모)을 모두 읽습니다.</p>' +
       '</div></div>';
     return h;
   };
@@ -1295,11 +1355,9 @@
       host.querySelector('#xlsName').textContent = file.name + ' · ' + Math.round(file.size / 1024) + 'KB';
       var rd = new FileReader();
       rd.onload = function () {
-        var rows = [];
-        try {
-          if (/\.csv$|\.txt$/i.test(file.name)) rows = ERP.csvRows(new TextDecoder('utf-8').decode(new Uint8Array(rd.result)) ) ;
-          else rows = ERP.xlsxRows(new Uint8Array(rd.result));
-        } catch (e) { A.toast('파일을 읽지 못했습니다: ' + e.message, 'err', 6000); return; }
+        var got = readAnyRows(new Uint8Array(rd.result), file.name);
+        if (got.error) { A.toast(got.error, 'err', 8000); return; }
+        var rows = got.rows;
         var parsed = parseInbound(rows);
         XLS.rows = parsed.rows;
         host.querySelector('#xlsPrev').innerHTML = previewHTML(parsed);
@@ -1309,17 +1367,59 @@
   };
   var IN_HEAD = {
     name: ['품명', '품목명', '제품명', '상품명', '출고상품명', 'name'],
-    qty: ['중량', '수량', 'kg', '입고중량', 'qty'],
+    qty: ['중량', '수량', 'kg', '입고중량', '수량중량', '중량수량', 'qty'],
     ind: ['입고일', '입고일자', '날짜', '일자', '제조일자', '출고일'],
-    expiry: ['소비기한', '유통기한', '기한', 'expiry'],
+    expiry: ['소비기한', '유통기한', '기한', '소비기한일', 'expiry'],
     vendor: ['업체', '거래처', '매입처', '업체명', 'vendor'],
-    price: ['단가', '매입단가', '원가', 'price'],
+    price: ['단가', '매입단가', '원가', '입고단가', 'price'],
     brand: ['브랜드', 'brand'],
     origin: ['원산지', 'origin'],
-    wh: ['보관', '창고', '보관방법'],
+    wh: ['보관', '창고', '보관방법', '보관위치', '로케이션', '창고명'],
     unit: ['단위', 'unit'],
-    note: ['비고', '메모', '입고메모', 'note']
+    note: ['비고', '메모', '입고메모', 'note'],
+    kind: ['구분', '품목구분', '종류', '입고구분'],
+    code: ['품목코드', '상품코드', '출고상품코드', 'code'],
+    meat: ['세부분류', '육류', '소분류', '품목분류']
   };
+  /* 파일 그대로 받아 줄로 만든다 — xlsx · csv · 탭 · .xls(HTML/텍스트로 저장된 것) */
+  function readAnyRows(bytes, name) {
+    if (!bytes || !bytes.length) return { rows: [], error: '빈 파일입니다.' };
+    var isZip = bytes[0] === 0x50 && bytes[1] === 0x4B;
+    var isOle = bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0;
+    if (isZip) {
+      try { return { rows: ERP.xlsxRows(bytes), error: '' }; }
+      catch (e) { return { rows: [], error: '엑셀(.xlsx)을 읽지 못했습니다: ' + (e.message || '') }; }
+    }
+    if (isOle) {
+      return { rows: [], error: '예전 .xls(97~2003) 형식은 읽지 못합니다. 엑셀에서 [다른 이름으로 저장 → Excel 통합 문서(.xlsx)]로 저장한 뒤 올려 주세요.' };
+    }
+    var text = '';
+    try { text = new TextDecoder('utf-8').decode(bytes); }
+    catch (e) { text = ''; }
+    if (!text || /\uFFFD\uFFFD/.test(text.slice(0, 40))) {
+      try { text = new TextDecoder('euc-kr').decode(bytes); } catch (e2) { }
+    }
+    if (/<\s*table/i.test(text)) return { rows: htmlRows(text), error: '' };
+    if (/<\s*html/i.test(text)) {
+      return { rows: [], error: '이 파일은 표가 없는 웹 문서입니다. 엑셀에서 .xlsx로 저장해 주세요.' };
+    }
+    return { rows: ERP.csvRows(text), error: '' };
+  }
+  /* 예전 시스템이 .xls로 내보낸 HTML 표 */
+  function htmlRows(text) {
+    var out = [], rows = String(text).split(/<\s*\/\s*tr\s*>/i);
+    function txt(s) {
+      return String(s).replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;/g, "'")
+        .replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    }
+    for (var i = 0; i < rows.length; i++) {
+      var cells = [], re = /<\s*(td|th)[^>]*>([\s\S]*?)<\s*\/\s*\1\s*>/gi, m;
+      while ((m = re.exec(rows[i]))) cells.push(txt(m[2]));
+      if (cells.length) out.push(cells);
+    }
+    return out;
+  }
   function normH(v) { return String(v == null ? '' : v).replace(/[\s()\[\]/*\-_]/g, '').toLowerCase(); }
   function parseInbound(rows) {
     if (!rows || !rows.length) return { rows: [], error: '읽을 줄이 없습니다.' };
@@ -1335,22 +1435,27 @@
       }
       if (m.name !== undefined && m.qty !== undefined && hit >= 2) { head = i; map = m; break; }
     }
-    if (head < 0) return { rows: [], error: '머리글(품명 · 중량)을 찾지 못했습니다. 첫 줄에 열 이름이 있는지 확인해 주세요.' };
+    if (head < 0) return { rows: [], error: '머리글(품명 · 중량)을 찾지 못했습니다. [양식 받기]로 받은 양식을 그대로 쓰시면 됩니다.' };
     var out = [];
     for (i = head + 1; i < rows.length; i++) {
       var r = rows[i] || [];
       var name = String(r[map.name] == null ? '' : r[map.name]).trim();
       var q = ERP.toNum(r[map.qty]);
       if (!name || !(q > 0)) continue;
+      if (/^\(?예시\)?/.test(name)) continue;   /* 양식의 예시 줄 */
+      var kindTxt = String(r[map.kind] == null ? '' : r[map.kind]).trim();
       out.push({
         name: name, kg: q,
+        kind: /완제|제품/.test(kindTxt) && !/원료/.test(kindTxt) ? 'fg' : (/부자재|부재료|소스|향신료|야채|기타|상품/.test(kindTxt) ? 'mat' : 'raw'),
+        code: String(r[map.code] == null ? '' : r[map.code]).trim(),
+        meat: String(r[map.meat] == null ? '' : r[map.meat]).trim(),
         ind: A.parseSmartDate(ERP.toDateStr(r[map.ind]) || r[map.ind]) || A.today(),
         exp: A.parseSmartDate(ERP.toDateStr(r[map.expiry]) || r[map.expiry]) || '',
         vendor: String(r[map.vendor] == null ? '' : r[map.vendor]).trim(),
         price: ERP.toNum(r[map.price]),
         brand: String(r[map.brand] == null ? '' : r[map.brand]).trim(),
         origin: String(r[map.origin] == null ? '' : r[map.origin]).trim(),
-        wh: /냉장|C/i.test(String(r[map.wh] || '')) ? 'C' : 'F',
+        wh: /냉장|C/i.test(String(r[map.wh] || '')) ? 'C' : (/실온|상온|R$/i.test(String(r[map.wh] || '')) ? 'R' : 'F'),
         unit: String(r[map.unit] == null ? '' : r[map.unit]).trim() || 'kg',
         note: String(r[map.note] == null ? '' : r[map.note]).trim()
       });
@@ -1362,28 +1467,33 @@
     var h = '<div class="stat-line"><span>읽은 줄 <b>' + p.rows.length + '</b></span><span>총 중량 <b>' +
       kgv(p.rows.reduce(function (a, r) { return a + r.kg; }, 0)) + '</b></span><span>금액 <b>' +
       won(p.rows.reduce(function (a, r) { return a + r.kg * r.price; }, 0)) + '</b></span></div>';
-    h += '<div class="prev-wrap"><table><thead><tr><th>품명</th><th>중량</th><th>입고일</th><th>소비기한</th><th>업체</th><th>단가</th><th>브랜드</th><th>원산지</th><th>보관</th></tr></thead><tbody>';
+    h += '<div class="prev-wrap"><table><thead><tr><th>구분</th><th>품명</th><th>중량</th><th>입고일</th><th>소비기한</th><th>업체</th><th>단가</th><th>브랜드</th><th>원산지</th><th>보관</th></tr></thead><tbody>';
     p.rows.forEach(function (r) {
       var bad = !r.exp;
-      h += '<tr><td>' + esc(r.name) + '</td><td>' + nf(r.kg, 2) + '</td><td>' + esc(r.ind) + '</td>' +
+      h += '<tr><td>' + (r.kind === 'fg' ? '완제품' : (r.kind === 'mat' ? '부자재' : '원료육')) + '</td>' +
+        '<td>' + esc(r.name) + (r.code ? ' <span class="tiny muted">' + esc(r.code) + '</span>' : '') + '</td><td>' + nf(r.kg, 2) + '</td><td>' + esc(r.ind) + '</td>' +
         '<td class="' + (bad ? 'bad' : '') + '">' + esc(r.exp || '없음') + '</td><td>' + esc(r.vendor) + '</td>' +
-        '<td>' + nf(r.price) + '</td><td>' + esc(r.brand) + '</td><td>' + esc(r.origin) + '</td><td>' + (r.wh === 'F' ? '냉동' : '냉장') + '</td></tr>';
+        '<td>' + nf(r.price) + '</td><td>' + esc(r.brand) + '</td><td>' + esc(r.origin) + '</td><td>' +
+        (r.kind === 'raw' ? (r.wh === 'F' ? '냉동' : '냉장') : '실온') + '</td></tr>';
     });
     h += '</tbody></table></div>';
     h += '<div class="row" style="margin-top:12px"><button class="btn primary" data-act="xlsSave">' + p.rows.length + '줄 입고 저장</button>' +
-      '<span class="tiny muted">소비기한이 없는 줄은 저장하지 않습니다.</span></div>';
+      '<span class="tiny muted">원료육에 소비기한이 없는 줄은 저장하지 않습니다.</span></div>';
     return h;
   }
   A.act('xlsSave', function () {
-    var rows = XLS.rows.filter(function (r) { return r.exp; });
-    if (!rows.length) { A.toast('소비기한이 있는 줄이 없습니다.', 'err'); return; }
-    A.confirmBox(rows.length + '줄을 입고할까요?<br><span class="tiny muted">매입 전표는 단가가 있는 줄만 자동으로 생깁니다.</span>', '입고 저장', function () {
-      runXlsSave(rows, 0, [], 0);
+    var rows = XLS.rows.filter(function (r) { return r.kind !== 'raw' || r.exp; });
+    if (!rows.length) { A.toast('저장할 줄이 없습니다.', 'err'); return; }
+    var rawN = rows.filter(function (r) { return r.kind === 'raw'; }).length;
+    A.confirmBox(rows.length + '줄을 입고할까요?<br><span class="tiny muted">원료육 ' + rawN + '줄 · 완제품·부자재 ' + (rows.length - rawN) + '줄 · 매입 전표는 단가가 있는 줄만 자동으로 생깁니다.</span>', '입고 저장', function () {
+      runXlsSave(rows, 0, { free: [], tax: [] }, 0);
     });
   });
   function runXlsSave(rows, i, links, done) {
     if (i >= rows.length) {
-      var jobs = links.length ? [SB.db.accReflect(links, 'free')] : [];
+      var jobs = [];
+      if (links.free.length) jobs.push(SB.db.accReflect(links.free, 'free'));
+      if (links.tax.length) jobs.push(SB.db.accReflect(links.tax, 'tax'));
       Promise.all(jobs).then(function () { }, function () { }).then(function () {
         A.toast(done + '줄 입고 완료', 'ok');
         XLS.rows = []; A.load({ force: true }); A.go('stock', 'raw');
@@ -1391,12 +1501,35 @@
       return;
     }
     var r = rows[i];
-    SB.db.apply({
-      date: r.ind || A.today(), type: 'in', wh: r.wh || 'F', name: r.name, kg: r.kg, vendor: r.vendor,
-      in_date: r.ind || A.today(), exp_date: r.exp, meat: '', origin: r.origin, brand: r.brand,
-      price: r.price, major: '원료육', note: r.note
+    if (r.kind === 'raw') {
+      SB.db.apply({
+        date: r.ind || A.today(), type: 'in', wh: r.wh || 'F', name: r.name, kg: r.kg, vendor: r.vendor,
+        in_date: r.ind || A.today(), exp_date: r.exp, meat: r.meat || '', origin: r.origin, brand: r.brand,
+        price: r.price, major: '원료육', note: r.note
+      }).then(function (log) {
+        if (r.price > 0 && log && log.id) links.free.push({ kind: 'meat', id: log.id });
+        runXlsSave(rows, i + 1, links, done + 1);
+      }, function (e) {
+        A.toast(i + 1 + '번째 줄 실패: ' + r.name + ' — ' + ((e && e.message) || ''), 'err', 6000);
+        runXlsSave(rows, i + 1, links, done);
+      });
+      return;
+    }
+    /* 완제품 · 부자재 */
+    var p = r.code ? fpOf(r.code) : S.FP.fps.filter(function (x) { return x.n === r.name; })[0];
+    var ensure = p ? Promise.resolve(p) : SB.db.fpProductSave({
+      code: ERP.fpNextCode(S.FP.fps), cat: (r.kind === 'fg' ? '완제품' : '부자재'), name: r.name,
+      spec: '', unit: r.unit || '개', inp: r.price, outp: 0
+    }).then(function (res) {
+      return { code: (res && res.code) || ERP.fpNextCode(S.FP.fps), n: r.name, unit: r.unit || '개', cat: r.kind === 'fg' ? '완제품' : '부자재' };
+    });
+    ensure.then(function (prod) {
+      return SB.db.fpApply({
+        code: prod.code, type: 'IN', qty: r.kg, date: r.ind || A.today(), price: r.price || null,
+        expiry: r.exp || null, partner: r.vendor, note: r.note, source: 'buy', inDate: r.ind || A.today()
+      });
     }).then(function (log) {
-      if (r.price > 0 && log && log.id) links.push({ kind: 'meat', id: log.id });
+      if (r.price > 0 && log && log.id) links.tax.push({ kind: 'fp', id: log.id });
       runXlsSave(rows, i + 1, links, done + 1);
     }, function (e) {
       A.toast(i + 1 + '번째 줄 실패: ' + r.name + ' — ' + ((e && e.message) || ''), 'err', 6000);

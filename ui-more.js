@@ -30,6 +30,8 @@
       '<button type="button" class="' + (tab === 'pay' ? 'on' : '') + '" data-act="settleTab" data-v="pay">미지급금</button>' +
       '<button type="button" class="' + (tab === 'voucher' ? 'on' : '') + '" data-act="settleTab" data-v="voucher">매입 · 매출</button>' +
       '</div><div class="spacer"></div>' +
+      '<button class="btn sm primary" data-act="vAdd" data-v="purchase">＋ 매입 전표</button>' +
+      '<button class="btn sm" data-act="vAdd" data-v="sale">＋ 매출 전표</button>' +
       '<button class="btn sm" data-act="payCancelList">↩ 정산 취소</button>' +
       '<button class="btn sm ghost" data-act="csv" data-v="vouchers">CSV</button>' +
       '<button class="btn sm" data-act="unreflected">⚡ 미반영 가져오기</button></div>';
@@ -102,13 +104,13 @@
     }
     var cols = [
       { k: 'd', t: '전표일자', w: 100 },
-      { k: 't', t: '구분', w: 72, html: function (r) { return badge(r.t === 'purchase' ? '매입' : '매출', r.t === 'purchase' ? 'blue' : 'green'); } },
+      { k: 't', t: '구분', w: 72, fl: function (v) { return v === 'purchase' ? '매입' : '매출'; }, html: function (r) { return badge(r.t === 'purchase' ? '매입' : '매출', r.t === 'purchase' ? 'blue' : 'green'); } },
       { k: 'partner', t: '거래처', w: 240, html: function (r) { return '<span class="nm">' + esc(r.partner) + '</span>'; } },
       { k: 'supply', t: '공급가액', w: 120, r: true, html: function (r) { return nf(r.supply); } },
       { k: 'vat', t: '부가세', w: 100, r: true, html: function (r) { return r.vat ? nf(r.vat) : '-'; } },
       { k: 'total', t: '합계', w: 130, r: true, html: function (r) { return '<b>' + nf(r.total) + '</b>'; } },
-      { k: 'tax', t: '과세', w: 64, c: true, html: function (r) { return r.tax === 'free' ? '면세' : '과세'; } },
-      { k: 'src', t: '출처', w: 80, c: true, html: function (r) { return r.src ? (r.src === 'meat' ? '원료육' : '완제품') : '직접'; } },
+      { k: 'tax', t: '과세', w: 64, c: true, fl: function (v) { return v === 'free' ? '면세' : '과세'; }, html: function (r) { return r.tax === 'free' ? '면세' : '과세'; } },
+      { k: 'src', t: '출처', w: 80, c: true, fl: function (v) { return v ? (v === 'meat' ? '원료육' : '완제품') : '직접'; }, html: function (r) { return r.src ? (r.src === 'meat' ? '원료육' : '완제품') : '직접'; } },
       { k: 'note', t: '적요', w: 200, html: function (r) { return '<span class="muted">' + esc(r.note || '') + '</span>'; } },
       { k: '_stmt', t: '', w: 100, c: true, sort: false, html: function (r) {
         return '<button class="btn sm" data-act="stmtVoucher" data-v="' + r.id + '">거래명세표</button>';
@@ -333,9 +335,10 @@
       '<div class="kv"><span>부가세</span><b>' + won(v.vat) + '</b></div>' +
       '<div class="kv"><span>합계</span><b>' + won(v.total) + '</b></div>' +
       '<div class="kv"><span>세금계산서</span><b>' + esc(ERP.ACC_DOC[v.doc] || '-') + '</b></div>' +
-      '<div class="kv"><span>적요</span><b>' + esc(v.note || '-') + '</b></div>' +
+      '<div class="kv"><span>적요</span><b>' + esc(A.cleanNote(v.note) || '-') + '</b></div>' +
       (v.t === 'sale' && cost !== null ? '<div class="kv"><span>연결 원가</span><b>' + won(cost) + '</b></div>' +
-        '<div class="kv"><span>마진</span><b style="' + (v.supply - cost < 0 ? 'color:var(--red)' : '') + '">' + won(v.supply - cost) + '</b></div>' : '');
+        '<div class="kv"><span>마진</span><b style="' + (v.supply - cost < 0 ? 'color:var(--red)' : '') + '">' + won(v.supply - cost) + '</b></div>' : '') +
+      (A.v22 && A.v22.linkBlock ? A.v22.linkBlock(v) : '');
     A.openSheet({
       title: v.partner, sub: v.t === 'purchase' ? '매입 전표' : '매출 전표', body: body,
       footer: '<button class="btn ghost" data-x="cancel">닫기</button><div class="spacer"></div>' +

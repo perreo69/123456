@@ -172,6 +172,37 @@ window.App = (function () {
       '</div>';
     root.appendChild(wrap);
     var box = wrap.querySelector('.sheet');
+    /* PC — 제목 줄을 잡고 창을 옮길 수 있다 (폰은 바텀 시트 그대로) */
+    if (!isMobile()) {
+      var hd = box.querySelector('.sheet-h');
+      if (hd) {
+        hd.style.cursor = 'grab';
+        hd.addEventListener('mousedown', function (e) {
+          if (e.button !== 0 || (e.target.closest && e.target.closest('button'))) return;
+          var r = box.getBoundingClientRect();
+          box.style.position = 'fixed';
+          box.style.margin = '0';
+          box.style.left = r.left + 'px'; box.style.top = r.top + 'px';
+          box.style.width = r.width + 'px'; box.style.height = r.height + 'px';
+          box.style.maxHeight = r.height + 'px';
+          var sx = e.clientX, sy = e.clientY, ox = r.left, oy = r.top, moved = false;
+          hd.style.cursor = 'grabbing';
+          document.body.style.userSelect = 'none';
+          function mv(ev) {
+            var nx = Math.max(8, Math.min(window.innerWidth - 120, ox + ev.clientX - sx));
+            var ny = Math.max(0, Math.min(window.innerHeight - 48, oy + ev.clientY - sy));
+            box.style.left = nx + 'px'; box.style.top = ny + 'px'; moved = true;
+          }
+          function up() {
+            document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up);
+            document.body.style.userSelect = ''; hd.style.cursor = 'grab';
+          }
+          document.addEventListener('mousemove', mv);
+          document.addEventListener('mouseup', up);
+          if (!moved) e.preventDefault();
+        });
+      }
+    }
     function close() {
       var i = sheetStack.indexOf(h); if (i >= 0) sheetStack.splice(i, 1);
       if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
@@ -198,9 +229,9 @@ window.App = (function () {
       body: '<p style="margin:2px 0 6px;font-size:13.5px;line-height:1.6">' + msg + '</p>',
       footer: '<button class="btn ghost" data-x="no">취소</button><div class="spacer"></div>' +
         '<button class="btn ' + (opt.danger ? 'danger' : 'primary') + '" data-x="ok">' + esc(okText || '확인') + '</button>',
-      mount: function (box) {
-        box.querySelector('[data-x="no"]').onclick = h.close;
-        box.querySelector('[data-x="ok"]').onclick = function () { h.close(); if (onOk) onOk(); };
+      mount: function (box, sh) {
+        box.querySelector('[data-x="no"]').onclick = sh.close;
+        box.querySelector('[data-x="ok"]').onclick = function () { sh.close(); if (onOk) onOk(); };
       }
     });
     return h;
@@ -283,30 +314,52 @@ window.App = (function () {
   }
 
   /* ------------------------------ 표 ------------------------------ */
-  /* cols: [{k,t,w,r,num}]  rows: [{...}]  opt:{key,sort,onRow,empty,foot} */
+  /* cols: [{k,t,w,r,num}]  rows: [{...}]  opt:{key,sort,onRow,empty,foot}
+     v2.2 — 머리글 우클릭으로 그 열의 값만 골라 보는 필터(엑셀 값 필터)를 붙였다.
+     품목 띠(_band)가 있는 표는 띠가 끊기므로 필터를 쓰지 않는다. */
   var TABLES = [];
+  var TFILTER = {};
+  function filterableRows(rows) {
+    for (var i = 0; i < rows.length; i++) if (rows[i] && rows[i]._band) return false;
+    return true;
+  }
+  function rowPass(r, fil) {
+    for (var k in fil) {
+      if (!fil.hasOwnProperty(k) || !fil[k] || !fil[k].length) continue;
+      var v = r[k]; if (v === null || v === undefined) v = '';
+      if (fil[k].indexOf(String(v)) < 0) return false;
+    }
+    return true;
+  }
   function tableHTML(cols, rows, opt) {
     opt = opt || {};
-    var tidx = TABLES.length;
-    TABLES.push({ cols: cols, rows: rows, opt: opt });
     var so = S.sort[opt.key] || { k: opt.sort || '', dir: opt.dir || 1 };
     var body = '', i;
     if (!rows.length) {
       return '<div class="empty"><b>' + esc(opt.emptyTitle || '표시할 자료가 없습니다') + '</b>' +
         esc(opt.empty || '') + '</div>';
     }
+    var fil = TFILTER[opt.key], allowed = filterableRows(rows);
+    var shown = (fil && allowed) ? rows.filter(function (r) { return rowPass(r, fil); }) : rows;
+    var tidx = TABLES.length;
+    TABLES.push({ cols: cols, rows: shown, all: rows, opt: opt, filterable: allowed });
     var head = '<thead><tr>';
     for (i = 0; i < cols.length; i++) {
       var c = cols[i];
       if (!c) continue;
-      head += '<th class="' + (c.r ? 'r' : (c.c ? 'c' : '')) + (c.sort === false ? ' no-sort' : '') + (so.k === c.k ? ' on' : '') + '"' +
-        (c.sort === false ? '' : ' data-sort="' + esc(c.k) + '"') +
+      var on = !!(fil && fil[c.k] && fil[c.k].length);
+      head += '<th class="' + (c.r ? 'r' : (c.c ? 'c' : '')) + (c.sort === false ? ' no-sort' : '') + (so.k === c.k ? ' on' : '') + (on ? ' filtered' : '') + '"' +
+        (c.sort === false ? '' : ' data-sort="' + esc(c.k) + '"') + (allowed ? ' data-fil="' + esc(c.k) + '"' : '') +
         (c.w ? ' style="width:' + c.w + 'px"' : '') + '>' + esc(c.t) +
+        (on ? '<span class="fmark" title="값 필터">⏷</span>' : '') +
         (so.k === c.k ? '<span class="arw">' + (so.dir === 1 ? '▲' : '▼') + '</span>' : '') + '</th>';
     }
     head += '</tr></thead>';
-    for (i = 0; i < rows.length; i++) {
-      var r = rows[i];
+    if (!shown.length) {
+      body = '<tr><td colspan="' + cols.length + '"><div class="empty" style="border:0"><b>이 필터에 맞는 줄이 없습니다</b>머리글을 우클릭해 필터를 풀어 보세요.</div></td></tr>';
+    }
+    for (i = 0; i < shown.length; i++) {
+      var r = shown[i];
       if (r._band) {
         body += '<tr class="band"><td colspan="' + cols.length + '">' + r._band + '</td></tr>';
         continue;
@@ -332,6 +385,15 @@ window.App = (function () {
         render();
       });
     });
+    /* 값 필터 — 머리글 우클릭(PC). 폰은 길게 누르기가 브라우저 메뉴와 겹쳐 두지 않는다 */
+    if (!isMobile()) {
+      tableEl.querySelectorAll('th[data-fil]').forEach(function (th) {
+        th.addEventListener('contextmenu', function (e) {
+          e.preventDefault();
+          openValueFilter(th, tableEl, opt);
+        });
+      });
+    }
     if (opt.onRow) {
       tableEl.querySelectorAll('tr[data-row]').forEach(function (tr) {
         tr.classList.add('click');
@@ -341,6 +403,69 @@ window.App = (function () {
         });
       });
     }
+  }
+  /* 머리글 우클릭 → 그 열의 값 목록에서 고른 값만 보기 */
+  function openValueFilter(th, tableEl, opt) {
+    var key = opt.key, col = th.getAttribute('data-fil');
+    var meta = null;
+    for (var t = 0; t < TABLES.length; t++) if (TABLES[t].opt === opt) meta = TABLES[t];
+    var rows = (meta && meta.all) || [];
+    var box = [], seen = {};
+    for (var i = 0; i < rows.length; i++) {
+      if (!rows[i] || rows[i]._band) continue;
+      var v = rows[i][col]; if (v === null || v === undefined) v = '';
+      v = String(v);
+      if (seen[v]) continue;
+      seen[v] = 1; box.push(v);
+    }
+    box.sort(function (a, b) {
+      var an = Number(a), bn = Number(b);
+      if (isFinite(an) && isFinite(bn) && a !== '' && b !== '') return an - bn;
+      return a.localeCompare(b, 'ko');
+    });
+    var colDef = null;
+    for (var c2 = 0; meta && c2 < meta.cols.length; c2++) if (meta.cols[c2] && meta.cols[c2].k === col) colDef = meta.cols[c2];
+    function lab(v) { return (colDef && colDef.fl) ? colDef.fl(v) : (v === '' ? '(빈 값)' : v); }
+    var cur = (TFILTER[key] && TFILTER[key][col]) || null;
+    var pop = document.createElement('div');
+    pop.className = 'filt-pop';
+    var h = '<div class="fp-h">' + esc(th.textContent.replace('⏷', '').replace('▲', '').replace('▼', '')) + ' · 값 고르기</div>';
+    h += '<label class="fp-row"><input type="checkbox" data-all="1"' + (!cur ? ' checked' : '') + '> 전체</label>';
+    h += '<div class="fp-list">';
+    box.slice(0, 60).forEach(function (v, i) {
+      h += '<label class="fp-row"><input type="checkbox" data-v="' + i + '"' + ((!cur || cur.indexOf(v) >= 0) ? ' checked' : '') + '>' +
+        esc(lab(v)) + '</label>';
+    });
+    h += '</div>';
+    if (box.length > 60) h += '<div class="fp-more tiny muted">값이 많아 60개만 보여 줍니다 — 검색 칸을 쓰는 편이 빠릅니다.</div>';
+    h += '<div class="fp-f"><button class="btn sm ghost" data-x="clear">필터 풀기</button><div class="spacer"></div><button class="btn sm primary" data-x="ok">적용</button></div>';
+    pop.innerHTML = h;
+    document.body.appendChild(pop);
+    var r = th.getBoundingClientRect();
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - 260, r.left)) + 'px';
+    pop.style.top = (r.bottom + 6) + 'px';
+    var allCb = pop.querySelector('[data-all]');
+    allCb.onchange = function () {
+      var on = allCb.checked;
+      pop.querySelectorAll('.fp-list input[data-v]').forEach(function (cb) { cb.checked = on; });
+    };
+    function closePop() { if (pop.parentNode) pop.parentNode.removeChild(pop); document.removeEventListener('mousedown', out); }
+    function out(e) { if (!pop.contains(e.target)) closePop(); }
+    setTimeout(function () { document.addEventListener('mousedown', out); }, 10);
+    pop.querySelector('[data-x="clear"]').onclick = function () {
+      if (TFILTER[key]) delete TFILTER[key][col];
+      closePop(); render();
+    };
+    pop.querySelector('[data-x="ok"]').onclick = function () {
+      var pick = [];
+      pop.querySelectorAll('.fp-list input[data-v]').forEach(function (cb) {
+        if (cb.checked) pick.push(box[Number(cb.getAttribute('data-v'))]);
+      });
+      TFILTER[key] = TFILTER[key] || {};
+      if (!pick.length || pick.length === box.length) delete TFILTER[key][col];
+      else TFILTER[key][col] = pick;
+      closePop(); render();
+    };
   }
   function bindTables(host) {
     host.querySelectorAll('table.tbl[data-t]').forEach(function (t) {
