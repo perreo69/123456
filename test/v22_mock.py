@@ -292,7 +292,7 @@ def pc_pass(b):
     page.evaluate("() => App.ACTS.voucherSheet(110)")
     page.wait_for_timeout(400)
     stxt = last_text(page)
-    chk('연결된 입고' in stxt and ('알전각' in stxt or '자동으로' in stxt), '전표 상세에 연결된 입고 표시')
+    chk('연결된 입고' in stxt and '자동으로' in stxt and '입고 완료' in stxt, '전표 상세에 연결된 입고 표시(자동 생성 전표)')
     chk('연결 금액' in stxt and '실물 처리' in stxt, '연결 금액·실물 처리 표시')
     STATE['posts'].clear()
     page.click('[data-act="vlUnlink"]')

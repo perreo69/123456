@@ -137,7 +137,10 @@
     var h = '<div class="sec-t">연결된 입고 — 금융 ↔ 실물</div>';
     if (autoLinked(v)) {
       h += '<p class="hint" style="margin:2px 0 6px">이 전표는 ' + (v.src === 'fp' ? '완제품' : '원료육') +
-        ' 입출고 #' + v.srcId + ' 에서 <b>자동으로</b> 생긴 전표입니다 — 실물과 이미 붙어 있습니다.</p>';
+        ' 입출고 #' + v.srcId + ' 에서 <b>자동으로</b> 생긴 전표입니다 — 실물과 1:1로 붙어 있습니다.</p>' +
+        '<div class="kv"><span>연결 금액</span><b>' + won(v.total) + '</b></div>' +
+        '<div class="kv"><span>실물 처리</span><b style="color:var(--green)">입고 완료</b></div>';
+      return h;
     }
     if (!ls.length) {
       h += '<p class="hint" style="margin:2px 0 8px">아직 붙은 입고가 없습니다. 입고 화면의 [매입 전표 연결]에서 이 전표를 고르면 여기에 붙습니다.</p>';
