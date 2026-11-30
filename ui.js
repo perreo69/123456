@@ -541,10 +541,10 @@ window.App = (function () {
       { t: '거래처', go: 'manage', arg: 'partners' }
     ] },
     tools: { title: '엑셀 · 설정', tabs: [
-      { t: '일괄입고', go: 'excel', arg: 'import' },
-      { t: '내보내기', go: 'excel', arg: 'export' },
-      { t: '변경이력', go: 'manage', arg: 'audit' },
-      { t: '설정', go: 'settings', base: true }
+      { t: '일괄입고', go: 'excel', arg: 'import', sub: '입고 명세 엑셀(.xlsx · .xls · .csv)을 한 번에' },
+      { t: '내보내기', go: 'excel', arg: 'export', sub: '사방넷 입고 · 경리나라 매출 · 세금계산서' },
+      { t: '변경이력', go: 'manage', arg: 'audit', sub: '재고 수정 · 정보 수정 기록' },
+      { t: '설정', go: 'settings', base: true, sub: '계정 · 화면 · 자료 현황' }
     ] }
   };
   var LAST = {};   /* 묶음별 마지막 탭 — 사이드바에서 다시 눌러도 보던 화면으로 */
@@ -684,7 +684,15 @@ window.App = (function () {
   function titleOf(view, q) {
     if (view === 'input') return INPUT_T[q || 'in'] || TITLES.input;
     var gk = groupKeyOf(view, q);
-    if (gk && GROUPS[gk]) return [GROUPS[gk].title, (TITLES[view] || ['', ''])[1] || ''];
+    if (gk && GROUPS[gk]) {
+      var G = GROUPS[gk], sub = (TITLES[view] || ['', ''])[1] || '';
+      for (var i = 0; i < G.tabs.length; i++) {
+        var tb = G.tabs[i];
+        if (!tb.sub || tb.go !== view) continue;
+        if (tb.base || (tb.arg ? q === tb.arg : !q)) { sub = tb.sub; break; }
+      }
+      return [G.title, sub];
+    }
     return TITLES[view] || [view, ''];
   }
   function go(view, q, opt) {
