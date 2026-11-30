@@ -55,6 +55,8 @@ def watch(page, tag):
     def on_req(req):
         if 'supabase.co' not in req.url:
             return
+        if '/auth/v1/' in req.url:      # 로그인 토큰 교환은 데이터 쓰기가 아니다
+            return
         if req.method in ('POST', 'PATCH', 'PUT', 'DELETE'):
             writes.append((tag, req.method, req.url.split('supabase.co')[-1][:80]))
     page.on('request', on_req)
