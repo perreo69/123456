@@ -809,9 +809,8 @@ window.App = (function () {
     var h = openSheet({
       title: '메뉴 편집', sub: '순서 · 숨김 · 이름 · 시작 화면', size: 'wide',
       body: '<p class="hint" style="margin:0 0 10px">' + prefWho() + ' 다른 사람 화면은 바뀌지 않습니다.</p>' +
-        '<div id="meList"></div>' +
-        '<div class="sec-t" style="margin-top:14px">시작 화면</div>' +
-        '<label class="field"><span>로그인하면 처음 열리는 화면</span><select class="inp" id="meHome"></select></label>',
+        '<label class="field" style="margin-bottom:12px"><span>시작 화면 — 로그인하면 처음 열리는 화면</span><select class="inp" id="meHome"></select></label>' +
+        '<div id="meList"></div>',
       footer: '<button class="btn ghost" data-x="reset">기본값으로 되돌리기</button><div class="spacer"></div>' +
         '<button class="btn primary" data-x="ok">완료</button>',
       mount: function (box, sh) {
@@ -1639,7 +1638,7 @@ window.App = (function () {
       months: '<div class="card"><div class="card-h"><h2>최근 6개월 돈 흐름</h2><span class="h-sub">매출 · 매입 · 생산투입을 섞지 않고 따로</span></div><div class="card-b">' + bars + '</div></div>',
       feed: '<div class="card"><div class="card-h"><h2>최근 입력</h2><span class="h-sub">입고 · 해동 · 출고 · 생산</span></div><div class="card-b flush" style="padding:4px 16px 8px">' +
         (fh ? '<div class="live-feed">' + fh + '</div>' : '<div class="empty"><b>아직 입력이 없습니다</b>입고부터 시작해 보세요.</div>') + '</div></div>',
-      warn: '<div class="card warn-card"><div class="card-h"><h2>경고등</h2><span class="h-sub">놀러서 바로 확인</span></div><div class="card-b" style="padding-top:4px">' + warn + '</div></div>',
+      warn: '<div class="card warn-card"><div class="card-h"><h2>경고등</h2><span class="h-sub">눌러서 바로 확인</span></div><div class="card-b" style="padding-top:4px">' + warn + '</div></div>',
       todo: '<div class="card"><div class="card-h"><h2>오늘 할 일</h2></div><div class="card-b" style="display:flex;flex-direction:column;gap:8px">' +
         '<button class="btn primary block" data-act="newin" type="button">＋ 입고 등록</button>' +
         '<div class="row"><button class="btn" style="flex:1" data-act="newout" type="button">출고</button>' +
