@@ -56,7 +56,33 @@ def run(browser, label, width, height, mobile):
         assert all(checks.values()),checks
         app.evaluate("go('입고입력')")
         main.locator('[data-new="입고입력"]').click()
-        expect(frame.locator("#fields .receipt-field-heading").first).to_have_text("입고 기본 정보")
+        # New receipt layout: preserve all inputs, but keep product detail and finance folded.
+        expect(frame.locator("#qeReceiptQuery")).to_be_visible()
+        expect(frame.locator("#fields .qe-section").first.locator("summary")).to_have_text("품목 정보 직접 입력 / 수정")
+        expect(frame.locator('#fields [name="LOT"]')).not_to_be_visible()
+        expect(frame.locator('#fields [name="수량"]')).to_be_visible()
+        expect(frame.locator('#fields [name="품목명"]')).not_to_be_visible()
+        # Exercise search and selection with isolated master data, without persisting it.
+        frame.locator("#closeEditor").click()
+        app.evaluate("""()=>{window.qeOldMaster=data['품목관리'];data['품목관리']=[{'품목코드':'QEA','품목명':'검증알전각','분류':'원료육','하위분류':'우육','원산지':'호주','브랜드':'AMH','단위':'kg'},{'품목코드':'QEB','품목명':'검증폭립','분류':'완제품','하위분류':'매입판매','단위':'팩'},{'품목코드':'QEC','품목명':'검증포장박스','분류':'부자재','하위분류':'박스','단위':'개'}];openEditor('입고입력')}""")
+        q=frame.locator("#qeReceiptQuery")
+        q.fill("AMH")
+        expect(frame.locator(".qe-choice")).to_have_count(1)
+        frame.locator(".qe-choice").click()
+        expect(frame.locator('#fields [name="품목명"]')).to_have_value("검증알전각")
+        expect(frame.locator('#fields [name="브랜드"]')).to_have_value("AMH")
+        expect(frame.locator('#fields [name="원산지"]')).to_have_value("호주")
+        expect(frame.locator('#fields [name="수량"]')).to_have_value("")
+        expect(frame.locator('#fields [name="LOT"]')).to_have_value("")
+        q.fill("폭립")
+        q.press("Enter")
+        expect(frame.locator('#fields [name="분류"]')).to_have_value("완제품")
+        expect(frame.locator('#fields [name="단위"]')).to_have_value("팩")
+        q.fill("ㅍㅈ")
+        expect(frame.locator(".qe-choice")).to_have_count(1)
+        frame.locator(".qe-choice").click()
+        expect(frame.locator('#fields [name="단위"]')).to_have_value("개")
+        app.evaluate("""()=>{if(window.qeOldMaster===undefined)delete data['품목관리'];else data['품목관리']=window.qeOldMaster;delete window.qeOldMaster}""")
         assert frame.locator('#fields [name="품목명"]').count()==1
         assert frame.locator('#fields [name="단가"]').count()==1
         frame.locator("#closeEditor").click()
@@ -89,6 +115,11 @@ def run(browser, label, width, height, mobile):
             if name=="LOT" and field("제조사 LOT").count(): name="제조사 LOT"
             el=field(name)
             if el.count():
+                # User-visible collapsed sections must be opened before interacting.
+                if not el.is_visible():
+                    section=el.locator("xpath=ancestor::details[1]")
+                    if section.count() and section.get_attribute("open") is None:
+                        section.locator("summary").click()
                 if el.evaluate("(e)=>e.tagName")== "SELECT": el.select_option(label=value)
                 else: el.fill(value)
         for k,v in {"날짜":"2026-11-20","품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"우육","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":"TEST-1","수량":"10","단위":"kg"}.items():
@@ -145,7 +176,9 @@ def run(browser, label, width, height, mobile):
                 expect(meat_table.locator('th[data-sort="'+key+'"]')).to_have_text(label_text)
             measure_columns="()=>[...document.querySelectorAll('table.raw-meat-fit th')].map(e=>e.getBoundingClientRect().width)"
             widths=app.evaluate(measure_columns)
-            assert len(widths)==10 and widths[5]>widths[1],widths
+            assert len(widths)==11 and widths[5]>widths[1],widths
+            expect(meat_table.locator("th.swa-col")).to_have_text("작업")
+            expect(meat_table.locator("[data-stock-work]")).to_have_count(2)
             check_fit=app.evaluate("""()=>{const t=document.querySelector('table.raw-meat-fit');const rr=[...t.tBodies[0].rows];return {heights:rr.map(r=>r.getBoundingClientRect().height),fit:[...t.querySelectorAll('th,td')].every(c=>c.scrollWidth<=c.clientWidth+2),totals:[...t.querySelectorAll('.stock-inline-total')].every(x=>getComputedStyle(x).visibility==='visible')}}""")
             assert max(check_fit["heights"])-min(check_fit["heights"])<1 and check_fit["fit"] and check_fit["totals"],check_fit
             main.locator("#search").fill("없는품목")
@@ -159,6 +192,33 @@ def run(browser, label, width, height, mobile):
             assert app.evaluate("getComputedStyle(document.querySelector('table.raw-meat-fit td[data-column=소비기한]')).textAlign")=="center"
             assert app.evaluate("getComputedStyle(document.querySelector('table.raw-meat-fit td[data-column=품목명]')).textAlign")=="left"
             layout("raw-meat-fit")
+        # Existing stock row shortcuts must select exact stock and never save on open/cancel.
+        if mobile:
+            main.locator("#mobileStockList .stock-mobile-item").first.locator("summary").click()
+        work=main.locator("[data-stock-work]:visible").first
+        key=work.get_attribute("data-stock-work")
+        work.click()
+        expect(frame.locator("#stockWorkDialog")).to_be_visible()
+        frame.locator('[data-swa-action="out"]').click()
+        expect(frame.locator("#editor")).to_be_visible()
+        expect(frame.locator("#coreStockQuery")).not_to_be_visible()
+        assert app.evaluate("(k)=>{const vals=Object.fromEntries(new FormData($('editorform')));return swaKey(swaSourceRecord('출고입력',vals))===k&&$('coreStockPick').swaCheck()===''}",key)
+        expect(frame.locator('#fields [name="수량"]')).to_have_value("")
+        frame.locator(".qe-full").click()
+        assert app.evaluate("(k)=>Number(qeField('수량').value)===Number(qtyOf(swaFind(inventory(),k)))",key)
+        frame.locator("#closeEditor").click()
+        work.click()
+        frame.locator('[data-swa-action="move"]').click()
+        expect(frame.locator("#editor")).to_be_visible()
+        expect(frame.locator('#fields [name="구분"]')).to_have_value("")
+        assert app.evaluate("(k)=>swaKey(swaSourceRecord('이동입력',Object.fromEntries(new FormData($('editorform')))))===k",key)
+        frame.locator("#closeEditor").click()
+        work.click()
+        frame.locator('[data-swa-action="adjust"]').click()
+        expect(frame.locator("#stockAdjustmentDialog")).to_be_visible()
+        assert app.evaluate("(k)=>{const i=$('adjustLot').value;return i!==''&&swaKey(adjustmentCandidates()[Number(i)])===k}",key)
+        frame.locator("#stockAdjustmentDialog button[aria-label='닫기']").click()
+        assert page.evaluate("JSON.stringify(window.testState)")==saved_before
         app.evaluate("go('재고현황',{category:'',warehouse:''})")
         expect(main.locator("table.raw-meat-fit")).to_have_count(0)
         if not mobile:
