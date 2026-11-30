@@ -25,7 +25,8 @@ window.App = (function () {
   var TITLES = {
     dash: ['대시보드', '이번 달 돈 흐름과 경고등'],
     margin: ['마진 분석', '품목별 · 거래처별 매출원가와 남는 돈'],
-    stock: ['재고', '품목과 로트를 한 줄로 — 클릭해서 작업 · 추적'],
+    stock: ['재고현황', '품목과 로트를 한 줄로 — 클릭해서 작업 · 추적'],
+    history: ['입출고내역', '입고 · 해동 · 출고 · 생산을 시간순으로 한 표에'],
     expiry: ['소비기한', '경과 · D-7 · D-30 · 기한 미등록을 한 화면에서'],
     price: ['단가추이', '품목별 최근가 · 평균 · 변동률과 거래처별 비교'],
     qc: ['품질관리', '입고검수 · 온도·CCP · 위생 · 부적합 · 기준서'],
@@ -331,8 +332,28 @@ window.App = (function () {
     }
     return true;
   }
+  /* 열 설정 — 표마다 숨긴 컬럼을 계정·기기 localStorage 에 둔다 */
+  function colHidden(key) {
+    var p = prefGet('cols') || {};
+    var v = p[key];
+    return (v && v.length) ? v : [];
+  }
+  function applyColPrefs(cols, key) {
+    var hid = key ? colHidden(key) : [];
+    if (!hid.length) return cols;
+    var out = cols.filter(function (c) { return c && hid.indexOf(c.k) < 0; });
+    return out.length ? out : cols;   /* 전부 숨기면 표가 사라지므로 마지막 한 개는 살린다 */
+  }
+  function colBtn(key) {
+    return '<button class="btn sm ghost" type="button" data-act="colSet" data-v="' + esc(key) + '">열 설정</button>';
+  }
   function tableHTML(cols, rows, opt) {
     opt = opt || {};
+    if (opt.key && cols && cols.length) {
+      var spec = cols.filter(function (c) { return !!c; });
+      COLSPEC[opt.key] = spec;
+      cols = applyColPrefs(spec, opt.key);
+    }
     var so = S.sort[opt.key] || { k: opt.sort || '', dir: opt.dir || 1 };
     var body = '', i;
     if (!rows.length) {
@@ -490,57 +511,67 @@ window.App = (function () {
   }
 
   /* ------------------------------ 메뉴 ------------------------------ */
-  /* v2.3 — 3묶음 · 10줄. 묶음 안의 화면은 위 탭(GROUPS)으로 가른다. */
+  /* v2.4 — 4묶음 · 15줄. 묶음 안의 화면은 위 탭(GROUPS)으로 가른다.
+     사용자는 [메뉴 편집]으로 순서·숨김·이름·시작 화면을 자기 계정·기기(localStorage)에만 저장한다. */
   var NAV = [
-    { g: '작업', items: [
-      { go: 'dash', t: '대시보드', ic: 'grid' },
-      { go: 'input', arg: 'in', t: '입고', ic: 'in' },
-      { go: 'input', arg: 'thaw', t: '해동 · 이동', ic: 'thermo' },
-      { go: 'input', arg: 'out', t: '출고', ic: 'out' },
-      { go: 'input', arg: 'prod', t: '생산완료', ic: 'make' }
+    { g: '', items: [
+      { id: 'dash', go: 'dash', t: '대시보드', ic: 'grid' }
     ] },
-    { g: '조회 · 정산', items: [
-      { go: 'stock', arg: 'raw', grp: 'stock', t: '재고', ic: 'box',
+    { g: '재고관리', items: [
+      { id: 'in', go: 'input', arg: 'in', t: '입고', ic: 'in' },
+      { id: 'thaw', go: 'input', arg: 'thaw', t: '해동 · 이동', ic: 'thermo' },
+      { id: 'prod', go: 'input', arg: 'prod', t: '생산완료', ic: 'make' },
+      { id: 'out', go: 'input', arg: 'out', t: '출고', ic: 'out' },
+      { id: 'stock', go: 'stock', arg: 'raw', grp: 'stock', t: '재고현황', ic: 'box',
         badge: function () { return expBadge(); },
         on: function () { return S.view === 'stock' || S.view === 'expiry'; } },
-      { go: 'qc', arg: 'status', grp: 'quality', t: '품질 · 역추적', ic: 'shield',
-        badge: function () { return qcBadge(); },
-        on: function () { return S.view === 'qc' || S.view === 'track'; } },
-      { go: 'settle', arg: 'recv', grp: 'settle', t: '정산 · 마진', ic: 'doc',
-        badge: function () { return moneyBadge('recv'); },
-        on: function () { return ['settle', 'margin', 'price'].indexOf(S.view) >= 0; } }
+      { id: 'history', go: 'history', t: '입출고내역', ic: 'clock' }
     ] },
-    { g: '기초 · 도구', items: [
-      { go: 'manage', arg: 'items', grp: 'master', t: '품목 · 거래처', ic: 'tag',
-        on: function () { return S.view === 'manage' && (S.q.manage || 'items') !== 'audit'; } },
-      { go: 'excel', arg: 'import', grp: 'tools', t: '엑셀 · 설정', ic: 'xls',
+    { g: '품질관리', items: [
+      { id: 'qc', go: 'qc', arg: 'status', grp: 'quality', t: '품질관리', ic: 'shield',
+        badge: function () { return qcBadge(); },
+        on: function () { return S.view === 'qc' || S.view === 'track'; } }
+    ] },
+    { g: '회계 · 경영', items: [
+      { id: 'voucher', go: 'settle', arg: 'voucher', t: '매입 · 매출', ic: 'doc',
+        on: function () { return S.view === 'settle' && (S.q.settle || 'recv') === 'voucher'; } },
+      { id: 'recv', go: 'settle', arg: 'recv', t: '미수금', ic: 'trend',
+        badge: function () { return moneyBadge('recv'); },
+        on: function () { return S.view === 'settle' && (S.q.settle || 'recv') === 'recv'; } },
+      { id: 'pay', go: 'settle', arg: 'pay', t: '미지급금', ic: 'out',
+        badge: function () { return moneyBadge('pay'); },
+        on: function () { return S.view === 'settle' && S.q.settle === 'pay'; } },
+      { id: 'margin', go: 'margin', arg: 'item', grp: 'margin', t: '마진 · 단가', ic: 'chart',
+        on: function () { return S.view === 'margin' || S.view === 'price'; } }
+    ] },
+    { g: '기초자료', items: [
+      { id: 'items', go: 'manage', arg: 'items', t: '품목', ic: 'tag',
+        on: function () { return S.view === 'manage' && (S.q.manage || 'items') !== 'audit' && (S.q.manage || 'items') !== 'partners'; } },
+      { id: 'partners', go: 'manage', arg: 'partners', t: '거래처', ic: 'tag',
+        on: function () { return S.view === 'manage' && S.q.manage === 'partners'; } },
+      { id: 'tools', go: 'excel', arg: 'import', grp: 'tools', t: '설정 · 이력', ic: 'gear',
         on: function () { return S.view === 'excel' || S.view === 'settings' || (S.view === 'manage' && S.q.manage === 'audit'); } }
     ] }
   ];
   /* 묶음별 위 탭 — 사이드바 한 줄이 여러 화면을 품는다 */
   var GROUPS = {
-    stock: { title: '재고', tabs: [
+    stock: { title: '재고현황', tabs: [
       { t: '원료육', go: 'stock', arg: 'raw' },
       { t: '완제품', go: 'stock', arg: 'fp' },
       { t: '전체', go: 'stock', arg: 'all' },
       { t: '소비기한', go: 'expiry', arg: 'all', badge: function () { return expBadge(); }, bk: 'alert' }
     ] },
-    quality: { title: '품질 · 역추적', tabs: [
+    quality: { title: '품질관리', tabs: [
       { t: '품질관리 · HACCP', go: 'qc', arg: 'status', badge: function () { return qcBadge(); }, bk: 'alert' },
       { t: 'LOT 역추적', go: 'track', base: true }
     ] },
-    settle: { title: '정산 · 마진', tabs: [
-      { t: '미수금', go: 'settle', arg: 'recv', badge: function () { return moneyBadge('recv'); } },
-      { t: '미지급금', go: 'settle', arg: 'pay', badge: function () { return moneyBadge('pay'); } },
-      { t: '매입 · 매출', go: 'settle', arg: 'voucher' },
+    acc: null,
+    margin: { title: '마진 · 단가', tabs: [
       { t: '마진 분석', go: 'margin', arg: 'item' },
       { t: '단가추이', go: 'price', base: true }
     ] },
-    master: { title: '품목 · 거래처', tabs: [
-      { t: '품목', go: 'manage', arg: 'items' },
-      { t: '거래처', go: 'manage', arg: 'partners' }
-    ] },
-    tools: { title: '엑셀 · 설정', tabs: [
+    master: null,
+    tools: { title: '설정 · 이력', tabs: [
       { t: '일괄입고', go: 'excel', arg: 'import', sub: '입고 명세 엑셀(.xlsx · .xls · .csv)을 한 번에' },
       { t: '내보내기', go: 'excel', arg: 'export', sub: '사방넷 입고 · 경리나라 매출 · 세금계산서' },
       { t: '변경이력', go: 'manage', arg: 'audit', sub: '재고 수정 · 정보 수정 기록' },
@@ -548,6 +579,94 @@ window.App = (function () {
     ] }
   };
   var LAST = {};   /* 묶음별 마지막 탭 — 사이드바에서 다시 눌러도 보던 화면으로 */
+
+  /* ------------------------- 개인 설정 (계정 이메일 × 기기 localStorage) ------------------------- */
+  /* DB 스키마를 바꾸지 않는다. 남의 화면·계정에는 아무 영향이 없다. */
+  var PREF_NS = 'mirs.v24.';
+  var COLSPEC = {};   /* 표 키 → 컬럼 정의(마지막으로 그린 표). [열 설정] 창이 읽는다 */
+  function devKind() { return isMobile() ? 'mobile' : 'pc'; }
+  function prefBase() {
+    var em = (S.user && S.user.email) ? String(S.user.email).toLowerCase() : 'guest';
+    return PREF_NS + em + '.' + devKind() + '.';
+  }
+  function prefGet(part) {
+    try {
+      var raw = localStorage.getItem(prefBase() + part);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return (o && typeof o === 'object') ? o : null;
+    } catch (e) { return null; }
+  }
+  function prefSet(part, obj) {
+    try { localStorage.setItem(prefBase() + part, JSON.stringify(obj)); return true; }
+    catch (e) { toast('이 브라우저에 저장하지 못했습니다.', 'err'); return false; }
+  }
+  function prefDel(part) { try { localStorage.removeItem(prefBase() + part); } catch (e) { } }
+  var NAVDEF = {};
+  (function () {
+    for (var i = 0; i < NAV.length; i++) for (var j = 0; j < NAV[i].items.length; j++) {
+      var it = NAV[i].items[j]; it.group = NAV[i].g; NAVDEF[it.id] = it;
+    }
+  })();
+  function menuDefault() {
+    var out = [], i, j;
+    for (i = 0; i < NAV.length; i++) {
+      var ids = [];
+      for (j = 0; j < NAV[i].items.length; j++) ids.push(NAV[i].items[j].id);
+      out.push({ g: NAV[i].g, items: ids });
+    }
+    return { v: 1, layout: out, hidden: [], labels: {}, home: 'dash' };
+  }
+  /* 저장된 편집 내용 + 기본값을 합친다 — 새 버전에서 늘어난 메뉴가 사라지지 않게 */
+  function menuPrefs() {
+    var p = prefGet('menu'), d = menuDefault();
+    if (!p) return d;
+    var out = { v: 1, layout: [], hidden: [], labels: {}, home: p.home || 'dash' }, seen = {}, i, k;
+    (p.layout || []).forEach(function (gr) {
+      if (!gr || !gr.items) return;
+      var items = [];
+      gr.items.forEach(function (id) { if (NAVDEF[id] && !seen[id]) { seen[id] = 1; items.push(id); } });
+      out.layout.push({ g: typeof gr.g === 'string' ? gr.g : '', items: items });
+    });
+    for (i = 0; i < NAV.length; i++) {
+      var add = NAV[i].items.filter(function (x) { return !seen[x.id]; }).map(function (x) { return x.id; });
+      if (!add.length) continue;
+      var slot = null;
+      for (k = 0; k < out.layout.length; k++) if (out.layout[k].g === NAV[i].g) { slot = out.layout[k]; break; }
+      if (slot) slot.items = slot.items.concat(add);
+      else out.layout.push({ g: NAV[i].g, items: add });
+    }
+    out.hidden = (p.hidden || []).filter(function (x) { return !!NAVDEF[x]; });
+    Object.keys(p.labels || {}).forEach(function (k2) { if (NAVDEF[k2]) out.labels[k2] = String(p.labels[k2] || ''); });
+    if (!NAVDEF[out.home]) out.home = 'dash';
+    return out;
+  }
+  function navLabel(it, P) {
+    var c = P && P.labels ? P.labels[it.id] : '';
+    return (c && String(c).trim()) ? String(c).trim() : it.t;
+  }
+  /* 대시보드 블록 — 화면 편집 */
+  var DASH_BLOCKS = [
+    { id: 'kpi', t: '요약 지표 (매입 · 생산투입 · 매출 · 추정이익 · 재고자산)' },
+    { id: 'months', t: '최근 6개월 돈 흐름' },
+    { id: 'warn', t: '경고등' },
+    { id: 'feed', t: '최근 입력' },
+    { id: 'todo', t: '오늘 할 일' },
+    { id: 'margin', t: '품목별 · 거래처별 마진' }
+  ];
+  function dashBlockDef(id) {
+    for (var i = 0; i < DASH_BLOCKS.length; i++) if (DASH_BLOCKS[i].id === id) return DASH_BLOCKS[i];
+    return null;
+  }
+  function dashPrefs() {
+    var def = { v: 1, order: DASH_BLOCKS.map(function (b) { return b.id; }), hidden: [] };
+    var p = prefGet('dash');
+    if (!p) return def;
+    var order = [], seen = {};
+    (p.order || []).forEach(function (id) { if (dashBlockDef(id) && !seen[id]) { seen[id] = 1; order.push(id); } });
+    def.order.forEach(function (id) { if (!seen[id]) order.push(id); });
+    return { v: 1, order: order, hidden: (p.hidden || []).filter(function (x) { return !!dashBlockDef(x); }) };
+  }
   function moneyBadge(kind) {
     try {
       var b = ERP.accBalance(S.ACC);
@@ -601,23 +720,29 @@ window.App = (function () {
       return n ? String(n) : '';
     } catch (e) { return ''; }
   }
+  function navRowHTML(it, P) {
+    var on = it.on ? !!it.on() : (S.view === it.go && (!it.arg || (S.q[it.go] || '') === it.arg));
+    var goV = it.go, goA = it.arg || '';
+    if (it.grp && LAST[it.grp]) { goV = LAST[it.grp].v; goA = LAST[it.grp].q; }
+    var bd = '';
+    try { bd = it.badge ? it.badge() : ''; } catch (e) { }
+    return '<button type="button" class="nitem' + (on ? ' on' : '') + '" data-go="' + goV + '"' +
+      (goA ? ' data-arg="' + esc(goA) + '"' : '') + '>' + icon(it.ic) + '<span>' + esc(navLabel(it, P)) + '</span>' +
+      (bd ? '<span class="nbadge">' + esc(bd) + '</span>' : '') + '</button>';
+  }
   function navRender() {
     var host = $('navHost'); if (!host) return;
-    var h = '';
-    for (var i = 0; i < NAV.length; i++) {
-      var grp = NAV[i];
-      h += '<div class="nlabel">' + esc(grp.g) + '</div>';
-      for (var j = 0; j < grp.items.length; j++) {
-        var it = grp.items[j];
-        var on = it.on ? !!it.on() : (S.view === it.go && (!it.arg || (S.q[it.go] || '') === it.arg));
-        var goV = it.go, goA = it.arg || '';
-        if (it.grp && LAST[it.grp]) { goV = LAST[it.grp].v; goA = LAST[it.grp].q; }
-        var bd = '';
-        try { bd = it.badge ? it.badge() : ''; } catch (e) { }
-        h += '<button type="button" class="nitem' + (on ? ' on' : '') + '" data-go="' + goV + '"' +
-          (goA ? ' data-arg="' + esc(goA) + '"' : '') + '>' + icon(it.ic) + '<span>' + esc(it.t) + '</span>' +
-          (bd ? '<span class="nbadge">' + esc(bd) + '</span>' : '') + '</button>';
+    var P = menuPrefs(), h = '', i, j;
+    for (i = 0; i < P.layout.length; i++) {
+      var gr = P.layout[i], rows = '';
+      for (j = 0; j < gr.items.length; j++) {
+        var id = gr.items[j];
+        if (P.hidden.indexOf(id) >= 0) continue;
+        var it = NAVDEF[id]; if (!it) continue;
+        rows += navRowHTML(it, P);
       }
+      if (!rows) continue;
+      h += (gr.g ? '<div class="nlabel">' + esc(gr.g) + '</div>' : '') + rows;
     }
     host.innerHTML = h;
   }
@@ -625,8 +750,8 @@ window.App = (function () {
   function groupKeyOf(view, q) {
     if (view === 'stock' || view === 'expiry') return 'stock';
     if (view === 'qc' || view === 'track') return 'quality';
-    if (view === 'settle' || view === 'margin' || view === 'price') return 'settle';
-    if (view === 'manage') return q === 'audit' ? 'tools' : 'master';
+    if (view === 'margin' || view === 'price') return 'margin';
+    if (view === 'manage') return q === 'audit' ? 'tools' : '';
     if (view === 'excel' || view === 'settings') return 'tools';
     return '';
   }
@@ -651,16 +776,237 @@ window.App = (function () {
     var v = S.view;
     tabs.querySelectorAll('button').forEach(function (b) {
       var g = b.getAttribute('data-go');
-      var on; 
+      var on;
       if (g === 'dash') on = v === 'dash';
       else if (g === 'stock') on = (v === 'stock' || v === 'expiry');
-      else if (g === 'input') on = v === 'input';
+      else if (g === 'history') on = v === 'history';
       else if (g === 'settle') on = (v === 'settle' || v === 'margin' || v === 'price');
       else on = ['qc', 'track', 'manage', 'excel', 'settings', 'more'].indexOf(v) >= 0;
       b.classList.toggle('on', on);
     });
   }
 
+  /* ------------------------------ 개인 설정 창 (메뉴 · 화면 · 열) ------------------------------ */
+  var COLKEYS = [
+    ['stkRaw', '재고현황 · 원료육'], ['stkFp', '재고현황 · 완제품'], ['stkAll', '재고현황 · 전체'],
+    ['history', '입출고내역'], ['voucher', '매입 · 매출'], ['settle:recv', '미수금'], ['settle:pay', '미지급금']
+  ];
+  function colKeyLabel(k) {
+    for (var i = 0; i < COLKEYS.length; i++) if (COLKEYS[i][0] === k) return COLKEYS[i][1];
+    return k;
+  }
+  function prefWho() {
+    return '이 계정(<b>' + esc(S.user.email || '') + '</b>) · 이 기기(' + (devKind() === 'pc' ? 'PC' : '폰') + ')에만 저장됩니다.';
+  }
+  function moveIn(arr, i, d) {
+    var j = i + d;
+    if (i < 0 || j < 0 || i >= arr.length || j >= arr.length) return false;
+    var t = arr[i]; arr[i] = arr[j]; arr[j] = t; return true;
+  }
+
+  /* 메뉴 편집 — 묶음·메뉴 순서, 보이기/숨기기, 표시 이름, 시작 화면 */
+  function menuSheet() {
+    var h = openSheet({
+      title: '메뉴 편집', sub: '순서 · 숨김 · 이름 · 시작 화면', size: 'wide',
+      body: '<p class="hint" style="margin:0 0 10px">' + prefWho() + ' 다른 사람 화면은 바뀌지 않습니다.</p>' +
+        '<div id="meList"></div>' +
+        '<div class="sec-t" style="margin-top:14px">시작 화면</div>' +
+        '<label class="field"><span>로그인하면 처음 열리는 화면</span><select class="inp" id="meHome"></select></label>',
+      footer: '<button class="btn ghost" data-x="reset">기본값으로 되돌리기</button><div class="spacer"></div>' +
+        '<button class="btn primary" data-x="ok">완료</button>',
+      mount: function (box, sh) {
+        function draw() {
+          var P = menuPrefs(), hh = '';
+          P.layout.forEach(function (gr, gi) {
+            hh += '<div class="me-g"><div class="me-gh"><b>' + esc(gr.g || '맨 위') + '</b><span class="spacer"></span>' +
+              '<button class="btn sm ghost" type="button" data-me="gup" data-g="' + gi + '"' + (gi === 0 ? ' disabled' : '') + ' aria-label="묶음 위로">↑</button>' +
+              '<button class="btn sm ghost" type="button" data-me="gdn" data-g="' + gi + '"' + (gi === P.layout.length - 1 ? ' disabled' : '') + ' aria-label="묶음 아래로">↓</button></div>';
+            if (!gr.items.length) hh += '<p class="hint" style="margin:2px 4px 8px">메뉴가 없습니다.</p>';
+            gr.items.forEach(function (id, ii) {
+              var it = NAVDEF[id]; if (!it) return;
+              var hid = P.hidden.indexOf(id) >= 0;
+              hh += '<div class="me-r' + (hid ? ' me-off' : '') + '">' +
+                '<button class="btn sm ghost me-mv" type="button" data-me="up" data-g="' + gi + '" data-i="' + ii + '"' + (ii === 0 ? ' disabled' : '') + ' aria-label="위로">↑</button>' +
+                '<button class="btn sm ghost me-mv" type="button" data-me="dn" data-g="' + gi + '" data-i="' + ii + '"' + (ii === gr.items.length - 1 ? ' disabled' : '') + ' aria-label="아래로">↓</button>' +
+                '<input class="inp me-nm" data-me="name" data-id="' + id + '" value="' + esc(P.labels[id] || '') + '" placeholder="' + esc(it.t) + '" aria-label="표시 이름">' +
+                '<label class="me-tg"><input type="checkbox" data-me="show" data-id="' + id + '"' + (hid ? '' : ' checked') + '> 보이기</label></div>';
+            });
+            hh += '</div>';
+          });
+          box.querySelector('#meList').innerHTML = hh;
+          box.querySelector('#meHome').innerHTML = homeOptions(menuPrefs());
+        }
+        function save(p) { prefSet('menu', p); navRender(); }
+        box.addEventListener('click', function (e) {
+          var b = e.target.closest ? e.target.closest('[data-me]') : null;
+          if (!b || b.tagName !== 'BUTTON') return;
+          var what = b.getAttribute('data-me'), P = menuPrefs();
+          if (what === 'gup' || what === 'gdn') moveIn(P.layout, Number(b.getAttribute('data-g')), what === 'gup' ? -1 : 1);
+          else if (what === 'up' || what === 'dn') {
+            var gr = P.layout[Number(b.getAttribute('data-g'))];
+            if (gr) moveIn(gr.items, Number(b.getAttribute('data-i')), what === 'up' ? -1 : 1);
+          } else return;
+          save(P); draw();
+        });
+        box.addEventListener('change', function (e) {
+          var el = e.target;
+          if (!el || !el.getAttribute) return;
+          var what = el.getAttribute('data-me');
+          if (what === 'show') {
+            var P = menuPrefs(), id = el.getAttribute('data-id'), k = P.hidden.indexOf(id);
+            if (el.checked && k >= 0) P.hidden.splice(k, 1);
+            else if (!el.checked && k < 0) P.hidden.push(id);
+            /* 시작 화면이 숨겨지면 대시보드로 */
+            if (P.hidden.indexOf(P.home) >= 0) P.home = 'dash';
+            save(P); draw();
+          } else if (el.id === 'meHome') {
+            var P2 = menuPrefs(); P2.home = el.value || 'dash'; save(P2);
+          }
+        });
+        box.addEventListener('input', function (e) {
+          var el = e.target;
+          if (!el || el.getAttribute('data-me') !== 'name') return;
+          var P = menuPrefs(), id = el.getAttribute('data-id'), v = String(el.value || '').trim();
+          if (v) P.labels[id] = v; else delete P.labels[id];
+          prefSet('menu', P); navRender();
+        });
+        box.querySelector('[data-x="reset"]').onclick = function () {
+          prefDel('menu'); navRender(); draw(); toast('기본 메뉴로 돌아갔습니다.', 'ok');
+        };
+        box.querySelector('[data-x="ok"]').onclick = sh.close;
+        draw();
+      }
+    });
+    return h;
+  }
+  function homeOptions(P) {
+    var h = '';
+    P.layout.forEach(function (gr) {
+      gr.items.forEach(function (id) {
+        if (P.hidden.indexOf(id) >= 0) return;
+        var it = NAVDEF[id]; if (!it) return;
+        h += '<option value="' + id + '"' + (P.home === id ? ' selected' : '') + '>' + esc(navLabel(it, P)) + '</option>';
+      });
+    });
+    if (!h) h = '<option value="dash">대시보드</option>';
+    return h;
+  }
+
+  /* 대시보드 화면 편집 — 블록 보이기/숨기기 + 순서 */
+  function dashSheet() {
+    var h = openSheet({
+      title: '화면 편집', sub: '대시보드 블록', size: 'narrow',
+      body: '<p class="hint" style="margin:0 0 10px">' + prefWho() + '</p><div id="dashList"></div>',
+      footer: '<button class="btn ghost" data-x="reset">기본값으로 되돌리기</button><div class="spacer"></div>' +
+        '<button class="btn primary" data-x="ok">완료</button>',
+      mount: function (box, sh) {
+        function draw() {
+          var D = dashPrefs(), hh = '';
+          D.order.forEach(function (id, i) {
+            var b = dashBlockDef(id); if (!b) return;
+            var hid = D.hidden.indexOf(id) >= 0;
+            hh += '<div class="me-r' + (hid ? ' me-off' : '') + '">' +
+              '<button class="btn sm ghost me-mv" type="button" data-de="up" data-i="' + i + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="위로">↑</button>' +
+              '<button class="btn sm ghost me-mv" type="button" data-de="dn" data-i="' + i + '"' + (i === D.order.length - 1 ? ' disabled' : '') + ' aria-label="아래로">↓</button>' +
+              '<span class="me-nm" style="padding:7px 9px">' + esc(b.t) + '</span>' +
+              '<label class="me-tg"><input type="checkbox" data-de="show" data-id="' + id + '"' + (hid ? '' : ' checked') + '> 보이기</label></div>';
+          });
+          box.querySelector('#dashList').innerHTML = hh;
+        }
+        function save(D) { prefSet('dash', D); render(); }
+        box.addEventListener('click', function (e) {
+          var b = e.target.closest ? e.target.closest('[data-de]') : null;
+          if (!b || b.tagName !== 'BUTTON') return;
+          var what = b.getAttribute('data-de'), D = dashPrefs();
+          if (what !== 'up' && what !== 'dn') return;
+          if (moveIn(D.order, Number(b.getAttribute('data-i')), what === 'up' ? -1 : 1)) { save(D); draw(); }
+        });
+        box.addEventListener('change', function (e) {
+          var el = e.target;
+          if (!el || el.getAttribute('data-de') !== 'show') return;
+          var D = dashPrefs(), id = el.getAttribute('data-id'), k = D.hidden.indexOf(id);
+          if (el.checked && k >= 0) D.hidden.splice(k, 1);
+          else if (!el.checked && k < 0) D.hidden.push(id);
+          save(D); draw();
+        });
+        box.querySelector('[data-x="reset"]').onclick = function () {
+          prefDel('dash'); render(); draw(); toast('기본 화면으로 돌아갔습니다.', 'ok');
+        };
+        box.querySelector('[data-x="ok"]').onclick = sh.close;
+        draw();
+      }
+    });
+    return h;
+  }
+
+  /* 열 설정 — 표 컬럼 보이기/숨기기 */
+  function colSheet(key) {
+    var spec = COLSPEC[key] || [];
+    if (!spec.length) {
+      openSheet({
+        title: '열 설정', sub: colKeyLabel(key), size: 'narrow',
+        body: '<p class="hint">이 화면은 폰에서 카드로 보여 줍니다. 열 설정은 PC 화면의 표에 적용됩니다 — PC에서 그 표를 연 뒤 다시 열어 주세요.</p>'
+      });
+      return;
+    }
+    var h = openSheet({
+      title: '열 설정', sub: colKeyLabel(key) + ' · 표 컬럼', size: 'narrow',
+      body: '<p class="hint" style="margin:0 0 10px">' + prefWho() + ' 머리글 우클릭 값 필터와 함께 쓸 수 있습니다.</p><div id="colList"></div>',
+      footer: '<button class="btn ghost" data-x="reset">기본값으로 되돌리기</button><div class="spacer"></div>' +
+        '<button class="btn primary" data-x="ok">완료</button>',
+      mount: function (box, sh) {
+        function draw() {
+          var hid = colHidden(key), hh = '';
+          spec.forEach(function (c) {
+            if (!c.t) return;
+            var off = hid.indexOf(c.k) >= 0;
+            hh += '<label class="me-r me-tg" style="justify-content:flex-start;gap:10px">' +
+              '<input type="checkbox" data-cx="' + esc(c.k) + '"' + (off ? '' : ' checked') + '> ' + esc(c.t) + '</label>';
+          });
+          box.querySelector('#colList').innerHTML = hh || '<p class="hint">숨길 수 있는 컬럼이 없습니다.</p>';
+        }
+        box.addEventListener('change', function (e) {
+          var el = e.target;
+          if (!el || !el.getAttribute('data-cx')) return;
+          var p = prefGet('cols') || {}, hid = (p[key] || []).slice(), kk = el.getAttribute('data-cx');
+          var idx = hid.indexOf(kk);
+          if (el.checked && idx >= 0) hid.splice(idx, 1);
+          else if (!el.checked && idx < 0) {
+            if (hid.length + 1 >= spec.filter(function (c) { return !!c.t; }).length) { toast('컬럼을 하나는 남겨야 합니다.', 'err'); el.checked = true; return; }
+            hid.push(kk);
+          }
+          if (hid.length) p[key] = hid; else delete p[key];
+          prefSet('cols', p); render();
+        });
+        box.querySelector('[data-x="reset"]').onclick = function () {
+          var p = prefGet('cols') || {}; delete p[key]; prefSet('cols', p); render(); draw(); toast('기본 컬럼으로 돌아갔습니다.', 'ok');
+        };
+        box.querySelector('[data-x="ok"]').onclick = sh.close;
+        draw();
+      }
+    });
+    return h;
+  }
+  /* 폰 [더보기]에서 여는 열 설정 — 표를 고른다 */
+  function colPickSheet() {
+    var keys = COLKEYS.map(function (x) { return x; });    var h = openSheet({
+      title: '열 설정', sub: '표 고르기', size: 'narrow',
+      body: '<p class="hint" style="margin:0 0 10px">' + prefWho() + '</p><div class="pick-list">' +
+        keys.map(function (x) {
+          var hid = colHidden(x[0]).length;
+          return '<button class="pick-row" type="button" data-ck="' + esc(x[0]) + '"><span class="pr-n">' + esc(x[1]) + '</span>' +
+            '<span class="pr-s">' + (hid ? '숨긴 열 ' + hid + '개' : '기본') + '</span></button>';
+        }).join('') + '</div>',
+      mount: function (box, sh) {
+        box.addEventListener('click', function (e) {
+          var b = e.target.closest ? e.target.closest('[data-ck]') : null;
+          if (!b) return;
+          sh.close(); colSheet(b.getAttribute('data-ck'));
+        });
+      }
+    });
+    return h;
+  }
   /* ------------------------------ 라우터 ------------------------------ */
   var INPUT_T = {
     'in': ['입고', '사는 물건이 들어옵니다 — 매입·미지급 자동'],
@@ -681,17 +1027,30 @@ window.App = (function () {
     if (view === 'margin') return q || 'item';
     return q;
   }
+  /* 줄마다 제목이 다른 화면 — 위 탭 없이 사이드바가 나누는 곳 */
+  var PAGE_TITLES = {
+    'settle/voucher': ['매입 · 매출', '전표 목록 · 경리나라 · 세금계산서 내보내기'],
+    'settle/recv': ['미수금', '거래처별 남은 미수금 — 수금하면 여기서 빠집니다'],
+    'settle/pay': ['미지급금', '거래처별 남은 미지급금 — 지급하면 여기서 빠집니다'],
+    'manage/items': ['품목', '품목 마스터 · 사용/미사용'],
+    'manage/partners': ['거래처', '거래처 마스터 · 연락처와 거래 이력']
+  };
   function titleOf(view, q) {
     if (view === 'input') return INPUT_T[q || 'in'] || TITLES.input;
+    if (view === 'settle') return PAGE_TITLES['settle/' + (q === 'pay' ? 'pay' : (q === 'voucher' ? 'voucher' : 'recv'))];
+    if (view === 'manage' && q !== 'audit') return PAGE_TITLES['manage/' + (q === 'partners' ? 'partners' : 'items')];
     var gk = groupKeyOf(view, q);
     if (gk && GROUPS[gk]) {
-      var G = GROUPS[gk], sub = (TITLES[view] || ['', ''])[1] || '';
+      var G = GROUPS[gk], sub = (TITLES[view] || ['', ''])[1] || '', title = G.title;
       for (var i = 0; i < G.tabs.length; i++) {
         var tb = G.tabs[i];
-        if (!tb.sub || tb.go !== view) continue;
-        if (tb.base || (tb.arg ? q === tb.arg : !q)) { sub = tb.sub; break; }
+        if (tb.go !== view) continue;
+        if (!(tb.base || (tb.arg ? q === tb.arg : !q))) continue;
+        if (tb.pt) title = tb.pt;
+        if (tb.sub) sub = tb.sub;
+        break;
       }
-      return [G.title, sub];
+      return [title, sub];
     }
     return TITLES[view] || [view, ''];
   }
@@ -762,6 +1121,7 @@ window.App = (function () {
       S.booted = true; S.loading = false;
       setLive('실시간', true);
       render();
+      if (!S.started) { S.started = true; openStart(); }
       /* QC 기록은 따로 읽는다 — 표가 없으면 이 브라우저 저장으로 떨어진다 */
       try {
         if (window.App && App.QC && App.QC.load) {
@@ -782,6 +1142,21 @@ window.App = (function () {
   function setLive(txt, ok) {
     var d = $('liveDot'); if (!d) return;
     d.textContent = txt; d.className = 'live' + (ok ? '' : ' off');
+  }
+
+  /* 처음 열 때 — 내가 정한 시작 화면(홈). 주소에 해시가 남아 있어도 홈을 먼저 연다
+     (새로고침해도 늘 같은 자리에서 시작하게) */
+  function openStart() {
+    var P = menuPrefs(), home = P.home, it = NAVDEF[home];
+    if (!it || P.hidden.indexOf(home) >= 0) {
+      var first = null;
+      P.layout.some(function (gr) {
+        gr.items.some(function (id) { if (P.hidden.indexOf(id) < 0) { first = NAVDEF[id]; return true; } return false; });
+        return !!first;
+      });
+      it = first || NAVDEF.dash;
+    }
+    if (it) go(it.go, it.arg || '');
   }
 
   /* ------------------------------ 로그인 ------------------------------ */
@@ -1165,17 +1540,18 @@ window.App = (function () {
     var badItems = byItem.filter(function (x) { return x.margin < 0; });
     var thinItems = byItem.filter(function (x) { return x.margin >= 0 && x.pct < 5 && x.rev > 0; });
 
-    var h = '';
-    h += '<div class="row" style="margin-bottom:12px">' +
+    var segH = '';
+    segH += '<div class="row" style="margin-bottom:12px">' +
       '<div class="seg"><button type="button" data-act="month" data-v="' + ymAdd(ym, -1) + '">‹</button>' +
       '<button type="button" class="on" style="pointer-events:none">' + esc(ymLabel(ym)) + '</button>' +
       '<button type="button" data-act="month" data-v="' + ymAdd(ym, 1) + '">›</button></div>' +
       (ym !== ymNow() ? '<button class="btn ghost sm" type="button" data-act="month" data-v="' + ymNow() + '">이번 달</button>' : '') +
       '<div class="spacer"></div>' +
       '<span class="tiny muted">' + esc(M.from) + ' ~ ' + esc(M.to) + ' 기준 · 원료육 매입은 면세</span>' +
+      '<button class="btn sm ghost" type="button" data-act="dashEdit">화면 편집</button>' +
       '</div>';
 
-    h += '<div class="kpis">' +
+    var KPI = '<div class="kpis">' +
       '<div class="kpi buy"><div class="k-lbl"><i class="dot"></i>매입액</div>' +
       '<div class="k-val">' + nf(M.buy) + '<small>원</small></div>' +
       '<div class="k-sub">입고 전표 ' + M.buyCnt + '건 · ' + short(M.buy) + '원</div></div>' +
@@ -1257,25 +1633,40 @@ window.App = (function () {
         '<span class="lf-a muted">' + qty(f.q, f.unit) + '</span></div>';
     });
 
-    h += '<div class="dash-grid">';
-    h += '<div class="grid vstack">';
-    h += '<div class="card"><div class="card-h"><h2>최근 6개월 돈 흐름</h2><span class="h-sub">매출 · 매입 · 생산투입을 섞지 않고 따로</span></div><div class="card-b">' + bars + '</div></div>';
-    h += '<div class="card"><div class="card-h"><h2>최근 입력</h2><span class="h-sub">입고 · 해동 · 출고 · 생산</span></div><div class="card-b flush" style="padding:4px 16px 8px">' +
-      (fh ? '<div class="live-feed">' + fh + '</div>' : '<div class="empty"><b>아직 입력이 없습니다</b>입고부터 시작해 보세요.</div>') + '</div></div>';
-    /* 마진 요약 2단 */
-    h += '<div class="grid grid2">' +
-      miniMargin('품목별 마진', byItem, 'margin') + miniMargin('거래처별 마진', byPartner, 'partner') + '</div>';
-    h += '</div>';
-
-    h += '<div class="grid vstack">';
-    h += '<div class="card warn-card"><div class="card-h"><h2>경고등</h2><span class="h-sub">눌러서 바로 확인</span></div><div class="card-b" style="padding-top:4px">' + warn + '</div></div>';
-    h += '<div class="card"><div class="card-h"><h2>오늘 할 일</h2></div><div class="card-b" style="display:flex;flex-direction:column;gap:8px">' +
-      '<button class="btn primary block" data-act="newin" type="button">＋ 입고 등록</button>' +
-      '<div class="row"><button class="btn" style="flex:1" data-act="newout" type="button">출고</button>' +
-      '<button class="btn" style="flex:1" data-act="newprod" type="button">생산완료</button></div>' +
-      '<div class="tiny muted" style="margin-top:2px">입고·판매출고는 매입·매출 전표와 미지급금·미수금에 자동으로 들어갑니다.</div></div></div>';
-    h += '</div></div>';
-    return h;
+    /* 블록 조립 — 화면 편집(순서·숨김)을 따른다. 기본 순서면 지금까지의 2단 배치 그대로 */
+    var BL = {
+      kpi: KPI,
+      months: '<div class="card"><div class="card-h"><h2>최근 6개월 돈 흐름</h2><span class="h-sub">매출 · 매입 · 생산투입을 섞지 않고 따로</span></div><div class="card-b">' + bars + '</div></div>',
+      feed: '<div class="card"><div class="card-h"><h2>최근 입력</h2><span class="h-sub">입고 · 해동 · 출고 · 생산</span></div><div class="card-b flush" style="padding:4px 16px 8px">' +
+        (fh ? '<div class="live-feed">' + fh + '</div>' : '<div class="empty"><b>아직 입력이 없습니다</b>입고부터 시작해 보세요.</div>') + '</div></div>',
+      warn: '<div class="card warn-card"><div class="card-h"><h2>경고등</h2><span class="h-sub">놀러서 바로 확인</span></div><div class="card-b" style="padding-top:4px">' + warn + '</div></div>',
+      todo: '<div class="card"><div class="card-h"><h2>오늘 할 일</h2></div><div class="card-b" style="display:flex;flex-direction:column;gap:8px">' +
+        '<button class="btn primary block" data-act="newin" type="button">＋ 입고 등록</button>' +
+        '<div class="row"><button class="btn" style="flex:1" data-act="newout" type="button">출고</button>' +
+        '<button class="btn" style="flex:1" data-act="newprod" type="button">생산완료</button></div>' +
+        '<div class="tiny muted" style="margin-top:2px">입고·판매출고는 매입·매출 전표와 미지급금·미수금에 자동으로 들어갑니다.</div></div></div>',
+      margin: '<div class="grid grid2">' +
+        miniMargin('품목별 마진', byItem, 'margin') + miniMargin('거래처별 마진', byPartner, 'partner') + '</div>'
+    };
+    var D = dashPrefs();
+    var out = segH, buf = [];
+    function flushGrid() {
+      if (!buf.length) return;
+      var L = '', R = '';
+      buf.forEach(function (id, i) { if (i % 2) R += BL[id]; else L += BL[id]; });
+      out += '<div class="dash-grid"><div class="grid vstack">' + L + '</div><div class="grid vstack">' + R + '</div></div>';
+      buf = [];
+    }
+    D.order.forEach(function (id) {
+      if (D.hidden.indexOf(id) >= 0 || !BL[id]) return;
+      if (id === 'kpi') { flushGrid(); out += BL.kpi; return; }
+      buf.push(id);
+    });
+    flushGrid();
+    if (!D.order.some(function (id) { return D.hidden.indexOf(id) < 0; })) {
+      out += '<div class="empty"><b>보이는 블록이 없습니다</b>[화면 편집]에서 블록을 다시 켜 보세요.</div>';
+    }
+    return out;
   };
   function wItem(kind, ic, title, num, sub, right) {
     return '<div class="w-item"><span class="w-ic ' + kind + '">' + icon(ic) + '</span>' +
@@ -1362,15 +1753,16 @@ window.App = (function () {
 
   /* ------------------------------ 화면: 더보기(폰 5번째 탭) ------------------------------ */
   VIEWS.more = function () {
-    /* 폰 하단 탭에 없는 묶음 + 바로 가기 — 사이드바 10줄과 같은 묶음 기준 */
+    /* 폰 하단 탭에 없는 화면 + 바로 가기 + 개인 설정 — 사이드바 15줄과 같은 기준 */
     var items = [
-      ['qc', 'status', '품질 · 역추적', '품질관리 · HACCP | LOT 역추적', 'shield'],
-      ['manage', 'items', '품목 · 거래처', '품목 · 거래처 마스터', 'tag'],
-      ['excel', 'import', '엑셀 · 설정', '일괄입고 · 내보내기 · 변경이력 · 설정', 'xls']
+      ['qc', 'status', '품질관리', 'HACCP 검수 · 온도 · 위생 · LOT 역추적', 'shield'],
+      ['manage', 'items', '품목', '품목 마스터 · 사용/미사용', 'tag'],
+      ['manage', 'partners', '거래처', '거래처 마스터', 'tag'],
+      ['excel', 'import', '설정 · 이력', '일괄입고 · 내보내기 · 변경이력 · 설정', 'gear']
     ];
     var quick = [
-      ['margin', 'item', '마진 분석'], ['price', '', '단가추이'], ['expiry', 'all', '소비기한'],
-      ['manage', 'audit', '변경이력'], ['settings', '', '설정']
+      ['settle', 'voucher', '매입 · 매출'], ['settle', 'pay', '미지급금'], ['margin', 'item', '마진 · 단가'],
+      ['price', '', '단가추이'], ['expiry', 'all', '소비기한'], ['manage', 'audit', '변경이력'], ['settings', '', '설정']
     ];
     var h = '<div class="mlist" style="gap:10px">';
     items.forEach(function (it) {
@@ -1386,12 +1778,21 @@ window.App = (function () {
       h += '<button class="chip soft" type="button" data-go="' + q[0] + '"' + (q[1] ? ' data-arg="' + q[1] + '"' : '') + '>' + esc(q[2]) + '</button>';
     });
     h += '</div>';
-    h += '<p class="hint" style="margin-top:14px">미르스타푸드 ERP v2 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p>';
+    h += '<div class="sec-t" style="margin-top:16px">개인 설정</div><div class="chips">' +
+      '<button class="chip soft" type="button" data-act="menuEdit">메뉴 편집</button>' +
+      '<button class="chip soft" type="button" data-act="dashEdit">화면 편집</button>' +
+      '<button class="chip soft" type="button" data-act="colEdit">열 설정</button></div>' +
+      '<p class="hint" style="margin-top:8px">' + prefWho() + ' 다른 사람 화면은 바뀌지 않습니다.</p>';
+    h += '<p class="hint" style="margin-top:14px">미르스타푸드 ERP v2.4 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p>';
     return h;
   };
 
   /* ------------------------------ 동작 연결 ------------------------------ */
   act('month', function (v) { S.month = v; render(); });
+  act('menuEdit', function () { menuSheet(); });
+  act('dashEdit', function () { dashSheet(); });
+  act('colSet', function (v) { colSheet(v); });
+  act('colEdit', function () { colPickSheet(); });
   act('mtab', function (v) { go('margin', v); });
   act('gomargin', function () { go('margin', 'item'); });
   act('gosettle', function (v) { go('settle', v); });
@@ -1435,6 +1836,10 @@ window.App = (function () {
     isMobile: isMobile, parseSmartDate: parseSmartDate, bindDates: bindDates, dateInput: dateInput,
     toast: toast, openSheet: openSheet, openPicker: openPicker, confirmBox: confirmBox, bindCombo: bindCombo,
     tableHTML: tableHTML, bindTable: bindTable, bindTables: bindTables, sortRows: sortRows, icon: icon,
+    colBtn: colBtn, colSheet: colSheet, colPickSheet: colPickSheet, COLSPEC: COLSPEC,
+    menuSheet: menuSheet, dashSheet: dashSheet, menuPrefs: menuPrefs, dashPrefs: dashPrefs,
+    prefGet: prefGet, prefSet: prefSet, prefDel: prefDel, devKind: devKind, navRender: navRender,
+    DASH_BLOCKS: DASH_BLOCKS, NAVDEF: NAVDEF,
     go: go, render: render, load: load, act: act, ACTS: ACTS, VIEWS: VIEWS, TITLES: TITLES,
     lotOf: lotOf, lotById: lotById, fpLotById: fpLotById,
     monthMoney: monthMoney, monthsBack: monthsBack, expiryAlerts: expiryAlerts, aging: aging,

@@ -92,8 +92,7 @@ a{color:var(--blue);text-decoration:none}
 .nitem.on{background:var(--blue);color:#fff;font-weight:600}
 .nitem.on svg,.nitem.on .nbadge{color:rgba(255,255,255,.9)}
 .side-foot{padding:10px;border-top:1px solid var(--line)}
-.side-user{display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;border-radius:10px;text-align:left}
-.side-user:hover{background:rgba(60,60,67,.06)}
+.side-user{display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;border-radius:10px;text-align:left}.side-user:hover{background:rgba(60,60,67,.06)}
 .avatar{width:28px;height:28px;border-radius:50%;background:#E4E4EA;color:var(--ink-2);
   display:grid;place-items:center;font-size:12px;font-weight:700;flex:0 0 auto}
 .su-txt{min-width:0;display:flex;flex-direction:column}
@@ -489,3 +488,33 @@ th .fmark{font-size:9px;color:var(--blue);margin-left:3px;vertical-align:2px}
 .filt-pop .fp-row input{width:15px;height:15px;flex:0 0 auto}
 .filt-pop .fp-more{padding:5px 4px 0}
 .filt-pop .fp-f{display:flex;align-items:center;gap:6px;padding-top:7px;margin-top:5px;border-top:1px solid var(--line-2)}
+
+/* ============================================================================
+   v2.4 — 왼쪽 15줄 · 컴팩트 사이드바 · 메뉴/화면/열 편집 시트
+   ========================================================================== */
+/* 1440×900 에서 스크롤 없이 다 들어오게 줄 간격·여백을 줄인다 */
+.brand{padding:12px 14px 10px}
+.credit{margin:7px 0 0 39px;font-size:9.5px;line-height:1.45}
+.nav{padding:6px 10px 8px}
+.nlabel{padding:8px 8px 3px;font-size:10px}
+.nitem{height:31px;font-size:13px;gap:8px}
+.nitem svg{width:16px;height:16px}
+.side-foot{padding:7px 8px;display:flex;flex-direction:column;gap:3px}
+.side-user{padding:5px 7px}
+.side-menu-btn{display:flex;align-items:center;gap:7px;width:100%;height:30px;padding:0 8px;
+  border-radius:9px;font-size:12.5px;font-weight:600;color:var(--mute);text-align:left}
+.side-menu-btn:hover{background:rgba(60,60,67,.06);color:var(--ink)}
+.side-menu-btn svg{width:15px;height:15px;flex:0 0 auto}
+
+/* 메뉴 편집 · 화면 편집 · 열 설정 공통 줄 */
+.me-g{border:1px solid var(--line);border-radius:11px;margin-bottom:8px;overflow:hidden;background:#fff}
+.me-gh{display:flex;align-items:center;gap:4px;padding:6px 8px;background:var(--surface-2);border-bottom:1px solid var(--line)}
+.me-gh b{font-size:12px;letter-spacing:.02em;color:var(--mute)}
+.me-r{display:flex;align-items:center;gap:6px;padding:4px 8px;border-bottom:1px solid rgba(60,60,67,.06)}
+.me-r:last-child{border-bottom:0}
+.me-r.me-off{opacity:.45}
+.me-r .me-mv{width:26px;height:26px;padding:0;font-size:12px;flex:0 0 auto}
+.me-r .me-nm{height:30px;flex:1;min-width:0;font-size:13px}
+.me-r>span.me-nm{display:flex;align-items:center;font-size:13px}
+.me-tg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);white-space:nowrap;padding:0 2px;cursor:pointer}
+.me-tg input{width:16px;height:16px;flex:0 0 auto}

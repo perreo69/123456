@@ -94,6 +94,7 @@
           return '<button class="chip soft' + (F.grp === g[0] ? ' on' : '') + '" data-act="stkGrp" data-v="' + g[0] + '">' + g[1] + '</button>';
         }).join('') + '</div>' : '') +
       '<div class="spacer"></div>' +
+      (A.isMobile() ? '' : A.colBtn(tab === 'fp' ? 'stkFp' : (tab === 'all' ? 'stkAll' : 'stkRaw'))) +
       '<button class="btn sm ghost" data-act="csv" data-v="' + (tab === 'fp' ? 'stockFp' : (tab === 'all' ? 'stockAll' : 'stockRaw')) + '">CSV</button>' +
       '<button class="chip soft' + (F.zero ? ' on' : '') + '" data-act="stkZero" data-v="1">재고 0 포함</button>' +
       '</div>';
@@ -235,7 +236,7 @@
       A_kpi('재고금액', won(totalV), '단가 있는 로트 기준') + A_kpi('보관 중 로트', nf(lots) + '개', '표시 ' + order.length + '품목') + '</div>' +
       '<div class="card"><div class="card-b flush">' +
       A.tableHTML(cols, sorted, { key: 'stkRaw', emptyTitle: '조건에 맞는 재고가 없습니다', empty: '검색어나 필터를 바꿔 보세요.',
-        onRow: function (r) { if (r.dbid) lotSheet(Number(r.dbid)); } }) +
+        onRow: function (r) { if (r.dbid) A.ACTS.traceOpen('raw:' + r.dbid); } }) +
       '</div></div>' +
       '<p class="hint" style="margin-top:8px">품목 이름을 눌러 로트를 펼치고, 로트 줄의 [작업]에서 출고 · 해동 · 수정 · 추적을 합니다.</p>';
   }
@@ -308,7 +309,7 @@
       A_kpi('품목', order.length + '개', '판매 가능한 로트') + '</div>' +
       '<div class="card"><div class="card-b flush">' +
       A.tableHTML(cols, rows, { key: 'stkFp', emptyTitle: '완제품 재고가 없습니다', empty: '생산완료를 등록하면 로트와 제조원가가 함께 생깁니다.',
-        onRow: function (r) { if (r.lid) fpSheet(Number(r.lid)); } }) +
+        onRow: function (r) { if (r.lid) A.ACTS.traceOpen('fp:' + r.lid); } }) +
       '</div></div>';
   }
 
@@ -616,7 +617,20 @@
       ['out', '출고', '판매(업체)와 현장투입을 나눠서', 'out', 'green'],
       ['prod', '생산완료', '실제 투입 kg로 원가와 완제품 로트 생성', 'make', 'orange']
     ];
-    var h = '<div class="io-cards">';
+    /* 사이드바 한 줄이 바로 그 입력으로 온다 — 그 화면에서 바로 쓰는 버튼을 위에 둔다 */
+    var QUICK = {
+      'in': [['io:in', '＋ 입고 등록', 'primary'], ['excel:import', '엑셀 일괄입고', '']],
+      thaw: [['io:thaw', '＋ 해동 · 이동 등록', 'primary']],
+      'out': [['io:out', '＋ 출고 등록', 'primary'], ['excel:export', '거래명세표 · 사방넷 내보내기', '']],
+      prod: [['io:prod', '＋ 생산완료 등록', 'primary']]
+    };
+    var qk = QUICK[k] || QUICK['in'];
+    var h = '<div class="toolbar">' + qk.map(function (b) {
+      var a = b[0].split(':');
+      if (a[0] === 'io') return '<button class="btn sm ' + b[2] + '" type="button" data-act="io" data-v="' + a[1] + '">' + b[1] + '</button>';
+      return '<button class="btn sm ghost" type="button" data-go="excel" data-arg="' + a[1] + '">' + b[1] + '</button>';
+    }).join('') + '</div>';
+    h += '<div class="io-cards">';
     cards.forEach(function (c) {
       h += '<button class="io-card" type="button" data-act="io" data-v="' + c[0] + '">' +
         '<span class="ic" style="background:' + (c[4] === 'blue' ? 'var(--blue-soft)' : c[4] === 'purple' ? 'var(--purple-soft)' : c[4] === 'green' ? 'var(--green-soft)' : 'var(--orange-soft)') + ';color:' +

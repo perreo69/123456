@@ -3,7 +3,7 @@
 
   LD_LIBRARY_PATH=/workspace/tool-results/chromelibs python3 test/v23_mock.py
 
-검사: 왼쪽 3묶음 10줄(1440 스크롤 0·줄 수·이름) · 묶음 위 탭(재고 4·품질 2·정산 5·품목 2·도구 4) ·
+검사: (v2.4 구조로 갱신) 왼쪽 4묶음 15줄(1440 스크롤 0·줄 수·이름) · 묶음 위 탭(재고 4·품질 2·마진 2·도구 4) ·
       탭 ↔ 화면 ↔ 사이드바 활성 표시 · 폰 하단 탭 5개와 더보기 ·
       안전장치 1 판매단가 0원 저장 차단 + 무상/샘플 사유만 통과(전표 0) ·
       안전장치 2 정산·연결된 전표 삭제 잠김/일반 전표는 삭제 가능 ·
@@ -183,8 +183,8 @@ def close_sheets(page):
         page.wait_for_timeout(150)
 
 
-NAV_EXPECT = ['대시보드', '입고', '해동 · 이동', '출고', '생산완료',
-              '재고', '품질 · 역추적', '정산 · 마진', '품목 · 거래처', '엑셀 · 설정']
+NAV_EXPECT = ['대시보드', '입고', '해동 · 이동', '생산완료', '출고', '재고현황', '입출고내역',
+              '품질관리', '매입 · 매출', '미수금', '미지급금', '마진 · 단가', '품목', '거래처', '설정 · 이력']
 
 
 def pc_pass(b):
@@ -192,22 +192,22 @@ def pc_pass(b):
     page = new_page(b, 1440, 900)
     chk(page.is_visible('#appView'), '로그인 → 앱')
 
-    # ---------------- 왼쪽 3묶음 10줄
+    # ---------------- 왼쪽 4묶음 15줄 (v2.4)
     items = page.eval_on_selector_all('.nav .nitem', 'els => els.map(e => e.innerText.trim())')
     groups = page.eval_on_selector_all('.nav .nlabel', 'els => els.map(e => e.innerText.trim())')
-    chk(len(items) == 10, '왼쪽 메뉴 10줄', items)
-    chk(groups == ['작업', '조회 · 정산', '기초 · 도구'], '왼쪽 3묶음 이름', groups)
-    chk([i.split('\n')[0] for i in items] == NAV_EXPECT, '10줄 이름·순서', items)
+    chk(len(items) == 15, '왼쪽 메뉴 15줄', items)
+    chk(groups == ['재고관리', '품질관리', '회계 · 경영', '기초자료'], '왼쪽 4묶음 이름', groups)
+    chk([i.split('\n')[0] for i in items] == NAV_EXPECT, '15줄 이름·순서', items)
     nav_scroll = page.evaluate("() => { const n = document.querySelector('.nav'); return n.scrollHeight - n.clientHeight; }")
     chk(nav_scroll == 0, '메뉴 스크롤 없이 다 들어옴', nav_scroll)
     side_fit = page.evaluate("() => { const s = document.querySelector('.side'); return s.scrollHeight - window.innerHeight; }")
     chk(side_fit <= 0, '사이드바가 900px 화면 안', side_fit)
     nav_h = page.evaluate("() => Math.round(document.querySelector('.nav').getBoundingClientRect().height)")
     chk(nav_h > 240, '메뉴 영역 높이', nav_h)
-    page.screenshot(path=os.path.join(OUT, '1440_01_사이드바10줄.png'))
+    page.screenshot(path=os.path.join(OUT, '1440_01_사이드바15줄.png'))
 
-    # ---------------- 10줄 전부 눌러 렌더·넘침
-    for i in range(10):
+    # ---------------- 15줄 전부 눌러 렌더·넘침
+    for i in range(15):
         page.eval_on_selector_all('.nav .nitem', '(els, i) => els[i].click()', i)
         page.wait_for_timeout(320)
         title = page.inner_text('#pageTitle')
@@ -225,7 +225,7 @@ def pc_pass(b):
     page.wait_for_timeout(300)
     t = tabs()
     chk(len(t) == 4 and t[0].startswith('원료육') and t[3].startswith('소비기한'), '재고 탭 4개(원료육·완제품·전체·소비기한)', t)
-    chk(page.inner_text('#pageTitle') == '재고', '재고 화면 제목', page.inner_text('#pageTitle'))
+    chk(page.inner_text('#pageTitle') == '재고현황', '재고현황 화면 제목', page.inner_text('#pageTitle'))
     page.click('.vtabs .vtab:nth-child(4)')
     page.wait_for_timeout(350)
     chk(page.evaluate("() => App.S.view") == 'expiry', '소비기한 탭 → 소비기한 화면')
@@ -248,26 +248,27 @@ def pc_pass(b):
     page.evaluate("() => App.go('settle','recv')")
     page.wait_for_timeout(350)
     t = tabs()
-    chk(len(t) == 5 and t[0].startswith('미수금') and t[3] == '마진 분석' and t[4] == '단가추이', '정산 · 마진 탭 5개', t)
-    page.click('.vtabs .vtab:nth-child(2)')
+    chk(len(t) == 0, '미수금 화면은 위 탭 없이 한 화면(v2.4)', t)
+    page.evaluate("() => App.go('settle','pay')")
     page.wait_for_timeout(350)
-    chk(page.evaluate("() => [App.S.view, App.S.q.settle].join('/')") == 'settle/pay', '미지급금 탭 → settle/pay')
-    page.click('.vtabs .vtab:nth-child(4)')
+    chk(page.evaluate("() => [App.S.view, App.S.q.settle].join('/')") == 'settle/pay', '미지급금 화면')
+    page.evaluate("() => App.go('margin','item')")
     page.wait_for_timeout(350)
-    chk(page.evaluate("() => App.S.view") == 'margin', '마진 분석 탭 → 마진 화면')
+    t = tabs()
+    chk(len(t) == 2 and t[0] == '마진 분석' and t[1] == '단가추이', '마진 · 단가 탭 2개', t)
     chk(over(page) == 0, '마진 화면 넘침 0', over(page))
     page.screenshot(path=os.path.join(OUT, '1440_03_정산_마진탭.png'))
 
     page.evaluate("() => App.go('manage','items')")
     page.wait_for_timeout(350)
     t = tabs()
-    chk(len(t) == 2 and t[0] == '품목' and t[1] == '거래처', '품목 · 거래처 탭 2개', t)
+    chk(len(t) == 0 and page.inner_text('#pageTitle') == '품목', '품목 화면은 사이드바가 나눈다(v2.4)', t)
     chk(over(page) == 0, '품목 화면 넘침 0', over(page))
 
     page.evaluate("() => App.go('excel','import')")
     page.wait_for_timeout(350)
     t = tabs()
-    chk(len(t) == 4 and t[0] == '일괄입고' and t[1] == '내보내기' and t[2] == '변경이력' and t[3] == '설정', '엑셀 · 설정 탭 4개', t)
+    chk(len(t) == 4 and t[0] == '일괄입고' and t[1] == '내보내기' and t[2] == '변경이력' and t[3] == '설정', '설정 · 이력 탭 4개', t)
     chk('양식 받기' in page.inner_text('#page'), '일괄입고 탭에 [양식 받기]')
     chk('실무 양식 내려받기' not in page.inner_text('#page'), '내보내기 카드는 일괄입고 탭에서 빠짐')
     page.click('.vtabs .vtab:nth-child(2)')
@@ -277,7 +278,7 @@ def pc_pass(b):
     page.click('.vtabs .vtab:nth-child(3)')
     page.wait_for_timeout(350)
     chk(page.evaluate("() => [App.S.view, App.S.q.manage].join('/')") == 'manage/audit', '변경이력 탭 → manage/audit')
-    chk('엑셀 · 설정' in page.inner_text('.nav .nitem.on'), '변경이력에서도 사이드바 [엑셀 · 설정] 활성')
+    chk('설정 · 이력' in page.inner_text('.nav .nitem.on'), '변경이력에서도 사이드바 [설정 · 이력] 활성')
     page.click('.vtabs .vtab:nth-child(4)')
     page.wait_for_timeout(350)
     chk(page.evaluate("() => App.S.view") == 'settings', '설정 탭 → 설정 화면')
@@ -448,7 +449,7 @@ def mobile_pass(b):
     page = new_page(b, 390, 844, mobile=True)
     chk(page.is_visible('#tabbar'), '폰 하단 탭바')
     labels = page.eval_on_selector_all('#tabbar button span', 'els => els.map(e => e.innerText.trim())')
-    chk(labels == ['대시보드', '재고', '입출고', '정산', '더보기'], '폰 하단 탭 5개 이름', labels)
+    chk(labels == ['대시보드', '재고', '입출고', '회계', '더보기'], '폰 하단 탭 5개 이름', labels)
     page.click('#tabbar button:nth-child(2)')
     page.wait_for_timeout(400)
     chk(page.evaluate("() => App.S.view") == 'stock', '하단 [재고] → 재고 화면')
@@ -460,7 +461,7 @@ def mobile_pass(b):
     page.wait_for_timeout(400)
     chk(page.evaluate("() => App.S.view") == 'more', '하단 [더보기] → 더보기')
     mtxt = page.inner_text('#page')
-    chk('품질 · 역추적' in mtxt and '엑셀 · 설정' in mtxt and '바로 가기' in mtxt, '더보기 = 3묶음 + 바로 가기')
+    chk('품질관리' in mtxt and '설정 · 이력' in mtxt and '바로 가기' in mtxt, '더보기 = 나머지 화면 + 바로 가기')
     chk(over(page) == 0, '폰 더보기 넘침 0', over(page))
     page.screenshot(path=os.path.join(OUT, '390_02_더보기.png'))
     page.evaluate("() => App.go('settle','voucher')")

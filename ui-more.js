@@ -29,8 +29,11 @@
       '<button class="btn sm primary" data-act="vAdd" data-v="purchase">＋ 매입 전표</button>' +
       '<button class="btn sm" data-act="vAdd" data-v="sale">＋ 매출 전표</button>' +
       '<button class="btn sm" data-act="payCancelList">↩ 정산 취소</button>' +
+      (tab === 'voucher' ? '<button class="btn sm ghost" data-go="excel" data-arg="export">경리나라 · 세금계산서</button>' : '') +
       '<button class="btn sm ghost" data-act="csv" data-v="vouchers">CSV</button>' +
-      '<button class="btn sm" data-act="unreflected">⚡ 미반영 가져오기</button></div>';
+      '<button class="btn sm" data-act="unreflected">⚡ 미반영 가져오기</button>' +
+      '<div class="spacer"></div>' +
+      (A.isMobile() ? '' : A.colBtn(tab === 'voucher' ? 'voucher' : 'settle:' + tab)) + '</div>';
     h += '<div class="kpis k4">' +
       kpi('미수금', won(bal.receivable), recv.length + '개 거래처') +
       kpi('미지급금', won(bal.payable), pay.length + '개 거래처') +
