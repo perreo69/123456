@@ -25,11 +25,7 @@
     var bal = ERP.accBalance(S.ACC);
     var recvOld = recv.reduce(function (a, r) { return a + r.old; }, 0);
     var payOld = pay.reduce(function (a, r) { return a + r.old; }, 0);
-    var h = '<div class="toolbar"><div class="seg">' +
-      '<button type="button" class="' + (tab === 'recv' ? 'on' : '') + '" data-act="settleTab" data-v="recv">미수금</button>' +
-      '<button type="button" class="' + (tab === 'pay' ? 'on' : '') + '" data-act="settleTab" data-v="pay">미지급금</button>' +
-      '<button type="button" class="' + (tab === 'voucher' ? 'on' : '') + '" data-act="settleTab" data-v="voucher">매입 · 매출</button>' +
-      '</div><div class="spacer"></div>' +
+    var h = '<div class="toolbar">' +
       '<button class="btn sm primary" data-act="vAdd" data-v="purchase">＋ 매입 전표</button>' +
       '<button class="btn sm" data-act="vAdd" data-v="sale">＋ 매출 전표</button>' +
       '<button class="btn sm" data-act="payCancelList">↩ 정산 취소</button>' +
@@ -111,6 +107,10 @@
       { k: 'total', t: '합계', w: 130, r: true, html: function (r) { return '<b>' + nf(r.total) + '</b>'; } },
       { k: 'tax', t: '과세', w: 64, c: true, fl: function (v) { return v === 'free' ? '면세' : '과세'; }, html: function (r) { return r.tax === 'free' ? '면세' : '과세'; } },
       { k: 'src', t: '출처', w: 80, c: true, fl: function (v) { return v ? (v === 'meat' ? '원료육' : '완제품') : '직접'; }, html: function (r) { return r.src ? (r.src === 'meat' ? '원료육' : '완제품') : '직접'; } },
+      { k: '_lock', t: '잠금', w: 84, c: true, sort: false, html: function (r) {
+        var lk = A.guard ? A.guard.voucherLock(r) : null;
+        return lk && lk.locked ? A.guard.lockBadge(lk) : '<span class="muted">-</span>';
+      } },
       { k: 'note', t: '적요', w: 200, html: function (r) { return '<span class="muted">' + esc(r.note || '') + '</span>'; } },
       { k: '_stmt', t: '', w: 100, c: true, sort: false, html: function (r) {
         return '<button class="btn sm" data-act="stmtVoucher" data-v="' + r.id + '">거래명세표</button>';
@@ -329,6 +329,7 @@
   function voucherSheet(id) {
     var v = S.ACC.vouchers.filter(function (x) { return x.id === id; })[0]; if (!v) return;
     var cost = A.costOfVoucher(v);
+    var LK = A.guard ? A.guard.voucherLock(v) : { locked: false, why: '' };
     var body = '<div class="stat-line"><span>' + badge(v.t === 'purchase' ? '매입' : '매출', v.t === 'purchase' ? 'blue' : 'green') +
       '</span><span>' + esc(v.d) + '</span><span>출처 <b>' + (v.src ? (v.src === 'meat' ? '원료육 입출고' : '완제품 입출고') : '직접 입력') + '</b></span></div>' +
       '<div class="kv"><span>공급가액</span><b>' + won(v.supply) + '</b></div>' +
@@ -338,20 +339,32 @@
       '<div class="kv"><span>적요</span><b>' + esc(A.cleanNote(v.note) || '-') + '</b></div>' +
       (v.t === 'sale' && cost !== null ? '<div class="kv"><span>연결 원가</span><b>' + won(cost) + '</b></div>' +
         '<div class="kv"><span>마진</span><b style="' + (v.supply - cost < 0 ? 'color:var(--red)' : '') + '">' + won(v.supply - cost) + '</b></div>' : '') +
-      (A.v22 && A.v22.linkBlock ? A.v22.linkBlock(v) : '');
+      (A.v22 && A.v22.linkBlock ? A.v22.linkBlock(v) : '') +
+      /* v2.3 안전장치 — 정산·연결된 전표는 여기서 수정·삭제를 막는다 */
+      (LK.locked ? '<div class="warnline" style="margin-top:12px"><div><b>' +
+        (LK.code === 'paid' ? '정산이 반영된 전표입니다' : '입고가 연결된 전표입니다') + '</b> — ' +
+        esc(LK.why) + ' <span class="tiny muted">이 전표는 잠겨 있어 수정·삭제 버튼이 막힙니다.</span></div></div>' : '');
     A.openSheet({
       title: v.partner, sub: v.t === 'purchase' ? '매입 전표' : '매출 전표', body: body,
       footer: '<button class="btn ghost" data-x="cancel">닫기</button><div class="spacer"></div>' +
         '<button class="btn primary" data-x="stmt">거래명세표</button>' +
-        '<button class="btn danger" data-x="del">전표 삭제</button>',
+        (LK.locked
+          ? '<button class="btn" disabled title="' + esc(LK.why) + '">전표 삭제 잠김</button>'
+          : '<button class="btn danger" data-x="del">전표 삭제</button>'),
       mount: function (box, sh) {
         box.querySelector('[data-x="cancel"]').onclick = sh.close;
         box.querySelector('[data-x="stmt"]').onclick = function () {
           if (A.openStatement) A.openStatement(v);
           else A.toast('명세표를 열 수 없습니다. 새로고침해 주세요.', 'err');
         };
-        box.querySelector('[data-x="del"]').onclick = function () {
+        var delBtn = box.querySelector('[data-x="del"]');
+        if (!delBtn) return;
+        delBtn.onclick = function () {
+          var now = A.guard ? A.guard.voucherLock(v) : { locked: false };
+          if (now.locked) { A.toast('지금은 지울 수 없습니다 — ' + now.why, 'err', 7000); A.render(); return; }
           A.confirmBox('이 전표를 지울까요?<br><span class="tiny muted">입출고 재고는 그대로 두고 회계 전표만 지웁니다.</span>', '전표 삭제', function () {
+            var again = A.guard ? A.guard.voucherLock(v) : { locked: false };
+            if (again.locked) { A.toast('정산·연결이 걸려 있어 지우지 않았습니다. ' + again.why, 'err', 7000); return; }
             SB.db.accVoucherDelete(v.id).then(function () {
               sh.close(); A.toast('전표를 지웠습니다.', 'ok'); A.load({ force: true });
             }, function (e) { A.toast((e && e.message) || '지우지 못했습니다.', 'err'); });
@@ -592,13 +605,10 @@
   /* ============================== 품목 · 거래처 · 이력 ============================== */
   A.VIEWS.manage = function (q) {
     var tab = (q || 'items');
-    var h = '<div class="toolbar"><div class="seg">' +
-      [['items', '품목'], ['partners', '거래처'], ['audit', '변경이력']].map(function (x) {
-        return '<button type="button" class="' + (tab === x[0] ? 'on' : '') + '" data-act="manageTab" data-v="' + x[0] + '">' + x[1] + '</button>';
-      }).join('') + '</div></div>';
-    if (tab === 'partners') return h + partnersBody();
-    if (tab === 'audit') return h + auditBody();
-    return h + itemsBody();
+    /* 품목 · 거래처 탭은 화면 위 탭(v2.3), 변경이력은 엑셀 · 설정 묶음으로 옮겼다 */
+    if (tab === 'partners') return partnersBody();
+    if (tab === 'audit') return auditBody();
+    return itemsBody();
   };
   A.act('manageTab', function (v) { A.go('manage', v); });
   A.act('productEdit', function (v) { productSheet(v); });

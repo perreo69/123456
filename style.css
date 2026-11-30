@@ -180,6 +180,20 @@ a{color:var(--blue);text-decoration:none}
 .seg button{height:28px;padding:0 11px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--mute)}
 .seg button.on{background:#fff;color:var(--ink);box-shadow:var(--shadow-1)}
 
+/* v2.3 — 화면 위 탭: 사이드바 10줄의 묶음 안 화면을 가른다 */
+.vtabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-2px 0 14px;overflow-x:auto;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.vtabs::-webkit-scrollbar{display:none}
+.vtab{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;margin-bottom:-1px;
+  border-bottom:2px solid transparent;font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap;flex:0 0 auto}
+.vtab:hover{color:var(--ink)}
+.vtab.on{color:var(--blue);border-bottom-color:var(--blue)}
+.vtab .vbadge{font-size:10.5px;font-weight:700;line-height:1.35;padding:1px 6px;border-radius:9px;
+  background:rgba(60,60,67,.07);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.vtab .vbadge.alert{background:var(--red-soft);color:var(--red)}
+.vtab.on .vbadge{background:var(--blue-soft);color:var(--blue-ink)}
+.vtab.on .vbadge.alert{background:var(--red-soft);color:var(--red)}
+
 /* KPI 카드 */
 .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 15px 13px;

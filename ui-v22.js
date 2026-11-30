@@ -334,8 +334,9 @@
       if (t) t.addEventListener('change', function () { XLF.to = A.parseSmartDate(t.value) || ''; A.render(); });
     };
   })(A.VIEWS['excel:bind']);
+  /* v2.3 — 엑셀 · 설정 묶음의 두 탭: 일괄입고(기본)와 내보내기 */
   A.VIEWS.excel = (function (base) {
-    return function (q) { return base(q) + xlCard(); };
+    return function (q) { return q === 'export' ? xlCard() : base(q); };
   })(A.VIEWS.excel);
 
   A.act('xlSabang', function () {

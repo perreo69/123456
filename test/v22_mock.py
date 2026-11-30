@@ -186,7 +186,6 @@ def pc_pass(b):
     chk('양식 받기' in txt, '엑셀 화면에 [양식 받기]')
     acc = page.get_attribute('#xlsFile', 'accept') or ''
     chk('.xls' in acc and '.xlsx' in acc and '.csv' in acc, '.xls · .xlsx · .csv 업로드 허용', acc)
-    chk('실무 양식 내려받기' in txt, '내보내기 카드')
     chk(over(page) == 0, 'excel 넘침 0', over(page))
 
     # 양식 파일 — 13열 + 설명 시트
@@ -196,7 +195,12 @@ def pc_pass(b):
         sheet = z.read('xl/worksheets/sheet1.xml').decode('utf-8')
     chk('수량(중량)' in sheet and '세부분류' in sheet and '품목코드' in sheet, '양식 13열(수량(중량)·세부분류·품목코드)')
 
-    # 사방넷 · 경리나라 · 세금계산서
+    # 사방넷 · 경리나라 · 세금계산서 — v2.3부터 [내보내기] 탭
+    page.evaluate("() => App.go('excel','export')")
+    page.wait_for_timeout(350)
+    chk('실무 양식 내려받기' in page.inner_text('#page'), '내보내기 카드')
+    page.evaluate("() => App.ACTS.xlRange('all')")
+    page.wait_for_timeout(300)
     name, size, path = grab(page, '[data-act="xlSabang"]', '사방넷.xlsx')
     chk(name.startswith('사방넷_엑셀입고_') and size > 1000, '사방넷 8열 내보내기', (name, size))
     with zipfile.ZipFile(path) as z:
@@ -208,12 +212,12 @@ def pc_pass(b):
         ss = z.read('xl/worksheets/sheet1.xml').decode('utf-8')
     chk('양념 닭갈비' in ss and '한마음식당' in ss, '경리나라 양식에 완제품 판매출고 포함')
     chk(('닭가리' in ss) and ('양념 닭갈비' in ss), '원료육·완제품 매출이 한 양식에')
-    page.evaluate("() => App.ACTS.xlRange('all')")
-    page.wait_for_timeout(250)
     name, size, _ = grab(page, '[data-act="xlTax"]', '세금계산서.xlsx')
     chk(name.startswith('세금계산서_발행대상_'), '세금계산서 발행대상 내보내기', (name, size))
 
     # ---------------- 양식 그대로 올리기(업로드 ↔ 양식 호환)
+    page.evaluate("() => App.go('excel','import')")
+    page.wait_for_timeout(350)
     csv_path = os.path.join(OUT, '입고_양식_채움.csv')
     with open(csv_path, 'w', encoding='utf-8') as f:
         f.write('구분,품목코드,품목명,세부분류,보관위치,원산지,브랜드,거래처,입고일,소비기한,수량(중량),단가,비고\n')

@@ -81,12 +81,8 @@
     if (q === 'exp') { F.exp = '30'; }
     var tab = (q === 'fp' ? 'fp' : (q === 'all' ? 'all' : (q === 'exp' ? 'all' : 'raw')));
     var h = '';
+    /* 원료육 · 완제품 · 전체 · 소비기한 탭은 화면 위 탭(v2.3)이 맡는다 */
     h += '<div class="toolbar">' +
-      '<div class="seg">' +
-      '<button type="button" class="' + (tab === 'raw' ? 'on' : '') + '" data-act="stkTab" data-v="raw">원료육</button>' +
-      '<button type="button" class="' + (tab === 'fp' ? 'on' : '') + '" data-act="stkTab" data-v="fp">완제품</button>' +
-      '<button type="button" class="' + (tab === 'all' ? 'on' : '') + '" data-act="stkTab" data-v="all">전체</button>' +
-      '</div>' +
       '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>' +
       '<input type="text" id="stkQ" value="' + esc(F.q) + '" placeholder="품명 · 업체 · 브랜드"></div>' +
       (tab !== 'fp' ? '<div class="chips">' +
@@ -944,6 +940,11 @@
       field('<span id="outDestLbl">거래처</span>', '<input class="inp" id="outPartner" placeholder="거래처 검색" autocomplete="off">') +
       field('메모', '<input class="inp" id="outNote" placeholder="운송장 · 사유 등">') +
       '</div>' +
+      /* v2.3 안전장치 — 판매단가 0원은 저장을 막고, 무상·샘플만 사유를 남겨 통과시킨다 */
+      '<div id="outFreeWrap" style="margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#FCFCFE;display:none">' +
+      '<label class="row" style="gap:8px;font-size:12.5px;font-weight:600"><input type="checkbox" id="outFree"> 무상 / 샘플 출고 <span class="tiny muted" style="font-weight:400">— 매출 전표를 만들지 않습니다</span></label>' +
+      '<input class="inp" id="outFreeWhy" style="margin-top:8px;display:none" placeholder="사유 (필수) — 예: 거래처 샘플, 파손 대체">' +
+      '</div>' +
       '<div id="outInfo" class="hint" style="margin-top:10px"></div>';
     A.openSheet({
       title: '출고 등록', sub: '판매와 현장투입은 따로 계산됩니다', body: body,
@@ -957,9 +958,16 @@
           var dest = d.dest;
           lab.innerHTML = dest === 'site' ? '현장 · 생산품목' : (dest === 'vendor' ? '거래처' : (dest === 'courier' ? '수령처' : '사유'));
           var info = '';
+          var freeEl = box.querySelector('#outFree');
+          var freeOn = !!(freeEl && freeEl.checked) && dest !== 'site';
+          var wrap = box.querySelector('#outFreeWrap');
+          if (wrap) wrap.style.display = (dest === 'site' ? 'none' : 'block');
+          var whyEl = box.querySelector('#outFreeWhy');
+          if (whyEl) whyEl.style.display = freeOn ? 'block' : 'none';
           if (dest === 'site') info = '현장투입은 <b>매출 0원</b>이고 생산투입 원가로만 잡힙니다.';
+          else if (freeOn) info = '<b style="color:var(--purple)">무상 / 샘플 출고</b> — 매출 전표를 만들지 않고 재고만 빠집니다. 사유는 비고에 [무상/샘플: 사유]로 남습니다.';
           else if (q > 0 && pr > 0) info = '매출 ' + won(q * pr) + ' · 부가세 별도 → 저장하면 매출 전표와 미수금에 자동으로 들어갑니다.';
-          else if (q > 0 && !(pr > 0) && dest !== 'site') info = '<b style="color:var(--orange)">판매단가가 0원입니다.</b> 이대로 저장하면 매출 전표·미수금이 0원으로 생깁니다. 품목관리에서 판매단가를 넣거나 여기에 단가를 적어 주세요.';
+          else if (q > 0 && !(pr > 0) && dest !== 'site') info = '<b style="color:var(--red)">판매단가가 0원이라 저장이 막힙니다.</b> 무상·샘플이면 [무상 / 샘플 출고]를 켜고 사유를 적어 주세요. 판매라면 단가를 입력하세요.';
           /* 로트를 고르면 기한·검수 상태를 같이 알린다 (막지 않는다) */
           if (d.lotId) {
             if (d.kind === 'raw') {
@@ -1022,6 +1030,10 @@
         };
         partnerCombo(box.querySelector('#outPartner'), function (it) { box.querySelector('#outPartner').value = it.value; });
         ['#outQty', '#outPrice'].forEach(function (sel) { box.querySelector(sel).addEventListener('input', refreshInfo); });
+        var fcb = box.querySelector('#outFree');
+        if (fcb) fcb.addEventListener('change', refreshInfo);
+        var fwhy = box.querySelector('#outFreeWhy');
+        if (fwhy) fwhy.addEventListener('input', refreshInfo);
         box.querySelector('[data-x="cancel"]').onclick = sh.close;
         box.querySelector('[data-x="save"]').onclick = function () {
           if (!d.lotId) { A.toast('로트를 고르세요.', 'err'); return; }
@@ -1034,32 +1046,42 @@
           if (!date) { A.toast('날짜를 확인해 주세요.', 'err'); return; }
           if (!(k > 0)) { A.toast('수량을 입력하세요.', 'err'); return; }
           if (d.dest !== 'site' && !partner) { A.toast('거래처를 입력하세요.', 'err'); return; }
-          if (d.dest !== 'site' && !(price > 0)) { A.toast('판매 단가를 입력하세요. (매출·미수금 계산에 필요합니다)', 'err'); return; }
           var site = d.dest === 'site';
+          /* v2.3 안전장치 — 0원 판매는 저장을 막고, 무상/샘플 체크 + 사유가 있을 때만 통과 */
+          var freeEl = box.querySelector('#outFree');
+          var free = !site && !!(freeEl && freeEl.checked);
+          var why = ((box.querySelector('#outFreeWhy') || {}).value || '').trim();
+          if (!site && !free && !(price > 0)) {
+            A.toast('판매단가가 0원이라 저장을 막았습니다. 무상·샘플이면 [무상 / 샘플 출고]를 켜고 사유를 적어 주세요.', 'err', 6500);
+            return;
+          }
+          if (free && !why) { A.toast('무상 / 샘플 사유를 적어 주세요. (비고에 함께 남습니다)', 'err', 5000); return; }
+          var salePrice = free ? 0 : price;
+          var fullNote = (free ? '[무상/샘플: ' + why + ']' : '') + (note ? (free ? ' ' : '') + note : '');
           var destName = partner || '생산투입';
           var job;
           if (d.kind === 'raw') {
             job = SB.db.apply({
               date: date, type: 'out', wh: d.wh, lot_id: d.lotId, kg: k, dest_type: d.dest,
-              dest: destName, note: note, price: site ? 0 : price, amount: site ? 0 : Math.round(k * price)
+              dest: destName, note: fullNote, price: site ? 0 : salePrice, amount: site ? 0 : Math.round(k * salePrice)
             }).then(function (log) {
-              if (!site && price > 0 && log && log.id) return SB.db.accReflect([{ kind: 'meat', id: log.id }], 'free');
+              if (!site && !free && salePrice > 0 && log && log.id) return SB.db.accReflect([{ kind: 'meat', id: log.id }], 'free');
               return null;
             });
           } else {
             job = SB.db.fpApply({
-              code: (A.fpLotById(d.lotId) || {}).code, type: 'OUT', qty: k, date: date, price: site ? 0 : price,
-              partner: site ? '현장:' + destName : destName, note: note, lotId: d.lotId,
+              code: (A.fpLotById(d.lotId) || {}).code, type: 'OUT', qty: k, date: date, price: site ? 0 : salePrice,
+              partner: site ? '현장:' + destName : destName, note: fullNote, lotId: d.lotId,
               source: site ? 'site' : 'manual'
             }).then(function (log) {
-              if (!site && price > 0 && log && log.id) return SB.db.accReflect([{ kind: 'fp', id: log.id }], 'tax');
+              if (!site && !free && salePrice > 0 && log && log.id) return SB.db.accReflect([{ kind: 'fp', id: log.id }], 'tax');
               return null;
             });
           }
           job.then(function (r) {
             sh.close();
             var made = r && Number(r.ok) > 0 ? ' · 매출 전표 자동 반영' : '';
-            A.toast((site ? '현장투입 ' : '출고 ') + qty(k, d.kind === 'raw' ? 'kg' : '') + ' 저장' + made, 'ok', 4000);
+            A.toast((site ? '현장투입 ' : (free ? '무상/샘플 출고 ' : '출고 ')) + qty(k, d.kind === 'raw' ? 'kg' : '') + ' 저장' + made, 'ok', 4000);
             A.load({ force: true });
           }, function (e) { A.toast((e && e.message) || '출고하지 못했습니다.', 'err', 6000); });
         };
@@ -1109,6 +1131,11 @@
       '</div>' +
       '<div class="sec-t">실제 투입한 원료육' + (P.ins.length ? ' <span class="tiny muted">— 오늘 해동한 로트를 채워 두었습니다. kg만 적으세요.</span>' : '') + '</div><div id="pdIns">' + P.ins.map(prodInHTML).join('') + '</div>' +
       '<button class="btn sm" type="button" id="pdAddIn" style="margin-top:8px">＋ 원료육 추가</button>' +
+      /* v2.3 안전장치 — 원료육을 안 쓴 생산은 체크로만 통과된다 */
+      '<div style="margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#FCFCFE">' +
+      '<label class="row" style="gap:8px;font-size:12.5px;font-weight:600"><input type="checkbox" id="pdNoRaw"> 원료육 미사용 <span class="tiny muted" style="font-weight:400">— 단순 포장 · 재작업 등</span></label>' +
+      '<input class="inp" id="pdNoRawWhy" style="margin-top:8px;display:none" placeholder="사유 — 예: 완제품 단순 재포장">' +
+      '</div>' +
       '<div class="sec-t">부자재 · 소스 (선택)</div><div id="pdMats">' + P.mats.map(prodMatHTML).join('') + '</div>' +
       '<button class="btn sm" type="button" id="pdAddMat" style="margin-top:8px">＋ 부자재 추가</button>' +
       '<div class="card" style="margin-top:14px;background:#F7F8FC"><div class="card-b">' +
@@ -1164,7 +1191,10 @@
             P.ins.forEach(function (x) { var L = x.lotId ? A.lotById(x.lotId) : null; if (L && !(Number(x.price || L.price) > 0)) noP.push(L.n); });
             P.mats.forEach(function (x) { var F = x.lotId ? A.fpLotById(x.lotId) : null; if (F && !(Number(x.price || F.inp) > 0)) noP.push(F.n); });
             if (noP.length) { wr.style.display = 'flex'; wr.innerHTML = '<b>단가 0원</b> ' + esc(noP.slice(0, 2).join(', ')) + ' — 이대로 저장하면 제조원가가 0원이 됩니다. 재고 → 로트 [작업]에서 매입단가를 먼저 넣어 주세요.'; }
-            else wr.style.display = 'none';
+            else if (box.querySelector('#pdNoRaw') && box.querySelector('#pdNoRaw').checked) {
+              wr.style.display = 'flex';
+              wr.innerHTML = '<b>원료육 미사용</b> — 투입 원료육 없이 완제품 재고만 만들어집니다. 단순 포장·재작업이 맞는지 확인하세요.';
+            } else wr.style.display = 'none';
           }
           return { cm: cm, cf: cf, tot: tot, q: q };
         }
@@ -1226,6 +1256,15 @@
           });
         };
         box.querySelector('#pdAddIn').onclick = function () { read(); P.ins.push({ lotId: null, name: '', kg: '', price: 0 }); redraw(); };
+        var noRawCb = box.querySelector('#pdNoRaw'), noRawWhyEl = box.querySelector('#pdNoRawWhy');
+        if (noRawCb) noRawCb.addEventListener('change', function () {
+          if (noRawWhyEl) noRawWhyEl.style.display = noRawCb.checked ? 'block' : 'none';
+          var wr = box.querySelector('#pdWarn');
+          if (noRawCb.checked && wr) {
+            wr.style.display = 'flex';
+            wr.innerHTML = '<b>원료육 미사용</b> — 투입 원료육 없이 완제품 재고만 만들어집니다. 단순 포장·재작업이 맞는지 확인하세요.';
+          } else { calc(); }
+        });
         box.querySelector('#pdAddMat').onclick = function () { read(); P.mats.push({ lotId: null, name: '', qty: '', price: 0 }); redraw(); };
         ['#pdQty'].forEach(function (s) { box.querySelector(s).addEventListener('input', calc); });
         box.querySelector('[data-x="cancel"]').onclick = sh.close;
@@ -1238,13 +1277,18 @@
           if (!date) { A.toast('생산일을 확인해 주세요.', 'err'); return; }
           if (exp === null) { A.toast('소비기한을 확인해 주세요.', 'err'); return; }
           if (!(q > 0)) { A.toast('생산수량을 입력하세요.', 'err'); return; }
+          var noRaw = !!(box.querySelector('#pdNoRaw') && box.querySelector('#pdNoRaw').checked);
+          var noRawWhy = ((box.querySelector('#pdNoRawWhy') || {}).value || '').trim();
           var ins = P.ins.filter(function (x) { return x.lotId && Number(x.kg) > 0; });
-          if (!ins.length) { A.toast('투입한 원료육을 최소 하나 골라 주세요.', 'err'); return; }
+          if (!noRaw && !ins.length) {
+            A.toast('투입한 원료육 로트와 kg를 최소 한 줄 적어 주세요. 원료육을 쓰지 않은 생산이면 [원료육 미사용]을 켜세요.', 'err', 6500);
+            return;
+          }
           var mats = P.mats.filter(function (x) { return x.lotId && Number(x.qty) > 0; });
           var c = calc();
           saveProd(sh, {
             code: P.code, name: P.name, date: date, exp: exp || null, qty: q, unit: P.unit || '개',
-            memo: P.memo, ins: ins, mats: mats, cost: c.tot, unitCost: Math.round(c.tot / q)
+            memo: P.memo, noRaw: noRaw, noRawWhy: noRawWhy, ins: ins, mats: mats, cost: c.tot, unitCost: Math.round(c.tot / q)
           }, box);
         };
         mountRows(); calc();
@@ -1275,8 +1319,10 @@
   function saveProd(sh, P, box) {
     var btn = box.querySelector('[data-x="save"]'); btn.disabled = true;
     var block = { b: [], d: P.date, n: P.memo || '' };
+    var noRawTag = P.noRaw ? ('[원료육 미사용' + (P.noRawWhy ? ': ' + P.noRawWhy : '') + ']') : '';
     P.ins.forEach(function (x) { block.b.push({ t: 'm', l: x.lotId, k: Number(x.kg), p: Number(x.price || (A.lotById(x.lotId) || {}).price || 0), n: x.name }); });
     P.mats.forEach(function (x) { block.b.push({ t: 'f', l: x.lotId, q: Number(x.qty), p: Number(x.price || 0), n: x.name }); });
+    var memoFull = [P.memo || '', noRawTag].filter(Boolean).join(' ');
     var prLog = null, made = [];
     function undoAll() {
       var jobs = [];
@@ -1289,7 +1335,7 @@
     }
     SB.db.fpApply({
       code: P.code, type: 'IN', qty: P.qty, date: P.date, price: P.unitCost,
-      expiry: P.exp, partner: '자체생산', note: A.prNote(block, P.memo), source: 'prod', inDate: P.date
+      expiry: P.exp, partner: '자체생산', note: A.prNote(block, memoFull), source: 'prod', inDate: P.date
     }).then(function (log) {
       prLog = log;
       var i = 0;
