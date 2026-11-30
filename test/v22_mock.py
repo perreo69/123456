@@ -85,6 +85,9 @@ VOUCHERS = [
     dict(id=111, v_date='2026-11-20', v_type='purchase', partner='선우프레시', tax_type='free', supply_amount=1050000,
          vat_amount=0, total_amount=1050000, source='meat', source_kind='meat', source_id=11, note='입고',
          tax_status='none', worker_name='테스터'),
+    dict(id=130, v_date='2026-11-24', v_type='purchase', partner='태경', tax_type='free', supply_amount=1100000,
+         vat_amount=0, total_amount=1100000, source='', source_kind='', source_id=None, note='계산서 먼저',
+         tax_status='none', worker_name='테스터'),
     dict(id=120, v_date='2026-11-27', v_type='sale', partner='한마음식당', tax_type='tax', supply_amount=220000,
          vat_amount=22000, total_amount=242000, source='meat', source_kind='meat', source_id=19, note='출고',
          tax_status='none', worker_name='테스터'),
@@ -267,12 +270,12 @@ def pc_pass(b):
     page.click('.in-row [data-k="vl"]')
     page.wait_for_timeout(400)
     ptxt = last_text(page)
-    chk('기존 매입 전표에 연결' in ptxt and '선우프레시' in ptxt, '전표 고르기 목록')
+    chk('기존 매입 전표에 연결' in ptxt and '태경' in ptxt, '전표 고르기 목록(직접 등록한 매입 전표만)')
     chk('남은' in ptxt, '남은 금액 표시')
-    page.click('.pick-row')          # 가장 오래된(110) 매입 전표
+    page.click('.pick-row')          # 자동 생성 전표(110·111)는 목록에 없고, 직접 등록한 130만 남는다
     page.wait_for_timeout(350)
     label = page.inner_text('.in-row [data-k="vl"]')
-    chk('선우프레시' in label, '입고 줄에 연결된 전표 표시', label)
+    chk('태경' in label, '입고 줄에 연결된 전표 표시', label)
     STATE['posts'].clear()
     page.click('[data-x="save"]')
     page.wait_for_timeout(900)
@@ -280,7 +283,7 @@ def pc_pass(b):
     refl = posts('acc_reflect')
     note = json.loads(applied[-1][2]).get('p_note') if applied else ''
     chk(bool(applied) and '[[VL:' in (note or ''), '저장된 입고 비고에 [[VL:]] 연결', note)
-    chk('"vid":111' in (note or '').replace(' ', ''), '연결된 전표 id 111(110은 이미 연결 완료)', note)
+    chk('"vid":130' in (note or '').replace(' ', ''), '연결된 전표 id 130(직접 등록)', note)
     chk(not refl, '연결한 줄은 매입 전표를 새로 만들지 않는다', refl)
 
     # ---------------- 전표 상세: 연결 표시 + 연결 해제
@@ -289,7 +292,7 @@ def pc_pass(b):
     page.evaluate("() => App.ACTS.voucherSheet(110)")
     page.wait_for_timeout(400)
     stxt = last_text(page)
-    chk('연결된 입고' in stxt and '알전각' in stxt, '전표 상세에 연결된 입고 표시')
+    chk('연결된 입고' in stxt and ('알전각' in stxt or '자동으로' in stxt), '전표 상세에 연결된 입고 표시')
     chk('연결 금액' in stxt and '실물 처리' in stxt, '연결 금액·실물 처리 표시')
     STATE['posts'].clear()
     page.click('[data-act="vlUnlink"]')

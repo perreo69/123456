@@ -85,11 +85,14 @@
   function linkedSum(vid) {
     return linksOf(vid).reduce(function (a, x) { return a + x.amt; }, 0);
   }
+  /* 입출고에서 자동으로 생긴 전표 — 이미 실물과 1:1로 붙어 있다 */
+  function autoLinked(v) { return !!(v && v.src && v.srcId); }
   /* 아직 입고가 붙지 않은(남은 금액이 있는) 매입 전표 — 오래된 것부터 */
   function purchaseOpen() {
     var out = [];
     (S.ACC.vouchers || []).forEach(function (v) {
       if (v.t !== 'purchase') return;
+      if (autoLinked(v)) return;              /* 입고·해동에서 자동 생성된 전표는 이미 붙어 있다 */
       var left = Math.round(v.total - linkedSum(v.id));
       if (left < 1) return;
       out.push({ v: v, left: left });
@@ -127,10 +130,15 @@
     });
   }
   function linkBlock(v) {
+    if (v.t !== 'purchase') return '';      /* 지금은 매입 전표 ↔ 입고 연결만 다룬다 */
     var ls = linksOf(v.id), sum = 0;
     ls.forEach(function (x) { sum += x.amt; });
     var left = Math.round(v.total - sum);
     var h = '<div class="sec-t">연결된 입고 — 금융 ↔ 실물</div>';
+    if (autoLinked(v)) {
+      h += '<p class="hint" style="margin:2px 0 6px">이 전표는 ' + (v.src === 'fp' ? '완제품' : '원료육') +
+        ' 입출고 #' + v.srcId + ' 에서 <b>자동으로</b> 생긴 전표입니다 — 실물과 이미 붙어 있습니다.</p>';
+    }
     if (!ls.length) {
       h += '<p class="hint" style="margin:2px 0 8px">아직 붙은 입고가 없습니다. 입고 화면의 [매입 전표 연결]에서 이 전표를 고르면 여기에 붙습니다.</p>';
     } else {
