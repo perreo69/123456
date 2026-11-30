@@ -254,6 +254,38 @@
     var last = new Date(y, m, 0).getDate();
     return { from: y + '-' + mm + '-01', to: y + '-' + mm + '-' + (last < 10 ? '0' : '0') + last };
   }
+  /* 경리나라 매출 양식 — 원료육 판매출고 + 완제품·부자재 판매출고를 함께 담는다.
+     (실제 매출은 대부분 완제품 출고라, 원료육 로그만 보면 빈 양식이 나온다) */
+  function salesRowsPlus(o) {
+    var head = ERP.SALES_HEAD.slice();
+    var rows = [head];
+    var base = ERP.salesRows(S.ST, { range: o.range, from: o.from, to: o.to, today: o.today, vat: '면세' });
+    for (var i = 1; i < base.length; i++) rows.push(base[i]);
+    function mmdd(d) { var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(d || '')); return m ? m[2] + m[3] : ''; }
+    (S.FP.fpLogs || []).forEach(function (g) {
+      if (g.undone || g.t !== 'OUT') return;
+      if (!g.p || /^현장:/.test(g.p) || g.p === '자체생산') return;
+      if (o.range !== 'all') {
+        if (o.from && g.d < o.from) return;
+        if (o.to && g.d > o.to) return;
+      }
+      var qn = Math.abs(Number(g.q) || 0);
+      if (!(qn > 0)) return;
+      var price = Number(g.outp || 0);
+      var supply = Math.round(qn * price);
+      var tax = Math.round(supply * 0.1);
+      var p = ERP.partnerByName(g.p);
+      rows.push([
+        g.d, '사업자', g.p, p ? (p.noFmt || '') : '', '별도', '', '창고',
+        mmdd(g.d), g.code || '', g.n, g.spec || '', qn, g.unit || '개', price, supply, tax,
+        A.cleanNote(g.note) || '', '', '', ''
+      ]);
+    });
+    var body = rows.slice(1).sort(function (a, b) {
+      return String(a[0]) < String(b[0]) ? -1 : (String(a[0]) > String(b[0]) ? 1 : 0);
+    });
+    return [head].concat(body);
+  }
   function rangeOpt() {
     if (XLF.mode === 'all') return { range: 'all', from: '', to: '', today: A.today() };
     var from = XLF.from, to = XLF.to;
@@ -274,7 +306,7 @@
   function xlCard() {
     var o = rangeOpt();
     var sab = ERP.sabangnetRows(S.ST, o).length - 1;
-    var sal = ERP.salesRows(S.ST, o).length - 1;
+    var sal = salesRowsPlus(o).length - 1;
     return '<div class="card" style="margin-top:12px"><div class="card-h"><h2>실무 양식 내려받기</h2>' +
       '<span class="tiny muted" style="margin-left:auto">' + esc(rangeLabel()) + '</span></div><div class="card-b">' +
       '<div class="chips">' +
@@ -315,7 +347,7 @@
   });
   A.act('xlSales', function () {
     var o = rangeOpt();
-    var rows = ERP.salesRows(S.ST, { range: o.range, from: o.from, to: o.to, today: o.today, vat: '면세' });
+    var rows = salesRowsPlus({ range: o.range, from: o.from, to: o.to, today: o.today });
     if (rows.length < 2) { A.toast('이 기간에 업체 판매출고가 없습니다.', 'err', 5000); return; }
     xlsxDownload([{ name: '일괄등록', rows: rows, widths: [12, 8, 20, 14, 10, 12, 9, 9, 10, 24, 16, 9, 7, 9, 11, 9, 26, 10, 10, 20] }],
       '매출거래명세표_일괄등록_' + rangeTagText().replace(/-/g, ''));
@@ -376,6 +408,6 @@
   A.v22 = {
     parseVL: parseVL, stripVL: stripVL, vlNote: vlNote, linksOf: linksOf, linkedSum: linkedSum,
     purchaseOpen: purchaseOpen, pickVoucher: pickVoucher, linkBlock: linkBlock,
-    xlsxDownload: xlsxDownload, voucherNew: voucherSheetNew
+    xlsxDownload: xlsxDownload, voucherNew: voucherSheetNew, salesRowsPlus: salesRowsPlus
   };
 })();

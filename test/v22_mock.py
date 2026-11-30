@@ -77,7 +77,12 @@ FPS = [dict(code='W00000001', name='양념 닭갈비', category='완제품', spe
 FPLOTS = [dict(id=1, code='W00000001', lot_no='P-1', category='완제품', name='양념 닭갈비', spec='500g', unit='개',
                qty=100, in_price=2500, out_price=4000, exp_date='2026-12-05', in_date='2026-11-29',
                supplier='자체생산', memo='')]
-FPLOGS = []
+FPLOGS = [
+    dict(id=41, tx_date='2026-11-28', tx_type='OUT', code='W00000001', name='양념 닭갈비', category='완제품', spec='500g',
+         unit='개', qty=6, in_price=0, out_price=4000, amount=24000, expiry='2026-12-05', partner='한마음식당',
+         note='', source='manual', worker_name='테스터', undone=False, lot_id=1, lot_no='P-1', in_date='2026-11-29',
+         created_at='2026-11-28T03:00:00Z'),
+]
 VOUCHERS = [
     dict(id=110, v_date='2026-10-02', v_type='purchase', partner='선우프레시', tax_type='free', supply_amount=2400000,
          vat_amount=0, total_amount=2400000, source='meat', source_kind='meat', source_id=15, note='입고',
@@ -197,8 +202,12 @@ def pc_pass(b):
     with zipfile.ZipFile(path) as z:
         s = z.read('xl/worksheets/sheet1.xml').decode('utf-8')
     chk('출고상품명' in s and '로케이션' in s, '사방넷 머리글 8열')
-    name, size, _ = grab(page, '[data-act="xlSales"]', '경리나라.xlsx')
+    name, size, path = grab(page, '[data-act="xlSales"]', '경리나라.xlsx')
     chk(name.startswith('매출거래명세표_일괄등록_'), '경리나라 20열 내보내기', (name, size))
+    with zipfile.ZipFile(path) as z:
+        ss = z.read('xl/worksheets/sheet1.xml').decode('utf-8')
+    chk('양념 닭갈비' in ss and '한마음식당' in ss, '경리나라 양식에 완제품 판매출고 포함')
+    chk(('닭가리' in ss) and ('양념 닭갈비' in ss), '원료육·완제품 매출이 한 양식에')
     page.evaluate("() => App.ACTS.xlRange('all')")
     page.wait_for_timeout(250)
     name, size, _ = grab(page, '[data-act="xlTax"]', '세금계산서.xlsx')

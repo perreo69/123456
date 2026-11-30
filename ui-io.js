@@ -1443,6 +1443,7 @@
       var q = ERP.toNum(r[map.qty]);
       if (!name || !(q > 0)) continue;
       if (/^\(?예시\)?/.test(name)) continue;   /* 양식의 예시 줄 */
+      if (/^\(예시\)/.test(String(r[map.note] == null ? '' : r[map.note]).trim())) continue;
       var kindTxt = String(r[map.kind] == null ? '' : r[map.kind]).trim();
       out.push({
         name: name, kg: q,
