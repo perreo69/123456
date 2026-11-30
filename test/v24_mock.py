@@ -650,6 +650,16 @@ def mobile_pass(b):
     page.screenshot(path=os.path.join(OUT, '390_03_열설정_표고르기.png'))
     close_sheets(page)
 
+    # 서랍(☰) 안의 [메뉴 편집]도 같은 창을 연다
+    page.evaluate("() => document.body.classList.add('drawer')")
+    page.wait_for_timeout(300)
+    chk(page.is_visible('.side .side-menu-btn'), '폰 서랍에 [메뉴 편집] 버튼')
+    page.click('.side .side-menu-btn')
+    page.wait_for_timeout(450)
+    chk(page.query_selector('#meList') is not None, '폰 서랍 [메뉴 편집] → 편집 창')
+    close_sheets(page)
+    page.evaluate("() => document.body.classList.remove('drawer')")
+
     page.evaluate("() => App.go('stock','raw')")
     page.wait_for_timeout(420)
     chk(over(page) == 0, '폰 재고현황 넘침 0', over(page))
