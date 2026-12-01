@@ -107,6 +107,15 @@
   .tp-row{min-height:46px;font-size:14px}
   .tp-row .tp-t{white-space:normal;line-height:1.35}
   .tp-row .muted{font-size:12px}
+  /* v2.5.2 — 투입 원료육 꼬리표는 폰에서도 한 줄, 누를 때만 목록이 열린다 */
+  .thaw-link{margin-top:10px;gap:7px}
+  .thaw-chip{height:26px;padding:0 4px 0 9px}
+  .thaw-chip>span{font-size:12px}
+  .thaw-chip .tc-x{width:19px;height:19px;font-size:14px}
+  .thaw-add{height:26px;padding:0 10px;font-size:12px}
+  .thaw-pop{padding:9px}
+  .thaw-pop .tp-list{max-height:40vh}
+  .thaw-pop .pop-f .btn.sm{height:34px}
 
   /* 대시보드 */
   .months{height:120px;gap:6px}

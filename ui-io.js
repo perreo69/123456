@@ -685,8 +685,9 @@
       vid: 0, vlabel: '', thaws: [] };
   }
   /* 완제품 입고 — 투입 원료육(선택 · 복수 가능 · 기본 비움)
-     최근 해동 내역을 실무자가 한눈에 보도록 「12/01 해동 · 목전지 45kg (도드람 · 11/27 입고)」 모양으로 보여 준다.
-     아무것도 고르지 않으면 예전처럼 그냥 빈칸으로 저장된다(필수 아님). */
+     v2.5.2 — 통째로 펼쳐 두던 큰 체크박스 상자를 없애고 **꼬리표 방식**으로 바꿨다.
+     완제품 품목을 고른 뒤 최근 2주 해동 내역이 있을 때만 품목 아래 한 줄(꼬리표 + 「+ 원료육 연결」)이 서고,
+     그 버튼을 누를 때만 작은 목록이 열린다. 고른 해동 로트는 「11/24 알전각 189.64kg ×」 꼬리표로 붙는다. */
   function thawRecent(days) {
     var back = days || 14, out = [];
     (S.ST.logs || []).forEach(function (e) {
@@ -702,26 +703,50 @@
     out.sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : b.id - a.id); });
     return out.slice(0, 10);
   }
-  function thawPickHTML(r, i) {
-    var list = thawRecent(14), picked = r.thaws || [];
-    var h = '<div class="thaw-pick" data-tp="' + i + '" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">' +
-      '<div class="sec-t" style="margin:0 0 6px">투입 원료육 <span class="tiny muted">선택 · 모르시면 비워두세요 · 여러 개 고를 수 있습니다</span></div>';
-    if (!list.length) {
-      h += '<p class="hint" style="margin:0">최근 해동 내역이 없습니다. 비워 두고 저장해도 됩니다.</p>';
-    } else {
-      h += '<div class="tp-list">';
-      list.forEach(function (t) {
-        var on = picked.indexOf(t.id) >= 0;
-        h += '<label class="tp-row"><input type="checkbox" data-th="' + t.id + '"' + (on ? ' checked' : '') + '>' +
-          '<span class="tp-t"><b>' + esc(A.dShort(t.d)) + ' 해동</b> · ' + esc(t.n) + ' ' + kgv(t.k) +
-          (t.v ? ' <span class="muted">(' + esc(t.v) + (t.i ? ' · ' + esc(A.dShort(t.i)) + ' 입고' : '') + ')</span>' : '') +
-          '</span></label>';
-      });
-      h += '</div>';
-      h += '<p class="hint" style="margin:6px 0 0">고른 해동 로트는 이 완제품 LOT의 계보에 붙어 LOT 역추적에서 바로 이어집니다. ' +
-        '고르지 않아도 저장되고, 역추적에서 입고일 전 3일 내 해동 내역을 참고로 보여 줍니다.</p>';
-    }
-    return h + '</div>';
+  /* 고른 해동 한 건 → 꼬리표에 쓸 값(d · 품명 · kg)을 tx_logs 에서 찾는다 */
+  function thawRecOf(id) {
+    var list = S.ST.logs || [], e = null;
+    for (var i = 0; i < list.length; i++) if (Number(list[i].dbid) === Number(id)) { e = list[i]; break; }
+    if (!e) return null;
+    var l = A.lotById(Number(e.lid));
+    return { id: Number(e.dbid), d: e.d, n: e.n || (l && l.n) || '', k: Number(e.k || 0) };
+  }
+  /* 완제품 품목이 골라졌는가 — 콤보에서 고르면 code 가 붙고, 이름만 적어도 아는 품목이면 고른 것으로 본다 */
+  function productPicked(r) {
+    var nm = String((r && r.name) || '').trim();
+    if (!nm) return false;
+    if (r.code && fpOf(r.code)) return true;
+    for (var i = 0; i < S.FP.fps.length; i++) if (S.FP.fps[i].n === nm) return true;
+    return false;
+  }
+  function thawChipsHTML(r) {
+    var h = '';
+    (r.thaws || []).forEach(function (id) {
+      var t = thawRecOf(id); if (!t) return;
+      h += '<span class="thaw-chip"><span>' + esc(A.dShort(t.d)) + ' ' + esc(t.n) + ' ' + kgv(t.k) + '</span>' +
+        '<button type="button" class="tc-x" data-tx="' + t.id + '" aria-label="' + esc(t.n) + ' 빼기">×</button></span>';
+    });
+    return h;
+  }
+  function thawLinkHTML(r, i) {
+    if (r.kind !== 'fg' || !productPicked(r)) return '';
+    var list = thawRecent(14);
+    if (!list.length) return '';
+    var picked = r.thaws || [];
+    var h = '<div class="thaw-link" data-tl="' + i + '">' +
+      '<div class="tl-chips">' + thawChipsHTML(r) + '</div>' +
+      '<button type="button" class="thaw-add" data-ta="' + i + '">+ 원료육 연결</button>' +
+      '<div class="thaw-pop"><div class="tp-list">';
+    list.forEach(function (t) {
+      var on = picked.indexOf(t.id) >= 0;
+      h += '<label class="tp-row"><input type="checkbox" data-th="' + t.id + '"' + (on ? ' checked' : '') + '>' +
+        '<span class="tp-t"><b>' + esc(A.dShort(t.d)) + ' 해동</b> · ' + esc(t.n) + ' ' + kgv(t.k) +
+        (t.v ? ' <span class="muted">(' + esc(t.v) + (t.i ? ' · ' + esc(A.dShort(t.i)) + ' 입고' : '') + ')</span>' : '') +
+        '</span></label>';
+    });
+    h += '</div><div class="pop-f"><span class="tiny muted">최근 2주 해동 ' + list.length + '건 · 고르지 않아도 저장됩니다</span>' +
+      '<button type="button" class="btn sm" data-td="' + i + '">완료</button></div></div></div>';
+    return h;
   }
   function openInSheet(pre) {
     IND = IND || { date: A.today(), rows: [newInRow(pre)] };
@@ -746,6 +771,44 @@
           var tot = 0, w = 0;
           IND.rows.forEach(function (r) { tot += Number(r.kg || 0) * Number(r.price || 0); w += Number(r.kg || 0); });
           box.querySelector('#inSum').textContent = IND.rows.length + '줄 · ' + kgv(w) + ' · ' + won(tot);
+        }
+        /* v2.5.2 — 투입 원료육 꼬리표: 「+ 원료육 연결」을 누를 때만 목록이 열리고,
+           체크하면 그 자리에서 꼬리표가 붙는다(× 로 뺀다). 목록 밖을 누르거나 [완료]를 누르면 닫힌다. */
+        function closePops(except) {
+          box.querySelectorAll('.thaw-link.open').forEach(function (x) {
+            if (x === except) return;
+            x.classList.remove('open');
+          });
+        }
+        function bindThawLink(link, i) {
+          var add = link.querySelector('[data-ta]');
+          if (add) add.addEventListener('click', function () {
+            var on = !link.classList.contains('open');
+            closePops(link);
+            link.classList.toggle('open', on);
+          });
+          link.addEventListener('change', function (e) {
+            var cb = e.target.closest ? e.target.closest('input[data-th]') : null; if (!cb) return;
+            var rr = IND.rows[i]; if (!rr) return;
+            rr.thaws = rr.thaws || [];
+            var id = Number(cb.getAttribute('data-th')), k = rr.thaws.indexOf(id);
+            if (cb.checked && k < 0) rr.thaws.push(id);
+            else if (!cb.checked && k >= 0) rr.thaws.splice(k, 1);
+            var chips = link.querySelector('.tl-chips');
+            if (chips) chips.innerHTML = thawChipsHTML(rr);
+          });
+          link.addEventListener('click', function (e) {
+            var done = e.target.closest ? e.target.closest('[data-td]') : null;
+            if (done) { link.classList.remove('open'); return; }
+            var x = e.target.closest ? e.target.closest('[data-tx]') : null; if (!x) return;
+            var rr = IND.rows[i]; if (!rr) return;
+            var id = Number(x.getAttribute('data-tx'));
+            rr.thaws = (rr.thaws || []).filter(function (v) { return v !== id; });
+            var cb = link.querySelector('input[data-th="' + id + '"]');
+            if (cb) cb.checked = false;
+            var chips = link.querySelector('.tl-chips');
+            if (chips) chips.innerHTML = thawChipsHTML(rr);
+          });
         }
         function mountRows(bx) {
           bx.querySelectorAll('.in-row').forEach(function (rowEl) {
@@ -789,16 +852,9 @@
                 refresh();
               });
             });
-            /* 완제품 — 투입 원료육 체크(선택·복수·기본 비움). 체크는 그 자리에서만 기억한다 */
-            rowEl.querySelectorAll('input[data-th]').forEach(function (cb) {
-              cb.addEventListener('change', function () {
-                var rr = IND.rows[i]; if (!rr) return;
-                rr.thaws = rr.thaws || [];
-                var id = Number(cb.getAttribute('data-th')), k = rr.thaws.indexOf(id);
-                if (cb.checked && k < 0) rr.thaws.push(id);
-                else if (!cb.checked && k >= 0) rr.thaws.splice(k, 1);
-              });
-            });
+            /* 완제품 — 투입 원료육 꼬리표(선택·복수·기본 비움) */
+            var tlink = rowEl.querySelector('.thaw-link');
+            if (tlink) bindThawLink(tlink, i);
           });
           A.bindDates(bx);
         }
@@ -811,6 +867,11 @@
           });
           if (show) refresh();
         }
+        /* 목록 밖(다른 칸·빈 곳)을 누르면 열린 목록은 닫힌다 */
+        box.addEventListener('click', function (e) {
+          if (e.target.closest && e.target.closest('.thaw-link')) return;
+          closePops(null);
+        });
         box.querySelector('[data-x="today"]').onclick = function () { box.querySelector('#inDate').value = A.today(); box.querySelector('#inDate').blur(); };
         box.querySelector('[data-x="add"]').onclick = function () { readIn(); IND.rows.push(newInRow()); refresh(); };
         box.querySelector('[data-x="excel"]').onclick = function () { IND = null; sh.close(); A.go('excel'); };
@@ -860,7 +921,7 @@
         '</div>' : '') +
       (isRaw && r.vid ? '<div class="row" style="margin-top:6px;gap:8px"><span class="tiny muted">이미 있는 매입 전표에 붙습니다 — 매입이 두 번 잡히지 않습니다.</span>' +
         '<button class="btn sm ghost" type="button" data-k="vclear">해제</button></div>' : '') +
-      (r.kind === 'fg' ? thawPickHTML(r, i) : '') +
+      thawLinkHTML(r, i) +
       '</div>';
   }
   function saveIn(sh, date, rows) {
