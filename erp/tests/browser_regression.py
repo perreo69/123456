@@ -46,7 +46,7 @@ def run(browser, label, width, height, mobile):
             if g.get_attribute("aria-expanded") != "true":
                 g.click()
             frame.locator('#sidebar [data-page="'+target+'"]').click()
-            expect(main.locator("h1")).to_have_text(target)
+            expect(main.locator("h1")).to_have_text(app.evaluate("(p)=>pageLabel(p)", target))
         def layout(name):
             bounds = app.evaluate("""()=>{const d=document.documentElement;return {width:innerWidth,scroll:d.scrollWidth}}""")
             assert bounds["scroll"] <= bounds["width"] + 2, (name,bounds)
@@ -61,6 +61,8 @@ def run(browser, label, width, height, mobile):
         expect(frame.locator("#fields .qe-section").first.locator("summary")).to_have_text("품목 정보 직접 입력 / 수정")
         expect(frame.locator('#fields [name="LOT"]')).not_to_be_visible()
         expect(frame.locator('#fields [name="수량"]')).to_be_visible()
+        for name in ("창고","보관상태","보관조건"):
+            expect(frame.locator('#fields [name="'+name+'"]')).to_have_count(0)
         expect(frame.locator('#fields [name="품목명"]')).not_to_be_visible()
         # Exercise search and selection with isolated master data, without persisting it.
         frame.locator("#closeEditor").click()
@@ -91,6 +93,11 @@ def run(browser, label, width, height, mobile):
         layout("dashboard")
         nav("재고관리","입고입력")
         layout("inbound")
+        # Main registration action belongs at the top right, not the query toolbar.
+        registration=main.locator('.erp-page-actions [data-new="입고입력"]')
+        expect(registration).to_be_visible()
+        assert app.evaluate("""()=>{const h=document.querySelector("#main .erp-page-heading"),b=h.querySelector("[data-new]"),r=b.getBoundingClientRect(),t=h.getBoundingClientRect();return r.left>=t.left+t.width/2-2&&Math.abs(r.right-t.right)<=4}""")
+        app.evaluate("""()=>{data['품목관리']=[...(data['품목관리']||[]),{'품목명':'자동검증꽃갈비','분류':'원료육','하위분류':'우육','원산지':'미국','브랜드':'TEST','단위':'kg','보관조건':'냉동'}]}""")
         expect(main.locator(".footerbar")).to_have_count(0)
         if not mobile:
             expect(main.locator("#searchsubmit")).not_to_be_visible()
@@ -136,6 +143,7 @@ def run(browser, label, width, height, mobile):
         state=page.evaluate("window.testState")
         assert len(state["입고입력"])==1, state
         assert float(state["입고입력"][0]["수량"])==10
+        assert state['입고입력'][0]['보관조건']=='냉동' and state['입고입력'][0]['창고']=='냉동고'
         assert state['입고입력'][0]['LOT']=='R-261120-001' and state['입고입력'][0]['제조사 LOT']=='TEST-1',state
         expect(main.locator("#resultcount")).to_contain_text("1")
         main.locator("#search").fill("없는품목")
@@ -154,7 +162,7 @@ def run(browser, label, width, height, mobile):
         assert result["edit"] and result["seq"] and result["registered"],result
         safety=app.evaluate("""()=>{const r=rows('입고입력')[0],snapshot=JSON.stringify(data),old=structuredClone(data);try{r['소비기한']='2027-01-01';const after=JSON.stringify(data);const conflict=saveEvent('입고입력',{...r,'소비기한':'2027-02-01'});const rejected=!conflict&&JSON.stringify(data)===after;const preview=dashboardStockPreview();return {rejected,preview:preview.includes('자동검증꽃갈비')&&preview.includes('8 kg')}}finally{data=old;if(JSON.stringify(data)!==snapshot)throw Error('fixture restore failed')}}""")
         assert all(safety.values()),safety
-        storage=app.evaluate("""()=>{const old=data,before=JSON.stringify(data);try{data=structuredClone(data);const r={...rows('입고입력')[0],'품목명':'보관조건검증소스','분류':'부재료','하위분류':'소스','LOT':'STORAGE-1','보관조건':'실온','보관상태':'냉장','창고':'냉장고','수량':5,'날짜':'2026-11-23'};const accepted=saveEvent('입고입력',r);const item=inventory().find(x=>x['LOT']==='STORAGE-1');const conflict=saveEvent('입고입력',{...r,'보관조건':'냉동'});const move={...item,'날짜':'2026-11-24','구분':'기타 이동','출발상태':'냉장','도착상태':'실온','출발창고':'냉장고','도착창고':'실온','수량':2};const moved=saveEvent('이동입력',move);const left=inventory().filter(x=>x['LOT']==='STORAGE-1');return {accepted,condition:item?.['보관조건']==='실온'&&item?.['창고']==='냉장고',reject:!conflict,moved,preserved:left.length===2&&left.every(x=>x['보관조건']==='실온')&&left.reduce((a,x)=>a+x['수량'],0)===5,columns:defaultColumns('재고현황').length===11&&cfg['재고현황'].includes('보관조건')}}finally{data=old;if(JSON.stringify(data)!==before)throw Error('fixture restore failed')}}""")
+        storage=app.evaluate("""()=>{const old=data,before=JSON.stringify(data);try{data=structuredClone(data);const r={...rows('입고입력')[0],'품목명':'보관방법검증소스','분류':'부재료','하위분류':'소스','LOT':'STORAGE-1','수량':5,'날짜':'2026-11-23'};data['품목관리'].push({'품목명':r['품목명'],'분류':r['분류'],'하위분류':r['하위분류'],'단위':r['단위'],'보관조건':'실온'});const prepared=prepareReceiptStorage(r)==='',accepted=saveEvent('입고입력',r);const item=inventory().find(x=>x.LOT==='STORAGE-1');const condition=item?.['보관조건']==='실온'&&item?.['창고']===noStockLocation&&viewValue(item,'창고','재고현황')==='';const out={...item,'날짜':'2026-11-24','구분':'출고','거래유형':'비거래','수량':2};const sold=saveEvent('출고입력',out);const move={...item,'날짜':'2026-11-24','구분':'기타 이동','출발상태':noStockLocation,'도착상태':'냉장','출발창고':noStockLocation,'도착창고':'냉장고','수량':1};const rejected=!saveEvent('이동입력',move);const left=inventory().find(x=>x.LOT==='STORAGE-1');return {prepared,accepted,condition,sold,rejected,preserved:left?.['수량']===3&&left?.['보관조건']==='실온',columns:cfg['품목관리'].includes('보관조건')&&columnLabel('보관조건')==='보관방법'}}finally{data=old;if(JSON.stringify(data)!==before)throw Error('fixture restore failed')}}""")
         assert all(storage.values()),storage
         app.evaluate("go('대시보드')")
         expect(main.locator(".diet-stock-preview")).to_contain_text("8 kg")
@@ -264,7 +272,9 @@ def run(browser, label, width, height, mobile):
             receipt("2026-11-25","TEST-4","2","0")
             actual=page.evaluate("window.testState['입고입력'].slice(-3).map(r=>r['단가'])")
             assert actual==[100,None,0],actual
-            nav("기준정보","단가관리")
+            # Purchase price is intentionally hidden from the default navigation.
+            app.evaluate("go('단가관리')")
+            expect(main.locator("h1")).to_have_text("매입단가")
             if mobile:
                 expect(main.locator(".price-mobile-metrics").first).to_contain_text("최근 매입단가")
             else:
@@ -369,7 +379,7 @@ def run(browser, label, width, height, mobile):
             expect(frame.locator("#editor")).not_to_be_visible()
             sales=app.evaluate("""()=>({sales:financeRows('매출관리').filter(x=>x._pricePage).map(x=>[x['업체명'],x['금액']]),receivable:financeRows('미수금').find(x=>x._pricePage)?.['잔액'],supplier:rows('출고입력').at(-1)['업체명'],stock:inventory().find(x=>x['제조사 LOT']==='TEST-2')?.['수량']})""")
             assert sales=={"sales":[["테스트판매처",200]],"receivable":150,"supplier":"테스트업체","stock":4},sales
-            nav("정산관리","미지급금")
+            nav("회계관리","미지급금")
             expect(main.locator("#resultcount")).to_contain_text("2")
             layout("payables")
             print(label+": price UI and accounting regression passed",flush=True)
