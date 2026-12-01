@@ -4,7 +4,7 @@
    · core.js 의 ERP(계산) · SB(Supabase 로그인/저장) 를 그대로 쓰고, 화면만 새로 짠다.
    · 이 파일: 상태·데이터 불러오기 · 메뉴/라우터 · 공통 조각(시트·토스트·표·선택창)
                · 대표 대시보드 · 마진 분석 · LOT 계보(역추적) 계산
-   · ui-io.js : 재고 · 네 가지 입력(입고/해동·이동/출고/생산완료)
+   · ui-io.js : 재고 · 세 가지 입력(입고/해동·이동/출고)
    · ui-more.js: 정산 · 추적 화면 · 품목·거래처 · 변경이력 · 설정
    ========================================================================== */
 window.App = (function () {
@@ -26,11 +26,11 @@ window.App = (function () {
     dash: ['대시보드', '이번 달 돈 흐름과 경고등'],
     margin: ['마진 분석', '품목별 · 거래처별 매출원가와 남는 돈'],
     stock: ['재고현황', '품목과 로트를 한 줄로 — 클릭해서 작업 · 추적'],
-    history: ['입출고내역', '입고 · 해동 · 출고 · 생산을 시간순으로 한 표에'],
+    history: ['입출고내역', '원료육 · 완제품 입출고를 시간순으로 한 표에'],
     expiry: ['소비기한', '경과 · D-7 · D-30 · 기한 미등록을 한 화면에서'],
     price: ['단가추이', '품목별 최근가 · 평균 · 변동률과 거래처별 비교'],
     qc: ['품질관리', '입고검수 · 온도·CCP · 위생 · 부적합 · 기준서'],
-    input: ['입력', '입고 · 해동/이동 · 출고 · 생산완료 네 가지'],
+    input: ['입력', '입고 · 해동/이동 · 출고 세 가지'],
     settle: ['정산', '미수금 · 미지급금 · 매입매출 전표'],
     track: ['LOT 역추적', '완제품 → 원료육 · 해동 · 납품 계보'],
     more: ['더보기', '관리 메뉴'],
@@ -511,7 +511,7 @@ window.App = (function () {
   }
 
   /* ------------------------------ 메뉴 ------------------------------ */
-  /* v2.4 — 4묶음 · 15줄. 묶음 안의 화면은 위 탭(GROUPS)으로 가른다.
+  /* v2.5 — 4묶음 · 14줄(생산완료 제거). 묶음 안의 화면은 위 탭(GROUPS)으로 가른다.
      사용자는 [메뉴 편집]으로 순서·숨김·이름·시작 화면을 자기 계정·기기(localStorage)에만 저장한다. */
   var NAV = [
     { g: '', items: [
@@ -520,7 +520,6 @@ window.App = (function () {
     { g: '재고관리', items: [
       { id: 'in', go: 'input', arg: 'in', t: '입고', ic: 'in' },
       { id: 'thaw', go: 'input', arg: 'thaw', t: '해동 · 이동', ic: 'thermo' },
-      { id: 'prod', go: 'input', arg: 'prod', t: '생산완료', ic: 'make' },
       { id: 'out', go: 'input', arg: 'out', t: '출고', ic: 'out' },
       { id: 'stock', go: 'stock', arg: 'raw', grp: 'stock', t: '재고현황', ic: 'box',
         badge: function () { return expBadge(); },
@@ -618,15 +617,21 @@ window.App = (function () {
     return { v: 1, layout: out, hidden: [], labels: {}, home: 'dash' };
   }
   /* 저장된 편집 내용 + 기본값을 합친다 — 새 버전에서 늘어난 메뉴가 사라지지 않게 */
+  /* v2.5 — 없어진 메뉴(생산완료 prod 등)가 저장본에 남아 있으면 오류 없이 걸러 내고,
+     걸러 낸 게 있으면 정리된 내용을 그대로 다시 저장한다(옛 메뉴 설정 청소). */
   function menuPrefs() {
     var p = prefGet('menu'), d = menuDefault();
     if (!p) return d;
-    var out = { v: 1, layout: [], hidden: [], labels: {}, home: p.home || 'dash' }, seen = {}, i, k;
+    var out = { v: 1, layout: [], hidden: [], labels: {}, home: p.home || 'dash' }, seen = {}, dropped = 0, i, k;
     (p.layout || []).forEach(function (gr) {
       if (!gr || !gr.items) return;
       var items = [];
-      gr.items.forEach(function (id) { if (NAVDEF[id] && !seen[id]) { seen[id] = 1; items.push(id); } });
-      out.layout.push({ g: typeof gr.g === 'string' ? gr.g : '', items: items });
+      gr.items.forEach(function (id) {
+        if (NAVDEF[id] && !seen[id]) { seen[id] = 1; items.push(id); }
+        else if (!NAVDEF[id]) dropped++;
+      });
+      if (items.length) out.layout.push({ g: typeof gr.g === 'string' ? gr.g : '', items: items });
+      else dropped++;
     });
     for (i = 0; i < NAV.length; i++) {
       var add = NAV[i].items.filter(function (x) { return !seen[x.id]; }).map(function (x) { return x.id; });
@@ -636,9 +641,13 @@ window.App = (function () {
       if (slot) slot.items = slot.items.concat(add);
       else out.layout.push({ g: NAV[i].g, items: add });
     }
-    out.hidden = (p.hidden || []).filter(function (x) { return !!NAVDEF[x]; });
-    Object.keys(p.labels || {}).forEach(function (k2) { if (NAVDEF[k2]) out.labels[k2] = String(p.labels[k2] || ''); });
-    if (!NAVDEF[out.home]) out.home = 'dash';
+    (p.hidden || []).forEach(function (x) { if (NAVDEF[x]) out.hidden.push(x); else dropped++; });
+    Object.keys(p.labels || {}).forEach(function (k2) {
+      if (NAVDEF[k2]) out.labels[k2] = String(p.labels[k2] || '');
+      else dropped++;
+    });
+    if (!NAVDEF[out.home]) { out.home = 'dash'; dropped++; }
+    if (dropped) { try { prefSet('menu', out); } catch (e) { } }
     return out;
   }
   function navLabel(it, P) {
@@ -1011,12 +1020,11 @@ window.App = (function () {
     'in': ['입고', '사는 물건이 들어옵니다 — 매입·미지급 자동'],
     thaw: ['해동 · 이동', '냉동 ↔ 냉장 · 보관 위치 옮기기'],
     out: ['출고', '판매 · 현장투입 · 택배를 나눠서'],
-    prod: ['생산완료', '실제 투입 kg로 완제품 로트와 제조원가']
   };
   /* 묶음 화면은 탭 이름을 인자로 가지므로 빈 인자를 기본 탭으로 채운다 */
   function defArg(view, q) {
     q = q || '';
-    if (view === 'input') return q || 'in';
+    if (view === 'input') return (q === 'thaw' || q === 'out') ? q : 'in';
     if (view === 'stock') return (q === 'fp' || q === 'all') ? q : 'raw';
     if (view === 'settle') return (q === 'pay' || q === 'voucher') ? q : 'recv';
     if (view === 'manage') return (q === 'partners' || q === 'audit') ? q : 'items';
@@ -1641,8 +1649,7 @@ window.App = (function () {
       warn: '<div class="card warn-card"><div class="card-h"><h2>경고등</h2><span class="h-sub">눌러서 바로 확인</span></div><div class="card-b" style="padding-top:4px">' + warn + '</div></div>',
       todo: '<div class="card"><div class="card-h"><h2>오늘 할 일</h2></div><div class="card-b" style="display:flex;flex-direction:column;gap:8px">' +
         '<button class="btn primary block" data-act="newin" type="button">＋ 입고 등록</button>' +
-        '<div class="row"><button class="btn" style="flex:1" data-act="newout" type="button">출고</button>' +
-        '<button class="btn" style="flex:1" data-act="newprod" type="button">생산완료</button></div>' +
+        '<button class="btn block" data-act="newout" type="button">출고</button>' +
         '<div class="tiny muted" style="margin-top:2px">입고·판매출고는 매입·매출 전표와 미지급금·미수금에 자동으로 들어갑니다.</div></div></div>',
       margin: '<div class="grid grid2">' +
         miniMargin('품목별 마진', byItem, 'margin') + miniMargin('거래처별 마진', byPartner, 'partner') + '</div>'
@@ -1742,7 +1749,7 @@ window.App = (function () {
         '재고 → 로트 [작업]에서 단가를 채우면 다음 계산부터 정확해집니다.<span></span></div>';
     }
     h += '<p class="hint" style="margin-top:10px">원가 = 출고한 로트의 매입단가(원/kg) × 수량. 단가가 0원인 로트는 원가가 0으로 잡혀 마진이 크게 보일 수 있습니다. ' +
-      '완제품은 생산완료 때 확정한 제조원가를 씁니다.</p>';
+      '완제품은 입고단가(과거 생산완료 로트는 제조원가)를 씁니다.</p>';
     return h;
   };
   function kpi(lbl, val, sub) {
@@ -1799,7 +1806,6 @@ window.App = (function () {
   act('goqc', function () { go('qc', 'status'); });
   act('newin', function () { if (ACTS['io:in']) ACTS['io:in'](); });
   act('newout', function () { ACTS['io:out'] && ACTS['io:out'](); });
-  act('newprod', function () { ACTS['io:prod'] && ACTS['io:prod'](); });
 
   /* ------------------------------ 부팅 ------------------------------ */
   function boot() {

@@ -421,13 +421,13 @@
 
     h += '<div class="toolbar"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>' +
       '<input type="text" id="trQ" placeholder="완제품 · 원료육 이름"></div><div class="spacer"></div>' +
-      '<span class="tiny muted">' + produced.length + '개 생산 로트</span></div>';
+      '<span class="tiny muted">' + produced.length + '개 로트</span></div>';
 
     h += '<div class="grid split">';
-    h += '<div class="card"><div class="card-h"><h2>생산완료 로트</h2><span class="h-sub">누르면 계보가 펼쳐집니다</span></div><div class="card-b flush">';
+    h += '<div class="card"><div class="card-h"><h2>완제품 로트</h2><span class="h-sub">누르면 계보가 펼쳐집니다</span></div><div class="card-b flush">';
     if (A.isMobile()) {
       h += '<div class="mlist" style="padding:10px">';
-      if (!produced.length) h += '<div class="empty"><b>생산완료 기록이 없습니다</b>입력 → 생산완료에서 첫 로트를 만들어 보세요.</div>';
+      if (!produced.length) h += '<div class="empty"><b>계보가 있는 완제품 로트가 없습니다</b>입고 화면에서 완제품을 입고하며 [투입 원료육]을 고르면 여기에 이어집니다.</div>';
       produced.forEach(function (x) {
         h += '<div class="mcard" data-act="traceOpen" data-v="fp:' + x.lot.id + '">' +
           '<div class="mc-h"><span class="mc-n">' + esc(x.lot.n) + '</span><span class="mc-r">' + qty(x.lot.qty, x.lot.unit) + '</span></div>' +
@@ -450,7 +450,7 @@
           insNames: x.tr.inputs.map(function (i) { return i.name; }).slice(0, 2).join(', ') + (x.tr.inputs.length > 2 ? ' 외' : ''),
           cost: x.lot.inp > 0 ? won(x.lot.inp) : '-', id: x.lot.id };
       });
-      h += A.tableHTML(cols, A.sortRows(rows, 'track', cols), { key: 'track', sort: 'd', dir: -1, emptyTitle: '생산완료 기록이 없습니다', empty: '입력 → 생산완료에서 첫 로트를 만들어 보세요.' });
+      h += A.tableHTML(cols, A.sortRows(rows, 'track', cols), { key: 'track', sort: 'd', dir: -1, emptyTitle: '계보가 있는 완제품 로트가 없습니다', empty: '입고 화면에서 완제품을 입고하며 [투입 원료육]을 고르면 여기에 이어집니다.' });
     }
     h += '</div></div>';
 
@@ -494,24 +494,80 @@
   }
   function traceIdChip(t) { return '<span class="trace-ref">' + esc(t) + '</span>'; }
 
+  /* v2.5 — 완제품 입고에 투입 원료육을 안 적었을 때: 입고일 직전 3일 내 해동 내역(참고) */
+  function minusDays(date, n) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || '').slice(0, 10));
+    if (!m) return '';
+    var dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    dt.setDate(dt.getDate() - n);
+    var mm = dt.getMonth() + 1, dd = dt.getDate();
+    return dt.getFullYear() + '-' + (mm < 10 ? '0' : '') + mm + '-' + (dd < 10 ? '0' : '') + dd;
+  }
+  function thawNear(base, days) {
+    var b = String(base || '').slice(0, 10);
+    if (!b) return [];
+    var from = minusDays(b, days || 3), out = [];
+    (S.ST.logs || []).forEach(function (e) {
+      if (e.t !== 'thaw' || !e.lid) return;
+      if (String(e.d) < from || String(e.d) > b) return;
+      var l = A.lotById(Number(e.lid));
+      out.push({ id: e.dbid, d: e.d, n: e.n || (l && l.n) || '', k: Number(e.k || 0),
+        v: e.v || (l && l.v) || '', i: (l && l.i) || e.i || '' });
+    });
+    out.sort(function (a, b2) { return a.d < b2.d ? -1 : (a.d > b2.d ? 1 : 0); });
+    return out;
+  }
+  function thawNearHTML(base) {
+    var list = thawNear(base, 3);
+    var h = '<div class="sec-t" style="margin:16px 0 6px">직접 연결된 원료육 없음 — 입고일 직전 3일 내 해동 내역(참고)</div>';
+    if (!list.length) return h + '<p class="hint" style="margin:0">입고일 직전 3일 내 해동 내역이 없습니다.</p>';
+    h += '<div class="tp-list">';
+    list.forEach(function (t) {
+      h += '<div class="tp-row"><span class="tp-t"><b>' + esc(A.dShort(t.d)) + ' 해동</b> · ' + esc(t.n) + ' ' + kgv(t.k) +
+        (t.v ? ' <span class="muted">(' + esc(t.v) + (t.i ? ' · ' + esc(A.dShort(t.i)) + ' 입고' : '') + ')</span>' : '') +
+        '</span></div>';
+    });
+    h += '</div>';
+    return h + '<p class="hint" style="margin:6px 0 0">입고할 때 [투입 원료육]을 고르면 다음부터 여기에 바로 이어집니다.</p>';
+  }
+
   function traceFpModal(lotId) {
     var tr = A.traceFp(lotId);
     if (!tr) { A.toast('로트를 찾을 수 없습니다. 새로고침해 주세요.', 'err'); return; }
     var l = tr.lot;
+    var srcIn = !!(tr.block && tr.block.src === 'in');
+    var meatIns = tr.inputs.filter(function (x) { return x.kind === 'meat'; });
+    var ins0 = S.FP.fpLogs.filter(function (g) { return g.lotId === l.id && g.t === 'IN' && !g.undone; });
+    ins0.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+    var baseDate = tr.pr ? tr.pr.d : ((ins0[0] && ins0[0].d) || l.inD || '');
+    var prDate = baseDate;
+    var totalIn = 0; tr.inputs.forEach(function (x) { totalIn += x.cost; });
+    function closeBtn(sh) { return function () { sh.close(); }; }
+
+    /* 계보가 없거나(직접 입고 재고) 투입 원료육이 비어 있으면 — 참고 후보를 함께 보여 준다 */
     if (!tr.pr) {
+      var h0 = '<div class="trace-head"><div><div class="th-n">' + esc(l.n) + '</div>' +
+        '<div class="th-s">' + esc(l.lot || '') + ' · ' + qty(l.qty, l.unit) + ' · 소비기한 ' + A.dShort2(l.e) + '</div>' +
+        '<div class="th-s">입고 ' + A.dFull(prDate) + (l.inp > 0 ? ' · 단가 ' + won(l.inp) : '') + '</div></div>' +
+        '<div class="th-r"><b>' + qty(l.qty, l.unit) + '</b>현재고</div></div>';
+      h0 += '<p class="hint" style="margin:10px 0 0">이 로트에는 <b>투입 원료육 계보가 연결되어 있지 않습니다.</b>' +
+        (ins0.length ? '<br>입고 기록: ' + ins0.map(function (g) {
+          return A.dShort(g.d) + ' ' + esc(g.p || '거래처 없음');
+        }).join(' · ') : '') + '</p>';
+      h0 += thawNearHTML(prDate);
       A.openSheet({
-        title: l.n, sub: '생산 계보 없음',
-        body: '<p class="hint">이 로트는 생산완료로 만들어진 것이 아니라 직접 입고된 재고입니다.<br>' +
-          '입고 기록: ' + (S.FP.fpLogs.filter(function (g) { return g.lotId === l.id && g.t === 'IN'; }).map(function (g) { return A.dShort(g.d) + ' ' + (g.p || '거래처 없음'); }).join(' · ') || '없음') + '</p>'
+        title: 'LOT 계보', sub: l.n, body: h0,
+        footer: '<div class="spacer"></div><button class="btn" data-x="close">닫기</button>',
+        mount: function (box, sh) { box.querySelector('[data-x="close"]').onclick = closeBtn(sh); }
       });
       return;
     }
-    var prDate = tr.pr.d;
-    var totalIn = 0; tr.inputs.forEach(function (x) { totalIn += x.cost; });
     var h = '<div class="trace-head"><div><div class="th-n">' + esc(l.n) + '</div>' +
       '<div class="th-s">' + esc(l.lot || '') + ' · ' + qty(l.qty, l.unit) + ' · 소비기한 ' + A.dShort2(l.e) + '</div>' +
-      '<div class="th-s">생산 ' + A.dFull(prDate) + ' · 투입원가 ' + won(totalIn) + ' · 개당 ' + won(l.inp) + '</div></div>' +
-      '<div class="th-r"><b>' + won(totalIn) + '</b><span>총 제조원가</span><br>' + traceIdChip(tr.prId) + '</div></div>';
+      '<div class="th-s">' + (srcIn ? '입고 ' : '생산 ') + A.dFull(prDate) +
+      (srcIn ? (l.inp > 0 ? ' · 입고단가 ' + won(l.inp) : '') : (' · 투입원가 ' + won(totalIn) + ' · 개당 ' + won(l.inp))) + '</div></div>' +
+      '<div class="th-r"><b>' + won(srcIn ? (l.inp * l.qty || 0) : totalIn) + '</b>' +
+      (srcIn ? '입고 금액' : '총 제조원가') + '<br>' + traceIdChip(tr.prId) + '</div></div>';
 
     h += '<div class="chain">';
     /* 1. 원료육 입고 */
@@ -522,16 +578,20 @@
       h += '<div class="step in"><span class="dot"></span><div class="st-h"><b>원료육 입고</b>' +
         '<span class="st-d">' + A.dFull(inLog ? inLog.d : (L ? L.i : '')) + '</span>' +
         (inLog ? traceIdChip(A.traceId('IN', inLog.dbid, inLog.d)) : '') + '</div>' +
-        '<div class="st-b">' + esc(x.name) + ' <b>' + kgv(x.kg) + '</b> · ' + won(x.price) + '/kg' +
-        (x.cost ? ' (투입원가 ' + won(x.cost) + ')' : '') + '</div>' +
+        '<div class="st-b">' + esc(x.name) + (x.kg > 0 ? ' <b>' + kgv(x.kg) + '</b> · ' + won(x.price) + '/kg' +
+          (x.cost ? ' (투입원가 ' + won(x.cost) + ')' : '') : ' <span class="muted">투입량 미기록</span>') + '</div>' +
         '<div class="st-t">' +
         '<span>매입처 <b>' + esc((L && L.v) || (inLog ? inLog.v : '') || '-') + '</b></span>' +
         '<span>브랜드 <b>' + esc((L && L.b) || '-') + '</b></span>' +
         '<span>원산지 <b>' + esc((L && L.o) || '-') + '</b></span>' +
         '<span>소비기한 <b>' + A.dShort2(L ? L.e : '') + '</b></span>' +
         '</div></div>';
-      /* 2. 해동 */
-      var th = x.thaws.filter(function (t) { return t.d <= prDate; })[0] || x.thaws[0];
+      /* 2. 해동 — 입고에 붙인 해동 줄(x.th)이 있으면 그 줄을 그대로 짚는다 */
+      var th = null;
+      if (x.th) {
+        for (var q = 0; q < S.ST.logs.length; q++) if (Number(S.ST.logs[q].dbid) === Number(x.th)) { th = S.ST.logs[q]; break; }
+      }
+      if (!th) th = x.thaws.filter(function (t) { return t.d <= prDate; })[0] || x.thaws[0];
       if (th) {
         h += '<div class="step th"><span class="dot"></span><div class="st-h"><b>해동</b>' +
           '<span class="st-d">' + A.dFull(th.d) + '</span>' + traceIdChip(A.traceId('TH', th.dbid, th.d)) + '</div>' +
@@ -544,11 +604,13 @@
       h += '<div class="step in"><span class="dot"></span><div class="st-h"><b>부자재 · 소스 투입</b><span class="st-d">—</span></div>' +
         '<div class="st-b">' + esc(x.name) + ' <b>' + qty(x.qty, x.unit) + '</b> · ' + won(x.cost) + '</div></div>';
     });
-    /* 4. 생산완료 */
-    h += '<div class="step pr"><span class="dot"></span><div class="st-h"><b>생산완료</b>' +
+    /* 4. 완제품 입고 / (과거) 생산완료 */
+    h += '<div class="step pr"><span class="dot"></span><div class="st-h"><b>' + (srcIn ? '완제품 입고' : '생산완료') + '</b>' +
       '<span class="st-d">' + A.dFull(prDate) + '</span>' + traceIdChip(tr.prId) + '</div>' +
-      '<div class="st-b">' + esc(l.n) + ' <b>' + qty(l.qty, l.unit) + '</b> 생산 · 개당 제조원가 <b>' + won(l.inp) + '</b></div>' +
+      '<div class="st-b">' + esc(l.n) + ' <b>' + qty(l.qty, l.unit) + '</b> ' + (srcIn ? '입고' : '생산') +
+      (srcIn ? (l.inp > 0 ? ' · 입고단가 <b>' + won(l.inp) + '</b>' : '') : ' · 개당 제조원가 <b>' + won(l.inp) + '</b>') + '</div>' +
       '<div class="st-t"><span>담당 <b>' + esc(tr.pr.worker || '-') + '</b></span>' +
+      (tr.pr.p ? '<span>거래처 <b>' + esc(tr.pr.p) + '</b></span>' : '') +
       (tr.block && tr.block.n ? '<span>메모 <b>' + esc(tr.block.n) + '</b></span>' : '') + '</div></div>';
     /* 5. 납품 */
     if (tr.outs.length) {
@@ -562,8 +624,9 @@
         '<div class="st-b muted">창고에 있습니다. 출고하면 이 자리에 납품처가 붙습니다.</div></div>';
     }
     h += '</div>';
+    if (!meatIns.length) h += thawNearHTML(prDate);
     A.openSheet({ title: 'LOT 계보', sub: l.n, body: h, footer: '<div class="spacer"></div><button class="btn" data-x="close">닫기</button>', mount: function (box, sh) {
-      box.querySelector('[data-x="close"]').onclick = sh.close;
+      box.querySelector('[data-x="close"]').onclick = closeBtn(sh);
       var o = box.querySelector('[data-x="out"]');
       if (o) o.onclick = function () { sh.close(); };
     } });
@@ -789,12 +852,12 @@
       '<button class="btn" data-act="goqc2">품질관리 열기</button></div>' +
       '<p class="hint" style="margin:10px 0 0">QC 기록을 PC·폰에서 함께 보려면 Supabase SQL Editor에서 <b>sql/v2_qc.sql</b>을 한 번 실행하세요. ' +
       '표를 만들기 전에는 이 브라우저에만 저장되며 화면은 그대로 동작합니다.</p></div></div>';
-    h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>이 ERP가 일하는 방식</h2><span class="h-sub">v2.1 · 2026-11-30</span></div><div class="card-b">' +
-      '<div class="kv"><span>실무자 입력</span><b>입고 · 해동/이동 · 출고 · 생산완료 4가지</b></div>' +
+    h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>이 ERP가 일하는 방식</h2><span class="h-sub">v2.5 · 2026-12-01</span></div><div class="card-b">' +
+      '<div class="kv"><span>실무자 입력</span><b>입고 · 해동/이동 · 출고 3가지</b></div>' +
       '<div class="kv"><span>입고 저장</span><b>매입 전표 + 미지급금 자동</b></div>' +
       '<div class="kv"><span>판매 출고</span><b>매출 전표 + 미수금 + 로트원가 기반 마진</b></div>' +
       '<div class="kv"><span>현장투입 출고</span><b>매출 0원 · 생산투입 원가로만</b></div>' +
-      '<div class="kv"><span>생산완료</span><b>실투입 kg → 완제품 로트 + 제조원가</b></div>' +
+      '<div class="kv"><span>완제품 입고</span><b>투입 원료육(선택) → 완제품 로트 계보</b></div>' +
       '<div class="kv"><span>추적 번호</span><b>IN · TH · PR 은 계보 화면에서만 표시</b></div>' +
       '<p class="hint" style="margin:10px 0 0">기존 Supabase 표(lots · tx_logs · fp_products · fp_lots · fp_logs · acc_vouchers · audit_logs)를 그대로 씁니다. ' +
       'DB 구조를 바꾸지 않아 지금 있던 계정·자료가 그대로 살아 있습니다.</p></div></div>';

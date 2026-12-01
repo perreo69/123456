@@ -103,6 +103,10 @@
   .pick-row{padding:12px 10px;min-height:48px}
   .pick-row .pr-n{font-size:14px}
   .pick-list{max-height:56vh}
+  .tp-list{max-height:44vh}
+  .tp-row{min-height:46px;font-size:14px}
+  .tp-row .tp-t{white-space:normal;line-height:1.35}
+  .tp-row .muted{font-size:12px}
 
   /* 대시보드 */
   .months{height:120px;gap:6px}

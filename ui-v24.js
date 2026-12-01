@@ -13,7 +13,7 @@
   function filt() { return S.hist = S.hist || { kind: 'all', q: '' }; }
   function badge(t, k) { return '<span class="badge ' + (k || '') + '">' + esc(t) + '</span>'; }
 
-  /* 구분 — 원료육은 입고 · 해동 · 출고(현장/업체/택배/기타), 완제품은 입고 · 출고 · 생산 */
+  /* 구분 — 원료육은 입고 · 해동 · 출고(현장/업체/택배/기타), 완제품은 입고 · 출고 · 생산(과거 기록) */
   var KINDS = [
     ['all', '전체'], ['in', '입고'], ['out', '출고'], ['thaw', '해동 · 이동'], ['prod', '생산']
   ];
@@ -43,7 +43,10 @@
     for (i = 0; i < S.FP.fpLogs.length; i++) {
       var g = S.FP.fpLogs[i];
       if (g.undone) continue;
-      var isProd = !!A.parsePr(g.note);
+      /* v2.5 — 완제품 입고에 투입 원료육 계보를 붙였어도 구분은 「입고」다.
+         계보 블록에 src:'in' 이 있으면 입고, 없으면 예전 생산완료 기록(생산)으로 건다. */
+      var prb = A.parsePr(g.note);
+      var isProd = !!prb && prb.src !== 'in';
       rows.push({
         id: 'f' + g.id, src: 'fp', kind: isProd ? 'prod' : (g.t === 'IN' ? 'in' : 'out'),
         kd: isProd ? '생산' : (g.t === 'IN' ? '입고' : '출고'), kc: isProd ? 'purple' : (g.t === 'IN' ? 'blue' : 'green'),

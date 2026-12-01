@@ -5,7 +5,7 @@
 
 검사: 양식 받기(.xlsx 13열) · 사방넷/경리나라/세금계산서 내보내기 · .xls 안내 ·
       매입 전표 직접 입력 · 입고 → 기존 매입 전표 연결([[VL:]], 자동 전표 없음) ·
-      전표 상세 연결 표시/해제 · 생산완료 오늘 해동 로트 자동 채움 ·
+      전표 상세 연결 표시/해제 · 완제품 입고의 투입 원료육 후보(v2.5) ·
       폰 재고 정렬 칩 · PC 팝업 제목줄 드래그 · 금지어 0 · JS 오류 0 · 가로 넘침 0
 """
 import datetime
@@ -349,17 +349,16 @@ def pc_pass(b):
     page.wait_for_timeout(400)
     chk(page.eval_on_selector_all('table.tbl tbody tr', 'els => els.length') == rows_all, '필터 풀기 — 원래 줄 수')
 
-    # ---------------- 생산완료: 오늘 해동 로트 자동 채움
-    page.evaluate("() => App.go('input','prod')")
+    # ---------------- v2.5 — 완제품 입고의 투입 원료육 후보(생산완료 시트 대체)
+    page.evaluate("() => App.go('input','in')")
     page.wait_for_timeout(300)
-    page.evaluate("() => App.ACTS.io('prod')")
+    page.evaluate("() => App.ACTS.io('in')")
+    page.wait_for_timeout(500)
+    page.click('.in-row[data-i="0"] [data-k="kind"][data-v="fg"]')
     page.wait_for_timeout(450)
-    ins = page.evaluate("""() => {
-      const rows = [...document.querySelectorAll('.pd-in')].map(r => r.innerText);
-      return rows;
-    }""")
-    chk(len(ins) >= 1 and any('닭가리' in x for x in ins), '생산완료에 오늘 해동 로트 자동 채움', ins)
-    chk('적으세요' in last_text(page).lower(), '자동 채움 안내 문구')
+    ins = page.evaluate("""() => [...document.querySelectorAll('.sheet .thaw-pick .tp-row')].map(r => r.innerText.replace(/\\s+/g,' ').trim())""")
+    chk(len(ins) >= 1 and any('닭가리' in x for x in ins), '완제품 입고 — 최근 해동 로트 후보', ins)
+    chk('모르시면 비워두세요' in last_text(page), '후보 안내 문구(선택 · 비워두세요)')
     page.keyboard.press('Escape')
     page.wait_for_timeout(250)
 

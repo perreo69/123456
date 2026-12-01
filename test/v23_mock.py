@@ -3,11 +3,11 @@
 
   LD_LIBRARY_PATH=/workspace/tool-results/chromelibs python3 test/v23_mock.py
 
-검사: (v2.4 구조로 갱신) 왼쪽 4묶음 15줄(1440 스크롤 0·줄 수·이름) · 묶음 위 탭(재고 4·품질 2·마진 2·도구 4) ·
+검사: (v2.5 구조로 갱신) 왼쪽 4묶음 14줄(1440 스크롤 0·줄 수·이름) · 묶음 위 탭(재고 4·품질 2·마진 2·도구 4) ·
       탭 ↔ 화면 ↔ 사이드바 활성 표시 · 폰 하단 탭 5개와 더보기 ·
       안전장치 1 판매단가 0원 저장 차단 + 무상/샘플 사유만 통과(전표 0) ·
       안전장치 2 정산·연결된 전표 삭제 잠김/일반 전표는 삭제 가능 ·
-      안전장치 3 생산완료 투입 로트 필수 + 원료육 미사용 체크 ·
+      안전장치 1·2 유지(생산완료는 v2.5에서 제거) ·
       금지어 0 · JS 오류 0 · 가로 넘침 0
 """
 import datetime
@@ -183,7 +183,7 @@ def close_sheets(page):
         page.wait_for_timeout(150)
 
 
-NAV_EXPECT = ['대시보드', '입고', '해동 · 이동', '생산완료', '출고', '재고현황', '입출고내역',
+NAV_EXPECT = ['대시보드', '입고', '해동 · 이동', '출고', '재고현황', '입출고내역',
               '품질관리', '매입 · 매출', '미수금', '미지급금', '마진 · 단가', '품목', '거래처', '설정 · 이력']
 
 
@@ -192,22 +192,22 @@ def pc_pass(b):
     page = new_page(b, 1440, 900)
     chk(page.is_visible('#appView'), '로그인 → 앱')
 
-    # ---------------- 왼쪽 4묶음 15줄 (v2.4)
+    # ---------------- 왼쪽 4묶음 14줄 (v2.5)
     items = page.eval_on_selector_all('.nav .nitem', 'els => els.map(e => e.innerText.trim())')
     groups = page.eval_on_selector_all('.nav .nlabel', 'els => els.map(e => e.innerText.trim())')
-    chk(len(items) == 15, '왼쪽 메뉴 15줄', items)
+    chk(len(items) == 14, '왼쪽 메뉴 14줄', items)
     chk(groups == ['재고관리', '품질관리', '회계 · 경영', '기초자료'], '왼쪽 4묶음 이름', groups)
-    chk([i.split('\n')[0] for i in items] == NAV_EXPECT, '15줄 이름·순서', items)
+    chk([i.split('\n')[0] for i in items] == NAV_EXPECT, '14줄 이름·순서', items)
     nav_scroll = page.evaluate("() => { const n = document.querySelector('.nav'); return n.scrollHeight - n.clientHeight; }")
     chk(nav_scroll == 0, '메뉴 스크롤 없이 다 들어옴', nav_scroll)
     side_fit = page.evaluate("() => { const s = document.querySelector('.side'); return s.scrollHeight - window.innerHeight; }")
     chk(side_fit <= 0, '사이드바가 900px 화면 안', side_fit)
     nav_h = page.evaluate("() => Math.round(document.querySelector('.nav').getBoundingClientRect().height)")
     chk(nav_h > 240, '메뉴 영역 높이', nav_h)
-    page.screenshot(path=os.path.join(OUT, '1440_01_사이드바15줄.png'))
+    page.screenshot(path=os.path.join(OUT, '1440_01_사이드바14줄.png'))
 
-    # ---------------- 15줄 전부 눌러 렌더·넘침
-    for i in range(15):
+    # ---------------- 14줄 전부 눌러 렌더·넘침
+    for i in range(14):
         page.eval_on_selector_all('.nav .nitem', '(els, i) => els[i].click()', i)
         page.wait_for_timeout(320)
         title = page.inner_text('#pageTitle')
@@ -335,55 +335,21 @@ def pc_pass(b):
     chk(bool(ap) and body.get('p_unit_price') == 16000 and '[무상/샘플' not in (body.get('p_note') or ''), '정상 판매는 그대로 저장', body)
     chk(bool(posts('acc_reflect')), '정상 판매 — 매출 전표 반영 호출')
 
-    # ---------------- 안전장치 3 — 생산완료 투입 로트 필수
-    print('-- 안전장치 3: 생산완료 투입 로트 --')
-    page.evaluate("() => App.go('input','prod')")
-    page.wait_for_timeout(300)
-    page.evaluate("() => App.ACTS.io('prod')")
-    page.wait_for_timeout(500)
-    chk(page.query_selector('#pdNoRaw') is not None, '생산완료에 [원료육 미사용] 체크박스')
-    page.click('#pdProdBtn')
-    page.wait_for_timeout(500)
-    page.locator('.sheet').last.locator('.pick-row').first.click()
-    page.wait_for_timeout(400)
-    page.fill('#pdQty', '20')
-    STATE['posts'].clear()
-    page.click('[data-x="save"]')
+    # ---------------- v2.5 — 생산완료 입력이 없어졌다(대신 완제품 입고의 투입 원료육)
+    print('-- v2.5: 생산완료 제거 · 완제품 입고 투입 원료육 --')
+    page.evaluate("() => App.go('input','in')")
+    page.wait_for_timeout(350)
+    cards = page.eval_on_selector_all('#page .io-card', 'els => els.map(e => e.innerText.trim().split("\\n")[0])')
+    chk(cards == ['입고', '해동 · 이동', '출고'], '입력 카드 3개 — 생산완료 없음', cards)
+    chk(page.evaluate("() => App.ACTS['io:prod'] === undefined"), 'ACT io:prod 제거')
+    page.evaluate("() => App.ACTS.io('in')")
     page.wait_for_timeout(600)
-    chk(not posts('fp_tx_apply'), '투입 로트 없이 저장 — 막힘(전송 0)', [p[1] for p in STATE['posts']])
-    chk('투입한 원료육' in toast(page), '투입 로트 없이 저장 — 이유 안내', toast(page)[:60])
-    page.check('#pdNoRaw')
-    page.wait_for_timeout(250)
-    chk(page.is_visible('#pdNoRawWhy'), '미사용 체크 → 사유 칸 열림')
-    page.fill('#pdNoRawWhy', '완제품 단순 재포장')
-    STATE['posts'].clear()
-    page.click('[data-x="save"]')
-    page.wait_for_timeout(1000)
-    ap = posts('fp_tx_apply')
-    body = json.loads(ap[-1][2]) if ap else {}
-    chk(bool(ap) and body.get('p_source') == 'prod' and body.get('p_type') == 'IN', '미사용 체크 — 생산완료 저장', body.get('p_source'))
-    chk('[원료육 미사용' in (body.get('p_note') or ''), '비고에 [원료육 미사용: 사유]', (body.get('p_note') or '')[:80])
-    for _ in range(3):
-        page.keyboard.press('Escape'); page.wait_for_timeout(150)
-
-    # 투입 로트를 넣으면 그대로 저장
-    close_sheets(page)
-    page.evaluate("() => App.go('input','prod')")
-    page.wait_for_timeout(300)
-    page.evaluate("() => App.ACTS.io('prod')")
-    page.wait_for_timeout(800)
-    page.click('#pdProdBtn')
-    page.wait_for_timeout(500)
-    page.locator('.sheet').last.locator('.pick-row').first.click()
+    chk(page.eval_on_selector_all('.sheet .thaw-pick', 'e => e.length') == 0, '원료육 입고 — 투입 원료육 영역 없음')
+    page.click('.in-row[data-i="0"] [data-k="kind"][data-v="fg"]')
     page.wait_for_timeout(400)
-    page.fill('#pdQty', '20')
-    page.fill('.pd-in [data-f="kg"]', '3')
-    STATE['posts'].clear()
-    page.click('[data-x="save"]')
-    page.wait_for_timeout(1000)
-    ap = posts('fp_tx_apply')
-    chk(bool(ap) and '[원료육 미사용' not in (json.loads(ap[-1][2]).get('p_note') or ''), '투입 로트 있으면 그대로 저장')
-    chk(bool(posts('tx_apply')), '투입 로트 — 원료육 차감 호출')
+    chk(page.eval_on_selector_all('.sheet .thaw-pick', 'e => e.length') == 1, '완제품 입고 — 투입 원료육 영역')
+    chk(page.eval_on_selector_all('.sheet input[data-th]:checked', 'e => e.length') == 0, '투입 원료육 — 기본 비움')
+    close_sheets(page)
 
     # ---------------- 안전장치 2 — 정산·연결된 전표는 삭제 잠김
     print('-- 안전장치 2: 정산·연결 전표 잠금 --')

@@ -4,8 +4,8 @@
   LD_LIBRARY_PATH=/workspace/tool-results/chromelibs python3 test/v24_mock.py
 
 검사:
-  A. 새 기본 카테고리(4묶음 15줄): 1440×900 스크롤 0 · 이름·순서 · 품질관리 1줄 ·
-     15줄 전부 렌더·넘침 0·활성 1 · 위 탭(재고 4 · 품질 2 · 마진 2 · 설정 4) ·
+  A. 새 기본 카테고리(4묶음 14줄 · v2.5에서 생산완료 제거): 1440×900 스크롤 0 · 이름·순서 ·
+     품질관리 1줄 · 14줄 전부 렌더·넘침 0·활성 1 · 위 탭(재고 4 · 품질 2 · 마진 2 · 설정 4) ·
      LOT 역추적이 재고현황·입출고내역 로트 줄 클릭으로 열림
   B. 메뉴 편집: 순서 위/아래 · 보이기/숨기기(메뉴 편집 버튼은 항상 남음) ·
      표시 이름 · 시작 화면 · 새로고침 유지(계정×기기 localStorage) · 기본값 복원 ·
@@ -13,7 +13,7 @@
   C. 대시보드 화면 편집: 블록 숨김 · 순서 위로 · 기본값 복원
   D. 표 열 설정: 재고현황·입출고내역·매입·매출·미수금·미지급금 버튼 · 컬럼 숨김/복원 ·
      새로고침 유지 · 머리글 우클릭 값 필터와 공존
-  E. v2.3 3대 안전장치 유지: 0원 판매 차단+무상/샘플 · 정산/연결 전표 잠금 · 생산완료 투입 가드
+  E. v2.3 안전장치 유지: 0원 판매 차단+무상/샘플 · 정산/연결 전표 잠금 · 생산완료 입력은 없어짐
   F. 폰 390: 하단 탭 5개 · 더보기 개인 설정 3버튼 · 폰에서 메뉴 편집 저장(기기별 키)
   G. 금지어 0 · JS 오류 0 · 가로 넘침 0
 """
@@ -206,7 +206,7 @@ def nav_items(page):
     return page.eval_on_selector_all('.nav .nitem', 'els => els.map(e => e.innerText.trim().split("\\n")[0])')
 
 
-NAV_EXPECT = ['대시보드', '입고', '해동 · 이동', '생산완료', '출고', '재고현황', '입출고내역',
+NAV_EXPECT = ['대시보드', '입고', '해동 · 이동', '출고', '재고현황', '입출고내역',
               '품질관리', '매입 · 매출', '미수금', '미지급금', '마진 · 단가', '품목', '거래처', '설정 · 이력']
 GROUPS_EXPECT = ['재고관리', '품질관리', '회계 · 경영', '기초자료']
 
@@ -217,15 +217,15 @@ def pc_a(b):
     chk(page.is_visible('#appView'), '로그인 → 앱')
     items = nav_items(page)
     groups = page.eval_on_selector_all('.nav .nlabel', 'els => els.map(e => e.innerText.trim())')
-    chk(len(items) == 15, '왼쪽 메뉴 15줄', items)
+    chk(len(items) == 14, '왼쪽 메뉴 14줄', items)
     chk(groups == GROUPS_EXPECT, '4묶음 이름', groups)
-    chk(items == NAV_EXPECT, '15줄 이름·순서', items)
+    chk(items == NAV_EXPECT, '14줄 이름·순서', items)
     chk(page.evaluate("() => { const n = document.querySelector('.nav'); return n.scrollHeight - n.clientHeight; }") == 0,
         '1440×900 — 메뉴 스크롤 0')
     chk(page.evaluate("() => { const s = document.querySelector('.side'); return s.scrollHeight - window.innerHeight; }") <= 0,
         '사이드바가 900px 화면 안')
     chk(page.query_selector('.side-menu-btn') is not None, '사이드바에 [메뉴 편집] 버튼이 있다')
-    page.screenshot(path=os.path.join(OUT, '1440_01_사이드바15줄.png'))
+    page.screenshot(path=os.path.join(OUT, '1440_01_사이드바14줄.png'))
 
     # 품질관리는 하위 메뉴 없이 1줄
     qc_rows = page.evaluate("() => { const g = [...document.querySelectorAll('.nav .nlabel')]; const i = g.findIndex(e => e.innerText.trim() === '품질관리'); return i; }")
@@ -237,8 +237,8 @@ def pc_a(b):
       return n;
     }""") == 1, '품질관리 묶음은 딱 1줄')
 
-    # 15줄 전부 눌러 렌더·넘침·활성
-    for i in range(15):
+    # 14줄 전부 눌러 렌더·넘침·활성
+    for i in range(14):
         page.eval_on_selector_all('.nav .nitem', '(els, i) => els[i].click()', i)
         page.wait_for_timeout(330)
         title = page.inner_text('#pageTitle')
@@ -350,7 +350,7 @@ def pc_b(b):
     # 순서 — 입출고내역을 위로 한 칸
     before = nav_items(page)
     idx = before.index('입출고내역')
-    page.click('.me-r .me-mv[data-me="up"][data-g="1"][data-i="5"]')
+    page.click('.me-r .me-mv[data-me="up"][data-g="1"][data-i="%d"]' % (idx - 1))
     page.wait_for_timeout(300)
     after = nav_items(page)
     chk(after.index('입출고내역') == idx - 1, '메뉴 순서 위로 이동', after[4:7])
@@ -414,7 +414,7 @@ def pc_b(b):
     page.wait_for_timeout(400)
     page.click('.sheet [data-x="reset"]')
     page.wait_for_timeout(400)
-    chk(nav_items(page) == NAV_EXPECT, '기본값으로 되돌리기 — 15줄 원래대로', nav_items(page))
+    chk(nav_items(page) == NAV_EXPECT, '기본값으로 되돌리기 — 14줄 원래대로', nav_items(page))
     chk(page.evaluate("() => !!localStorage.getItem('mirs.v24.tester@mir.co.kr.pc.menu')") is False,
         '되돌리면 저장값을 지운다')
     page.click('.sheet [data-x="ok"]')
@@ -578,20 +578,13 @@ def pc_e(b):
         '안전장치2 — 상세에서 삭제 버튼 잠김')
     close_sheets(page)
 
-    # 3 — 생산완료 투입 로트 필수
-    page.evaluate("() => App.ACTS.io('prod')")
-    page.wait_for_timeout(600)
-    chk(page.query_selector('#pdNoRaw') is not None, '안전장치3 — [원료육 미사용] 체크박스')
-    page.click('#pdProdBtn')
-    page.wait_for_timeout(500)
-    page.locator('.sheet').last.locator('.pick-row').first.click()
-    page.wait_for_timeout(400)
-    page.fill('#pdQty', '20')
-    STATE['posts'].clear()
-    page.click('[data-x="save"]')
-    page.wait_for_timeout(600)
-    chk(not posts('fp_tx_apply') and '투입한 원료육' in toast(page), '안전장치3 — 투입 로트 없이 저장 차단', toast(page)[:50])
-    chk(page.is_visible('#pdNoRawWhy') is False, '안전장치3 — 미사용 사유 칸은 체크 전엔 숨김')
+    # 3 — 생산완료 입력은 v2.5에서 없어졌다(대신 완제품 입고의 투입 원료육 연결)
+    page.evaluate("() => App.go('input','in')")
+    page.wait_for_timeout(350)
+    cards = page.eval_on_selector_all('#page .io-card', 'els => els.map(e => e.innerText.trim().split("\\n")[0])')
+    chk(cards == ['입고', '해동 · 이동', '출고'], '생산완료 입력 카드 없음(3개)', cards)
+    chk(page.evaluate("() => App.ACTS['io:prod'] === undefined"), 'ACT io:prod 제거')
+    chk(page.query_selector('#page [data-act="newprod"]') is None, '대시보드 생산완료 버튼 없음(다른 화면에서도)')
     close_sheets(page)
 
     body_txt = page.inner_text('body')
