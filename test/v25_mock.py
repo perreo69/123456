@@ -732,6 +732,8 @@ def pc_f(b):
     chk(page.eval_on_selector_all('.in-row[data-i="0"] [data-f="brand"], .in-row[data-i="0"] [data-f="origin"]', 'e => e.length') == 2,
         '폰 기본(원료육) — 브랜드·원산지 표시')
     chk(over(page) == 0, '폰 원료육 입고 시트 넘침 0', over(page))
+    page.evaluate("""() => { const b=document.querySelector('.in-row[data-i=\"0\"] [data-f=\"brand\"]'); if (b) b.scrollIntoView({block:'center'}); }""")
+    page.wait_for_timeout(400)
     page.screenshot(path=os.path.join(OUT, '390_06_원료육입고_브랜드표시.png'))
     page.click('.in-row[data-i="0"] [data-k="kind"][data-v="fg"]')
     page.wait_for_timeout(500)

@@ -214,6 +214,8 @@ def main():
         check('폰 기본 원료육 — 브랜드·원산지 표시',
               m.eval_on_selector_all('.in-row[data-i="0"] [data-f="brand"], .in-row[data-i="0"] [data-f="origin"]', 'e => e.length') == 2)
         check('폰 원료육 입고 넘침 0', over(m) == 0, over(m))
+        m.evaluate("""() => { const b=document.querySelector('.in-row[data-i=\"0\"] [data-f=\"brand\"]'); if (b) b.scrollIntoView({block:'center'}); }""")
+        m.wait_for_timeout(400)
         shot(m, '390_04_원료육입고_브랜드표시')
         m.click('.in-row[data-i="0"] [data-k="kind"][data-v="fg"]')
         m.wait_for_timeout(700)
