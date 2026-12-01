@@ -373,6 +373,21 @@ def run(browser, label, width, height, mobile):
             expect(main.locator("#resultcount")).to_contain_text("2")
             layout("payables")
             print(label+": price UI and accounting regression passed",flush=True)
+        # Exact registered product lookup, optional production linkage and desktop action proximity.
+        production_simple=app.evaluate("""()=>{const original=data;try{
+          data=structuredClone(data);data['품목관리']=[...rows('품목관리'),{'분류':'완제품','품목명':'111','품목코드':'TEST-111'},{'분류':'완제품','품목명':'1111','품목코드':'TEST-1111'},{'분류':'원료육','품목명':'11111'}];
+          const field=document.createElement('div');field.className='field';const select=document.createElement('select');field.append(select);select.innerHTML=productionOptionsHtml();mountProductionSearch(select);
+          const input=field.querySelector('[data-production-search]');input.value='111';input.dispatchEvent(new Event('input'));const visible=[...select.options].filter(o=>o.value&&!o.hidden).map(o=>o.value);
+          select.value='1111';const r={};const exact=readProductionSelection(select,r)&&r['생산품목']==='1111'&&r._productionItemCode==='TEST-1111';select.value='11111';const invalid=!readProductionSelection(select,{});
+          const base={'날짜':'2026-11-20','분류':'완제품','하위분류':'자체생산','품목명':'1111','업체명':'','원산지':'','브랜드':'','보관상태':'냉장','창고':'냉장고','수량':12,'단위':'kg','거래유형':'비거래','입고구분':'자체생산',_autoLot:true};
+          const before=JSON.stringify(inventory().filter(x=>x['분류']==='원료육'));const finance=JSON.stringify(financeRows('매입관리'));const ok=saveEvent('입고입력',base);
+          return {exact,invalid,visible:visible.filter(x=>['111','1111','11111'].includes(x)),saved:ok&&base.LOT?.startsWith('P-')&&!base._noRaw&&!base._productionIssues,unchanged:before===JSON.stringify(inventory().filter(x=>x['분류']==='원료육'))&&finance===JSON.stringify(financeRows('매입관리'))};
+        }finally{data=original}}""")
+        assert production_simple=={"exact":True,"invalid":True,"visible":["111","1111"],"saved":True,"unchanged":True},production_simple
+        if not mobile:
+            app.evaluate("go('입고입력')")
+            distance=app.evaluate("""()=>{const title=document.querySelector('#main .erp-page-identity'),button=document.querySelector('#main .erp-page-actions>button.primary');return button.getBoundingClientRect().left-title.getBoundingClientRect().right}""")
+            assert 0<=distance<=45,(label,distance)
         # New identifiers, split thaw lineage, production trace, finance-first and
         # receipt-first linking are exercised in an isolated copy of actual app state.
         core=app.evaluate("""()=>{const original=data,copy=JSON.stringify(data);try{
