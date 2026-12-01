@@ -574,13 +574,13 @@ button.swa-work{font-size:12px;min-height:29px;padding:4px 9px;white-space:nowra
 </style>
 <style id="dashboard-link-clarity">header button.brand{border:0;background:transparent;color:inherit;padding:0;min-height:40px;box-shadow:none;justify-content:flex-start;text-align:left}header button.brand:hover{background:transparent}header button.brand:focus-visible{outline:2px solid #8cbaff;outline-offset:4px}.dashboard-scope-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:white}.dashboard-scope-bar small{display:block;color:var(--muted);margin-top:3px}.dashboard-scope-bar button{color:var(--blue);white-space:normal}.expiry-date-label{display:block;font-size:12px;font-weight:650;margin-top:3px}@media(max-width:760px){.metrics>.metric:last-child:nth-child(odd){grid-column:1/-1}.dashboard-scope-bar{flex-wrap:wrap}.dashboard-scope-bar button{min-height:36px}}</style><style id="erp-registration-workflow-v1">
 /* One existing action per screen; only its position changes. */
-#main .heading.erp-page-heading:has(.erp-page-actions>.primary){grid-template-columns:auto minmax(0,1fr);column-gap:14px}
+#main .heading.erp-page-heading:has(.erp-page-actions>.primary){grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center}
 #main .erp-page-actions:has(>.primary){justify-content:flex-start}
 #main .erp-page-actions>.primary{order:-1;margin-right:auto}
 #main .erp-page-actions>.erp-more{margin-left:auto}
 @media(min-width:761px){
  #main .heading.erp-page-heading:has(.erp-page-actions>.primary) .erp-page-identity{max-width:min(50vw,460px)}
- #main .erp-page-actions>.primary{min-height:36px}
+ #main .erp-page-actions>.primary{min-height:32px;padding:5px 12px}
 }
 @media(max-width:760px){
  #main .heading.erp-page-heading:has(.erp-page-actions>.primary){grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -1197,10 +1197,10 @@ function qualityWorkspace(p){const group=G.find(g=>g[0]==='품질관리');if(!gr
 document.addEventListener('change',e=>{if(e.target.id==='qualitySection')go(e.target.value)});
 function title(p,desc,add=false,extraPrimary='',extraSecondary=''){
  if(p==='대시보드')return '<div class="heading">'+I('chart')+'<h1>'+esc(p)+'</h1><small>'+esc(desc)+'</small><div class="spacer"></div></div>';
- const label=p==='소비기한관리'&&dashboardScope==='expiry'?'재고 알림':p==='품질현황'?'품질관리':pageLabel(p),group=G.find(g=>g[2].includes(p)),secondary=(['재고현황','입출고내역','해동관리','입고입력','출고입력','이동입력'].includes(page)?'<button type="button" data-core-trace-search>LOT 이력</button>':'')+(page==='입출고내역'?'<button type="button" data-physical-history>취소 이력</button>':'')+(p==='품목관리'?'<button type="button" id="bulkItems">'+I('download')+'일괄등록</button>':'')+extraSecondary;
+ const label=p==='소비기한관리'&&dashboardScope==='expiry'?'재고 알림':p==='품질현황'?'품질관리':pageLabel(p),secondary=(['재고현황','입출고내역','해동관리','입고입력','출고입력','이동입력'].includes(page)?'<button type="button" data-core-trace-search>LOT 이력</button>':'')+(page==='입출고내역'?'<button type="button" data-physical-history>취소 이력</button>':'')+(p==='품목관리'?'<button type="button" id="bulkItems">'+I('download')+'일괄등록</button>':'')+extraSecondary;
  const primary=extraPrimary||(['매입정산','매출정산','미지급금','미수금'].includes(p)?'<button class="primary" data-core-settle="'+(['매입정산','미지급금'].includes(p)?'매입':'매출')+'">'+I('plus')+'정산 등록</button>':'')+(['매입관리','매출관리'].includes(p)?'<button class="primary" data-core-trade-new="'+(p==='매입관리'?'매입':'매출')+'">'+I('plus')+'등록</button>':'')+(add?'<button class="primary" data-new="'+p+'">'+I('plus')+esc(['입고입력','출고입력','이동입력','품목관리','거래처관리'].includes(p)?pageLabel(p)+' 등록':'등록')+'</button>':'');
  const more=secondary?'<details class="erp-more"><summary aria-label="보조 작업">더보기 '+I('down','chev')+'</summary><div class="erp-more-menu">'+secondary+'</div></details>':'';
- return '<div class="heading erp-page-heading"><div class="erp-page-identity"><div class="erp-breadcrumb">'+esc(group?.[0]||'업무')+'</div><h1>'+esc(label)+'</h1>'+(desc&&desc!=='등록 및 조회'&&desc!=='실물·거래·정산 연동'&&desc!==label?'<small>'+esc(desc)+'</small>':'')+'</div><div class="erp-page-actions">'+more+primary+'</div></div>'+(dashboardScope==='expiry'&&p==='소비기한관리'?'':qualityWorkspace(p));
+ return '<div class="heading erp-page-heading"><div class="erp-page-identity"><h1>'+esc(label)+'</h1>'+(desc&&desc!=='등록 및 조회'&&desc!=='실물·거래·정산 연동'&&desc!==label?'<small>'+esc(desc)+'</small>':'')+'</div><div class="erp-page-actions">'+more+primary+'</div></div>'+(dashboardScope==='expiry'&&p==='소비기한관리'?'':qualityWorkspace(p));
 }
 function metric(label,val,ic,c,p){const scope=p==='소비기한관리'?'expiry':label==='오늘 입고'||label==='오늘 출고'?'today':label==='오늘의 업무'?'pending':'';if(page==='대시보드'&&!preferences().widgets.includes(label))return '';return '<button class="panel metric" data-page="'+p+'"'+(scope?' data-dashboard-scope="'+scope+'"':'')+'><span class="metricicon '+c+'">'+I(ic)+'</span><span>'+label+'<span class="num">'+val+'</span></span>'+I('chev')+'</button>'}
 function card(label,ic,p,inside){if(page==='대시보드'&&!preferences().widgets.includes(label==='재고 알림'?'재고 알림 상세':label==='재고현황 (주요 품목)'?'재고현황':label))return '';return '<section class="panel"><div class="panelhead">'+I(ic)+'<strong>'+label+'</strong><button data-page="'+p+'"'+(label==='재고 알림'?' data-dashboard-scope="expiry"':'')+'>전체보기 '+I('chev')+'</button></div>'+inside+'</section>'}
