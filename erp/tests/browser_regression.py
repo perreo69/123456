@@ -93,10 +93,10 @@ def run(browser, label, width, height, mobile):
         layout("dashboard")
         nav("재고관리","입고입력")
         layout("inbound")
-        # Main registration action belongs at the top right, not the query toolbar.
+        # Registration stays next to the heading on PC, at the lower reach area on mobile.
         registration=main.locator('.erp-page-actions [data-new="입고입력"]')
         expect(registration).to_be_visible()
-        assert app.evaluate("""()=>{const h=document.querySelector("#main .erp-page-heading"),b=h.querySelector("[data-new]"),r=b.getBoundingClientRect(),t=h.getBoundingClientRect();return r.left>=t.left+t.width/2-2&&Math.abs(r.right-t.right)<=4}""")
+        assert app.evaluate("""()=>{const h=document.querySelector("#main .erp-page-heading"),b=h.querySelector("[data-new]"),r=b.getBoundingClientRect(),t=h.querySelector("h1").getBoundingClientRect();return device()==='mobile'?getComputedStyle(b).position==='fixed'&&r.left>=0&&r.right<=innerWidth&&r.bottom>=innerHeight-90&&r.height>=44:r.left>=t.right-2&&r.left-t.right<=20&&Math.abs(r.top+r.height/2-(t.top+t.height/2))<=35}""")
         app.evaluate("""()=>{data['품목관리']=[...(data['품목관리']||[]),{'품목명':'자동검증꽃갈비','분류':'원료육','하위분류':'우육','원산지':'미국','브랜드':'TEST','단위':'kg','보관조건':'냉동'}]}""")
         expect(main.locator(".footerbar")).to_have_count(0)
         if not mobile:
@@ -193,6 +193,8 @@ def run(browser, label, width, height, mobile):
             expect(main.locator("#resultcount")).to_contain_text("0")
             assert all(abs(a-b)<1 for a,b in zip(widths,app.evaluate(measure_columns)))
             main.locator("#reset").click()
+            # Reset clears the selected stock category as well as the query.
+            app.evaluate("go('재고현황',{category:'원료육',warehouse:''})")
             meat_table.locator('th[data-sort="품목명"]').click()
             assert all(abs(a-b)<1 for a,b in zip(widths,app.evaluate(measure_columns)))
             expect(meat_table.locator('th[data-sort="단위"]')).to_have_count(0)
@@ -573,6 +575,10 @@ def run(browser, label, width, height, mobile):
             app.evaluate("go('재고현황')")
             expect(main.locator("#mobileStockList .erp-stock-compact-item").first).to_be_visible()
             expect(main.locator("#mobileStockList .diet-stock-total").first).to_be_visible()
+            # Check bottom nav and fixed registration coexist with the real mobile helper.
+            app.evaluate("go('입고입력')")
+            assert app.evaluate("""()=>{const b=document.querySelector('.erp-page-actions>[data-new]').getBoundingClientRect(),n=document.getElementById('erpBottomNav').getBoundingClientRect();return b.bottom<=n.top&&n.top-b.bottom<=20&&b.height>=44}""")
+            app.evaluate("go('재고현황')")
             expect(main.locator("#erpStockSortField option")).to_have_count(6)
             expect(main.locator('#erpStockSortField option[value="업체명"]')).to_have_text("거래처")
         persisted=page.evaluate("JSON.stringify(window.testState)")
