@@ -850,12 +850,14 @@
       field('업체', '<input class="inp" data-f="vendor" value="' + esc(r.vendor) + '" placeholder="거래처 검색" autocomplete="off">') +
       field('단가(원' + (isRaw ? '/kg' : '/개') + ')', '<input class="inp r" data-f="price" inputmode="numeric" value="' + esc(r.price) + '" placeholder="모르면 비움">') +
       '</div>' +
-      '<div class="fgrid3" style="margin-top:8px">' +
-      field('브랜드', '<input class="inp" data-f="brand" value="' + esc(r.brand) + '">') +
-      field('원산지', '<input class="inp" data-f="origin" value="' + esc(r.origin) + '">') +
-      (isRaw ? field('매입 전표', '<button class="selbtn" type="button" data-k="vl"><span class="' + (r.vid ? '' : 'ph') + '" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
-        esc(r.vid ? (r.vlabel || '매입 전표 #' + r.vid) : '연결 안 함 · 새 전표 자동') + '</span><span class="cv">고르기</span></button>') : '') +
-      '</div>' +
+      /* 브랜드 · 원산지는 원료육 로트에만 있는 값이다(lots.origin · lots.brand).
+         구분이 원료육일 때만 칸을 그리고 완제품 · 부자재에서는 숨긴다 — 저장 로직은 그대로. */
+      (isRaw ? '<div class="fgrid3" data-mo="brandorigin" style="margin-top:8px">' +
+        field('브랜드', '<input class="inp" data-f="brand" value="' + esc(r.brand) + '">') +
+        field('원산지', '<input class="inp" data-f="origin" value="' + esc(r.origin) + '">') +
+        field('매입 전표', '<button class="selbtn" type="button" data-k="vl"><span class="' + (r.vid ? '' : 'ph') + '" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
+          esc(r.vid ? (r.vlabel || '매입 전표 #' + r.vid) : '연결 안 함 · 새 전표 자동') + '</span><span class="cv">고르기</span></button>') +
+        '</div>' : '') +
       (isRaw && r.vid ? '<div class="row" style="margin-top:6px;gap:8px"><span class="tiny muted">이미 있는 매입 전표에 붙습니다 — 매입이 두 번 잡히지 않습니다.</span>' +
         '<button class="btn sm ghost" type="button" data-k="vclear">해제</button></div>' : '') +
       (r.kind === 'fg' ? thawPickHTML(r, i) : '') +

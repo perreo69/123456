@@ -4,8 +4,9 @@
   LD_LIBRARY_PATH=/workspace/tool-results/chromelibs python3 test/live_v25.py [URL]
 
 - 1440: 14줄 사이드바(생산완료 없음) · 대시보드 [오늘 할 일] 2버튼 · 메뉴 편집 14줄 ·
-        입력 카드 3개 · 완제품 입고의 [투입 원료육] · LOT 역추적(직접 연결 없으면 3일 후보)
-- 390 : 하단 탭 · 완제품 입고 투입 원료육 · 역추적
+        입력 카드 3개 · 완제품 입고의 [투입 원료육] · 브랜드·원산지는 원료육 전용(완제품 숨김) ·
+        LOT 역추적(직접 연결 없으면 3일 후보)
+- 390 : 하단 탭 · 원료육/완제품 입고의 브랜드·원산지 표시·숨김 · 투입 원료육 · 역추적
 - 쓰기 요청(POST·PATCH·DELETE·RPC 저장)이 한 건이라도 나가면 실패로 기록한다.
 """
 import os
@@ -14,7 +15,7 @@ import sys
 os.environ.setdefault('LD_LIBRARY_PATH', '/workspace/tool-results/chromelibs')
 from playwright.sync_api import sync_playwright
 
-URL = sys.argv[1] if len(sys.argv) > 1 else 'https://perreo69.github.io/123456/?v=20261201_3'
+URL = sys.argv[1] if len(sys.argv) > 1 else 'https://perreo69.github.io/123456/?v=20261201_4'
 OUT = '/workspace/downloads/erp-v2-5-실서버'
 os.makedirs(OUT, exist_ok=True)
 errs, writes = [], []
@@ -95,7 +96,7 @@ def main():
         check('사이드바 화면 안', info['sideFit'] <= 0, info['sideFit'])
         check('ACT io:prod 제거', info['ioProd'] is True)
         check('메뉴 정의에서 prod 제거', info['navProd'] is True)
-        check('캐시 토큰 20261201_3', '20261201_3' in info['v25'], info['v25'][:120])
+        check('캐시 토큰 20261201_4', '20261201_4' in info['v25'], info['v25'][:120])
 
         # 대시보드
         p.evaluate("() => App.go('dash','')")
@@ -123,13 +124,21 @@ def main():
         check('입력 카드 3개', cards == ['입고', '해동 · 이동', '출고'], cards)
         shot(p, '1440_03_입력카드3개')
 
-        # 완제품 입고 — 투입 원료육 (저장은 누르지 않는다)
+        # 완제품 입고 — 투입 원료육 · 브랜드·원산지는 원료육 전용 (저장은 누르지 않는다)
         p.evaluate("() => App.ACTS.io('in')")
         p.wait_for_timeout(900)
         check('기본 원료육 — 투입 원료육 숨김', p.eval_on_selector_all('.sheet .thaw-pick', 'e => e.length') == 0)
+        check('기본 원료육 — 브랜드·원산지 표시',
+              p.eval_on_selector_all('.in-row[data-i="0"] [data-f="brand"], .in-row[data-i="0"] [data-f="origin"]', 'e => e.length') == 2)
+        shot(p, '1440_09_원료육입고_브랜드표시')
         p.click('.in-row[data-i="0"] [data-k="kind"][data-v="fg"]')
         p.wait_for_timeout(700)
         check('완제품 — 투입 원료육 영역', p.eval_on_selector_all('.sheet .thaw-pick', 'e => e.length') == 1)
+        check('완제품 — 브랜드·원산지 숨김',
+              p.eval_on_selector_all('.in-row[data-i="0"] [data-f="brand"], .in-row[data-i="0"] [data-f="origin"]', 'e => e.length') == 0)
+        check('완제품 — 브랜드·원산지 묶음 없음',
+              p.eval_on_selector_all('.in-row[data-i="0"] [data-mo="brandorigin"]', 'e => e.length') == 0)
+        shot(p, '1440_완제품입고_브랜드숨김')
         check('투입 원료육 — 기본 비움', p.eval_on_selector_all('.sheet input[data-th]:checked', 'e => e.length') == 0)
         cand = p.eval_on_selector_all('.sheet .thaw-pick .tp-row', 'els => els.map(e => e.innerText.replace(/\\s+/g, " ").trim())')
         check('최근 해동 후보 표시', len(cand) > 0, cand[:3])
@@ -202,9 +211,16 @@ def main():
         check('폰 대시보드 — 생산완료 버튼 없음', m.query_selector('#page [data-act="newprod"]') is None)
         m.evaluate("() => App.ACTS.io('in')")
         m.wait_for_timeout(800)
+        check('폰 기본 원료육 — 브랜드·원산지 표시',
+              m.eval_on_selector_all('.in-row[data-i="0"] [data-f="brand"], .in-row[data-i="0"] [data-f="origin"]', 'e => e.length') == 2)
+        check('폰 원료육 입고 넘침 0', over(m) == 0, over(m))
+        shot(m, '390_04_원료육입고_브랜드표시')
         m.click('.in-row[data-i="0"] [data-k="kind"][data-v="fg"]')
         m.wait_for_timeout(700)
         check('폰 완제품 입고 — 투입 원료육', m.eval_on_selector_all('.sheet .thaw-pick', 'e => e.length') == 1)
+        check('폰 완제품 입고 — 브랜드·원산지 숨김',
+              m.eval_on_selector_all('.in-row[data-i="0"] [data-f="brand"], .in-row[data-i="0"] [data-f="origin"]', 'e => e.length') == 0)
+        shot(m, '390_05_완제품입고_브랜드숨김')
         check('폰 투입 원료육 넘침 0', over(m) == 0, over(m))
         m.evaluate("""() => { const r=[...document.querySelectorAll('.sheet .thaw-pick')]; if (r.length) r[0].scrollIntoView({block:'center'}); }""")
         m.wait_for_timeout(400)

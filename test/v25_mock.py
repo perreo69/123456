@@ -8,6 +8,7 @@
      입력 카드/버튼 · 메뉴 편집 목록 · 시작 화면 · 옛 localStorage(prod) 청소 ·
      과거 생산완료 기록은 입출고내역·LOT 역추적에서 그대로 조회
   B. 완제품 입고 — 투입 원료육(선택 · 복수 · 기본 비움) · 원료육/부자재에서는 숨김
+     브랜드·원산지 — 원료육에서만 표시(완제품·부자재 숨김) · 원료육 값·저장은 그대로
   C. 선택 저장 → fp_logs.note 계보([[PR]] src:'in') · LOT 역추적에 그대로 연결
   D. 빈칸 저장 → 「직접 연결된 원료육 없음 — 입고일 직전 3일 내 해동 내역(참고)」
   E. v2.1~v2.4 회귀 — 안전장치 2종(0원 판매 차단 · 정산/연결 전표 잠금) ·
@@ -371,11 +372,23 @@ def pc_b(b):
     page.evaluate("() => App.ACTS.io('in')")
     page.wait_for_timeout(600)
     chk(page.query_selector('.sheet .in-row[data-i="0"]') is not None, '입고 시트 열림')
+    chk(page.eval_on_selector_all('.in-row[data-i="0"] [data-f="brand"]', 'e => e.length') == 1,
+        '기본(원료육) — 브랜드 칸 표시')
+    chk(page.eval_on_selector_all('.in-row[data-i="0"] [data-f="origin"]', 'e => e.length') == 1,
+        '기본(원료육) — 원산지 칸 표시')
     chk(page.eval_on_selector_all('.sheet .thaw-pick', 'e => e.length') == 0, '기본(원료육) — 투입 원료육 영역 숨김')
 
     page.click('.in-row[data-i="0"] [data-k="kind"][data-v="fg"]')
     page.wait_for_timeout(450)
     chk(page.eval_on_selector_all('.sheet .thaw-pick', 'e => e.length') == 1, '완제품 — 투입 원료육 영역 표시')
+    chk(page.eval_on_selector_all('.in-row[data-i="0"] [data-f="brand"]', 'e => e.length') == 0,
+        '완제품 — 브랜드 칸 숨김')
+    chk(page.eval_on_selector_all('.in-row[data-i="0"] [data-f="origin"]', 'e => e.length') == 0,
+        '완제품 — 원산지 칸 숨김')
+    chk(page.eval_on_selector_all('.in-row[data-i="0"] [data-mo="brandorigin"]', 'e => e.length') == 0,
+        '완제품 — 브랜드·원산지 묶음 자체가 없음')
+    chk('브랜드' not in last_text(page) and '원산지' not in last_text(page), '완제품 — 화면 글자에도 브랜드·원산지 0',
+        last_text(page)[:70].replace('\n', '|'))
     stxt = last_text(page)
     chk('투입 원료육' in stxt and '선택' in stxt and '비워두세요' in stxt, '투입 원료육 — 선택·모르면 비움 안내', stxt[:80].replace('\n', '|'))
     labels = page.eval_on_selector_all('.sheet .thaw-pick .tp-row', 'els => els.map(e => e.innerText.replace(/\\s+/g, " ").trim())')
@@ -392,9 +405,13 @@ def pc_b(b):
     page.click('.in-row[data-i="0"] [data-k="kind"][data-v="mat"]')
     page.wait_for_timeout(400)
     chk(page.eval_on_selector_all('.sheet .thaw-pick', 'e => e.length') == 0, '부자재 — 투입 원료육 숨김')
+    chk(page.eval_on_selector_all('.in-row[data-i="0"] [data-f="brand"], .in-row[data-i="0"] [data-f="origin"]', 'e => e.length') == 0,
+        '부자재 — 브랜드·원산지 숨김')
     page.click('.in-row[data-i="0"] [data-k="kind"][data-v="raw"]')
     page.wait_for_timeout(400)
     chk(page.eval_on_selector_all('.sheet .thaw-pick', 'e => e.length') == 0, '원료육 — 투입 원료육 숨김')
+    chk(page.eval_on_selector_all('.in-row[data-i="0"] [data-f="brand"], .in-row[data-i="0"] [data-f="origin"]', 'e => e.length') == 2,
+        '원료육으로 돌아오면 브랜드·원산지 다시 표시')
 
     page.click('.in-row[data-i="0"] [data-k="kind"][data-v="fg"]')
     page.wait_for_timeout(450)
@@ -408,6 +425,42 @@ def pc_b(b):
         '복수 선택(2건) — 줄을 다시 그려도 유지')
     chk(page.eval_on_selector_all('.in-row[data-i="1"] .thaw-pick', 'e => e.length') == 0,
         '추가한 둘째 줄(원료육)에는 투입 원료육 없음')
+
+    # 원료육 값은 구분을 오가도 남아 있고, 저장은 예전처럼 원료육만 브랜드·원산지를 보낸다
+    page.click('.in-row[data-i="0"] [data-k="kind"][data-v="raw"]')
+    page.wait_for_timeout(400)
+    page.fill('.in-row[data-i="0"] [data-f="brand"]', '에이엠에이치')
+    page.fill('.in-row[data-i="0"] [data-f="origin"]', '호주')
+    page.wait_for_timeout(250)
+    page.click('.in-row[data-i="0"] [data-k="kind"][data-v="fg"]')
+    page.wait_for_timeout(400)
+    page.click('.in-row[data-i="0"] [data-k="kind"][data-v="raw"]')
+    page.wait_for_timeout(400)
+    chk(page.input_value('.in-row[data-i="0"] [data-f="brand"]') == '에이엠에이치', '숨겼다 다시 보여도 브랜드 값 유지',
+        page.input_value('.in-row[data-i="0"] [data-f="brand"]'))
+    chk(page.input_value('.in-row[data-i="0"] [data-f="origin"]') == '호주', '원산지 값 유지',
+        page.input_value('.in-row[data-i="0"] [data-f="origin"]'))
+    page.screenshot(path=os.path.join(OUT, '1440_12_원료육입고_브랜드표시.png'))
+
+    page.fill('.in-row[data-i="0"] [data-f="name"]', '알전각')
+    page.fill('.in-row[data-i="0"] [data-f="kg"]', '10')
+    page.fill('.in-row[data-i="0"] [data-f="exp"]', '280924')
+    page.fill('.in-row[data-i="0"] [data-f="vendor"]', '선우프레시')
+    page.wait_for_timeout(250)
+    STATE['posts'].clear()
+    page.click('.sheet [data-x="save"]')
+    page.wait_for_timeout(1200)
+    aps = posts('tx_apply')
+    body = json.loads(aps[-1][2]) if aps else {}
+    chk(bool(aps) and body.get('p_major') == '원료육', '원료육 입고 저장 호출', body.get('p_major'))
+    chk(body.get('p_brand') == '에이엠에이치' and body.get('p_origin') == '호주',
+        '원료육 저장 — 브랜드·원산지 그대로 전송(저장 로직 유지)', (body.get('p_brand'), body.get('p_origin')))
+    page.evaluate("() => App.ACTS.io('in')")
+    page.wait_for_timeout(500)
+    chk(page.eval_on_selector_all('.in-row[data-i="0"] [data-f="brand"]', 'e => e.length') == 1,
+        '다시 열어도 기본 원료육 — 브랜드 칸 표시')
+    page.keyboard.press('Escape')
+    page.wait_for_timeout(300)
     return page
 
 
@@ -673,17 +726,24 @@ def pc_f(b):
     page.keyboard.press('Escape')
     page.wait_for_timeout(300)
 
-    # 폰 완제품 입고 — 투입 원료육
+    # 폰 완제품 입고 — 투입 원료육 · 브랜드·원산지는 원료육 전용
     page.evaluate("() => App.ACTS.io('in')")
     page.wait_for_timeout(700)
+    chk(page.eval_on_selector_all('.in-row[data-i="0"] [data-f="brand"], .in-row[data-i="0"] [data-f="origin"]', 'e => e.length') == 2,
+        '폰 기본(원료육) — 브랜드·원산지 표시')
+    chk(over(page) == 0, '폰 원료육 입고 시트 넘침 0', over(page))
+    page.screenshot(path=os.path.join(OUT, '390_06_원료육입고_브랜드표시.png'))
     page.click('.in-row[data-i="0"] [data-k="kind"][data-v="fg"]')
     page.wait_for_timeout(500)
     chk(page.eval_on_selector_all('.sheet .thaw-pick', 'e => e.length') == 1, '폰 완제품 입고 — 투입 원료육 표시')
+    chk(page.eval_on_selector_all('.in-row[data-i="0"] [data-f="brand"], .in-row[data-i="0"] [data-f="origin"]', 'e => e.length') == 0,
+        '폰 완제품 입고 — 브랜드·원산지 숨김')
     n = page.eval_on_selector_all('.sheet .thaw-pick .tp-row', 'e => e.length')
     chk(n == 3, '폰 후보 3건(최근 2주)', n)
     chk(page.eval_on_selector_all('.sheet input[data-th]:checked', 'e => e.length') == 0, '폰 기본값 비움')
     chk(over(page) == 0, '폰 입고 시트 넘침 0', over(page))
     page.evaluate("() => { const s=[...document.querySelectorAll('.sheet')]; if (s.length) s[s.length-1].scrollTop = 0; }")
+    page.screenshot(path=os.path.join(OUT, '390_07_완제품입고_브랜드숨김.png'))
     page.screenshot(path=os.path.join(OUT, '390_03_완제품입고_투입원료육.png'))
     page.evaluate("""() => {
       const rows = [...document.querySelectorAll('.sheet .thaw-pick')];
