@@ -414,10 +414,13 @@
       setTimeout(function () { traceModal(tg[0], Number(tg[1])); }, 120);
     }
     if (!q) S._openTrace = '';
+    /* v2.5 — 계보가 붙은 로트뿐 아니라 재고가 있는 완제품 로트까지 보여 준다.
+       (투입 원료육을 안 고르고 입고한 로트도 여기서 눌러 「3일 해동 후보」를 볼 수 있게) */
     var produced = S.FP.fpLots.filter(function (l) { return l.qty > -0.0005; }).map(function (l) {
       var tr = A.traceFp(l.id);
-      return tr && tr.pr ? { lot: l, tr: tr } : null;
-    }).filter(Boolean).sort(function (a, b) { return (b.tr.pr.d > a.tr.pr.d) ? 1 : -1; });
+      if (!tr) return null;
+      return (tr.pr || l.qty > 0.0005) ? { lot: l, tr: tr, d: tr.pr ? tr.pr.d : (l.inD || '') } : null;
+    }).filter(Boolean).sort(function (a, b) { return (b.d > a.d) ? 1 : -1; });
 
     h += '<div class="toolbar"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>' +
       '<input type="text" id="trQ" placeholder="완제품 · 원료육 이름"></div><div class="spacer"></div>' +
@@ -427,11 +430,11 @@
     h += '<div class="card"><div class="card-h"><h2>완제품 로트</h2><span class="h-sub">누르면 계보가 펼쳐집니다</span></div><div class="card-b flush">';
     if (A.isMobile()) {
       h += '<div class="mlist" style="padding:10px">';
-      if (!produced.length) h += '<div class="empty"><b>계보가 있는 완제품 로트가 없습니다</b>입고 화면에서 완제품을 입고하며 [투입 원료육]을 고르면 여기에 이어집니다.</div>';
+      if (!produced.length) h += '<div class="empty"><b>완제품 로트가 없습니다</b>입고 화면에서 완제품을 입고하면 여기에 쌓이고, [투입 원료육]을 고르면 계보까지 이어집니다.</div>';
       produced.forEach(function (x) {
         h += '<div class="mcard" data-act="traceOpen" data-v="fp:' + x.lot.id + '">' +
           '<div class="mc-h"><span class="mc-n">' + esc(x.lot.n) + '</span><span class="mc-r">' + qty(x.lot.qty, x.lot.unit) + '</span></div>' +
-          '<div class="mc-m"><span>' + A.dShort(x.tr.pr.d) + '</span><span>원료 ' + x.tr.inputs.length + '종</span>' +
+          '<div class="mc-m"><span>' + A.dShort(x.d) + '</span><span>' + (x.tr.inputs.length ? '원료 ' + x.tr.inputs.length + '종' : '연결 없음') + '</span>' +
           '<span>원가 ' + (x.lot.inp ? won(x.lot.inp) : '-') + '</span></div>' +
           '<div class="mc-a"><button class="btn sm" data-act="traceOpen" data-v="fp:' + x.lot.id + '">계보 보기</button></div></div>';
       });
@@ -439,18 +442,21 @@
     } else {
       var cols = [
         { k: 'n', t: '완제품', w: 260, html: function (r) { return '<span class="nm">' + esc(r.n) + '</span><div class="sub">' + esc(r.lotNo || '') + '</div>'; } },
-        { k: 'd', t: '생산일', w: 100 },
+        { k: 'd', t: '입고 · 생산일', w: 110 },
         { k: 'q', t: '수량', w: 100, r: true },
         { k: 'ins', t: '투입 원료', w: 150, html: function (r) { return r.insNames; } },
         { k: 'cost', t: '제조원가', w: 120, r: true },
         { k: 'x', t: '', w: 100, c: true, sort: false, html: function (r) { return '<button class="btn sm" data-act="traceOpen" data-v="fp:' + r.id + '">계보</button>'; } }
       ];
       var rows = produced.map(function (x) {
-        return { n: x.lot.n, lotNo: x.lot.lot, d: x.tr.pr.d, q: qty(x.lot.qty, x.lot.unit),
-          insNames: x.tr.inputs.map(function (i) { return i.name; }).slice(0, 2).join(', ') + (x.tr.inputs.length > 2 ? ' 외' : ''),
+        var names = x.tr.inputs.map(function (i) { return i.name; });
+        return { n: x.lot.n, lotNo: x.lot.lot, d: x.d, q: qty(x.lot.qty, x.lot.unit),
+          insNames: names.length ? (names.slice(0, 2).join(', ') + (names.length > 2 ? ' 외' : '')) : '<span class="muted">연결 없음</span>',
           cost: x.lot.inp > 0 ? won(x.lot.inp) : '-', id: x.lot.id };
       });
-      h += A.tableHTML(cols, A.sortRows(rows, 'track', cols), { key: 'track', sort: 'd', dir: -1, emptyTitle: '계보가 있는 완제품 로트가 없습니다', empty: '입고 화면에서 완제품을 입고하며 [투입 원료육]을 고르면 여기에 이어집니다.' });
+      h += A.tableHTML(cols, A.sortRows(rows, 'track', cols), { key: 'track', sort: 'd', dir: -1,
+        emptyTitle: '완제품 로트가 없습니다', empty: '입고 화면에서 완제품을 입고하면 여기에 쌓이고, [투입 원료육]을 고르면 계보까지 이어집니다.',
+        onRow: function (r) { if (r.id) A.ACTS.traceOpen('fp:' + r.id); } });
     }
     h += '</div></div>';
 

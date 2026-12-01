@@ -435,6 +435,20 @@ def pc_cd(page):
     chk('입고일 직전 3일 내 해동 내역이 없습니다' in t3, '3일 내 해동이 없으면 없다고 표시', t3[-90:].replace('\n', '|'))
     close_sheets(page)
 
+    # 역추적 목록 — 재고가 있는 완제품 로트는 계보가 없어도 목록에 서고, 눌러서 후보를 본다
+    page.evaluate("() => App.go('track','')")
+    page.wait_for_timeout(700)
+    tl = page.inner_text('#page')
+    chk('완제품 로트' in tl, '역추적 목록 — 완제품 로트 제목', tl[:60].replace('\n', '|'))
+    chk('연결 없음' in tl, '계보 없는 로트도 목록에(연결 없음)')
+    n_rows = page.eval_on_selector_all('#page table.tbl tbody tr.data', 'e => e.length')
+    chk(n_rows >= 3, '목록에 재고·계보 로트가 함께', n_rows)
+    page.screenshot(path=os.path.join(OUT, '1440_11_역추적_목록.png'))
+    page.eval_on_selector_all('#page table.tbl tbody tr.data', '(els) => { const r = els.find(e => e.innerText.indexOf("연결 없음") >= 0); if (r) r.click(); }')
+    page.wait_for_timeout(700)
+    chk('입고일 직전 3일 내 해동 내역' in last_text(page), '목록에서 누르면 3일 해동 후보', last_text(page)[:60].replace('\n', '|'))
+    close_sheets(page)
+
     # --- C: 투입 원료육을 고른 채 저장 → note 계보
     page.evaluate("() => App.go('input','in')")
     page.wait_for_timeout(300)
