@@ -1,6 +1,6 @@
 # 미르스타푸드 ERP — 물류 재고관리 (v3.1)
 
-## v3.1 (2026-12-02) — MS Dynamics 365 톤 전면 리디자인 (?v=20261202_4)
+## v3.1 (2026-12-02) — MS Dynamics 365 톤 전면 리디자인 (?v=20261202_5)
 
 **지시: “확정한 MS Dynamics 365 스타일 시안(`12_ms_btn_dashboard.html` · `13_ms_btn_inventory.html` · `14_ms_btn_io.html`, 모바일 `11_ms_final_mobile.html`)을 실제 ERP 전체 화면(PC + 모바일)에 일괄 적용하고 실서버 배포·검증까지.”**
 기능은 **하나도 건드리지 않고** 겉모습만 MS Fluent 2 규격으로 갈아입혔습니다. `core.js`·Supabase 연동·입출고/해동·이동/출고 팝업·엑셀 일괄등록·열 설정·CSV·안전재고·소비기한·계정 로그인 모두 그대로입니다. **DB·SQL 변경 0건**, **`/erp/` · `erp-next/` 수정 0바이트**(배포 전 `git pull --rebase`로 원격 커밋 보존, 백업 태그 `v3.0-pre-ms`).
@@ -34,7 +34,7 @@
 ### 3. 파일
 | 파일 | 내용 |
 |---|---|
-| `index.html` | 앱 바·트리 내비·타이틀 띠 셸 재작성, `?v=20261202_4`, theme-color `#0F6CBD` |
+| `index.html` | 앱 바·트리 내비·타이틀 띠 셸 재작성, `?v=20261202_5`, theme-color `#0F6CBD` |
 | `style.css` | MS 토큰으로 전면 재작성(4px 카드 · 5px 버튼 · 1px 실선 표 · 커맨드 띠) |
 | `mobile.css` | 폰 전용 재작성(파랑 헤더 · 선 구획 목록 · 고정 5탭 · 8px 바텀시트) |
 | `ui.js` | 앱 바 전체 검색 동작, `작업 영역` 라벨, 최종 동기화 표시, KPI 장식 점 제거, 4대 분류 스트립 클래스, 변경이력 하이라이트 수정 |
@@ -49,7 +49,7 @@
 - `test/live_v31.py`: 실서버 읽기 전용 — 1440·1280·390 넘침 0, 쓰기 요청 0건, 콘솔 오류 0.
 
 ### 5. 주소 · 되돌리기
-- `https://perreo69.github.io/123456/?v=20261202_4`
+- `https://perreo69.github.io/123456/?v=20261202_5`
 - 이전: `?v=20261202_1` · 되돌리기 태그 **`v3.0-pre-ms`** (`git checkout v3.0-pre-ms -- index.html style.css mobile.css ui.js ui-io.js ui-more.js`)
 
 ---
