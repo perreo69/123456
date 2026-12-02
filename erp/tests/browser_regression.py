@@ -393,16 +393,17 @@ def run(browser, label, width, height, mobile):
         # New identifiers, split thaw lineage, production trace, finance-first and
         # receipt-first linking are exercised in an isolated copy of actual app state.
         core=app.evaluate("""()=>{const original=data,copy=JSON.stringify(data);try{
-          data=structuredClone(data);const base={'날짜':'2026-11-20','분류':'원료육','하위분류':'우육','품목명':'핵심검증원료','원산지':'미국','업체명':'핵심검증업체','브랜드':'CORE','보관상태':'냉동','창고':'냉동고','소비기한':'2027-11-20','수량':20,'단위':'kg','거래유형':'비거래'};
+          data=structuredClone(data);data['품목관리']=[...rows('품목관리'),{'분류':'완제품','품목명':'핵심검증완제품'},{'분류':'완제품','품목명':'핵심검증변경제품'}];const base={'날짜':'2026-11-20','분류':'원료육','하위분류':'우육','품목명':'핵심검증원료','원산지':'미국','업체명':'핵심검증업체','브랜드':'CORE','보관상태':'냉동','창고':'냉동고','소비기한':'2027-11-20','수량':20,'단위':'kg','거래유형':'비거래'};
           const a={...base,_autoLot:true},b={...base,_autoLot:true,'소비기한':'2027-12-20'};
           const receipts=saveEvent('입고입력',a)&&saveEvent('입고입력',b)&&a.LOT!==b.LOT;
           const h1={...base,LOT:a.LOT,'날짜':'2026-11-21','구분':'해동','출발상태':'냉동','도착상태':'해동','출발창고':'냉동고','도착창고':'냉장고','수량':5,'생산품목':'핵심검증완제품',_trackThaw:true};
           const h2={...h1,'날짜':'2026-11-22',_trackThaw:true};const moved=saveEvent('이동입력',h1)&&saveEvent('이동입력',h2)&&h1._toLot!==h2._toLot;
           const separate=inventory().filter(r=>[h1._toLot,h2._toLot].includes(r.LOT)).length===2;
+          const beforeMemo=JSON.stringify(replayStock()),beforeFinance=JSON.stringify(financeRows('매입관리'));const memo=!setProductionMemo(h1._toLot,'등록되지 않은 제품')&&setProductionMemo(h2._toLot,'핵심검증변경제품')&&inventory().find(r=>r.LOT===h2._toLot)?.['생산품목']==='핵심검증변경제품'&&JSON.stringify(replayStock())===beforeMemo&&JSON.stringify(financeRows('매입관리'))===beforeFinance&&rows('변경이력').at(-1)['비고'].includes('핵심검증변경제품');
           const issue={...inventory().find(r=>r.LOT===h1._toLot),'날짜':'2026-11-23','구분':'생산 투입','거래유형':'비거래','수량':3};const issued=saveEvent('출고입력',issue)&&issue['생산품목']==='핵심검증완제품';
-          const finished={...base,'날짜':'2026-11-23','분류':'완제품','하위분류':'자체생산','품목명':'핵심검증완제품','업체명':'','원산지':'','브랜드':'','수량':2,'보관상태':'냉장','창고':'냉장고',_autoLot:true,_productionIssues:[issue._seq]};
-          const made=saveEvent('입고입력',finished)&&finished.LOT.startsWith('P-')&&traceReceipt(issue.LOT)?.LOT===a.LOT;
-          const noReuse=!saveEvent('입고입력',{...finished,_autoLot:true})&&inventory().find(r=>r.LOT===h1._toLot)?.['수량']===2;
+          const finished={...base,'날짜':'2026-11-23','분류':'완제품','하위분류':'자체생산','품목명':'핵심검증완제품','업체명':'','원산지':'','브랜드':'','수량':2,'보관상태':'냉장','창고':'냉장고','입고구분':'자체생산',_autoLot:true};
+          const rawBefore=JSON.stringify(replayStock().items.filter(r=>r['분류']==='원료육'));const made=saveEvent('입고입력',finished)&&finished.LOT.startsWith('P-')&&!finished._productionIssues&&!finished._noRaw&&traceReceipt(issue.LOT)?.LOT===a.LOT;
+          const another={...finished,_autoLot:true,_productionIssues:[issue._seq]};const independent=saveEvent('입고입력',another)&&another.LOT!==finished.LOT&&!another._productionIssues&&JSON.stringify(replayStock().items.filter(r=>r['분류']==='원료육'))===rawBefore&&inventory().find(r=>r.LOT===h1._toLot)?.['수량']===2;
           const t={kind:'매입','날짜':'2026-11-24','거래처':'핵심검증업체','품목명':'핵심검증원료','수량':10,'단위':'kg','단가':100,'세금구분':'면세','정산금액':300};
           const oldQty=inventory().reduce((n,r)=>n+kg(qtyOf(r)),0);const created=createTrade(t)&&inventory().reduce((n,r)=>n+kg(qtyOf(r)),0)===oldQty;
           const part={...base,_autoLot:true,_tradeId:t.id,'거래유형':'매입','수량':4,'날짜':'2026-11-24'};
@@ -425,10 +426,10 @@ def run(browser, label, width, height, mobile):
           const q={id:'qc-local-check',kind:'inspection',payload:{status:'draft',receipts:[{seq:String(part._seq)}]}};
           qcEvents=[q];const blocked=cancelPhysical('입고입력',part._seq,'공급처 QC 차단')===false;
           qcEvents=[q,{id:'qc-local-void',previous_id:q.id,kind:'inspection',payload:{...q.payload,status:'void'}}];
-          canceled=blocked&&cancelPhysical('출고입력',issue._seq,'생산 연결 차단')===false&&cancelPhysical('입고입력',part._seq,'검수 정정 후 입고 취소')&&physicalCancellations().at(-1).original._seq===part._seq&&tradeQuantity(tradeOf(t.id))===0;
+          canceled=blocked&&physicalCancelReason('출고입력',issue._seq)===''&&cancelPhysical('입고입력',part._seq,'검수 정정 후 입고 취소')&&physicalCancellations().at(-1).original._seq===part._seq&&tradeQuantity(tradeOf(t.id))===0;
           }finally{qcEvents=oldQC}
           const out={...inventory().find(r=>r.LOT===a.LOT),'날짜':'2026-11-27','구분':'출고','거래유형':'비거래','수량':1};const outOK=saveEvent('출고입력',out),qty=inventory().find(r=>r.LOT===a.LOT)?.['수량'];const physical=outOK&&cancelPhysical('출고입력',out._seq,'가상 출고 취소')&&!cancelPhysical('출고입력',out._seq,'중복')&&inventory().find(r=>r.LOT===a.LOT)?.['수량']===qty+1&&nextSeq()>out._seq&&nextSeq()>prior&&physicalCancellations().at(-1).original._seq===out._seq;
-          return {zero,directCancel,canceled,physical,rev,voidTrade,adjust,settled,tooMuch,receipts,moved,separate,issued,made,noReuse,created,linked,excess,counted,directOK,linkedExisting,noDuplicate,clean:replayStock().errors.length===0};
+          return {zero,directCancel,canceled,physical,rev,voidTrade,adjust,settled,tooMuch,receipts,moved,separate,memo,issued,made,independent,created,linked,excess,counted,directOK,linkedExisting,noDuplicate,clean:replayStock().errors.length===0};
         }finally{data=original;if(JSON.stringify(data)!==copy)throw Error('core fixture changed original state')}}""")
         assert all(core.values()),core
         # Check finance registration dialog in each viewport without persisting test edits.
@@ -438,11 +439,26 @@ def run(browser, label, width, height, mobile):
         assert app.evaluate("()=>{const r=$('coreTradeDialog').getBoundingClientRect();return r.left>=-2&&r.right<=innerWidth+2&&r.top>=-2&&r.bottom<=innerHeight+2}")
         frame.locator("#coreTradeDialog .iconbtn").click()
         app.evaluate("go('해동관리')")
-        main.locator('[data-core-trace-search]').click()
+        trace_button=main.locator('[data-core-trace-search]')
+        if not trace_button.is_visible():
+            main.locator('.erp-more summary').click()
+        trace_button.click()
         expect(frame.locator("#coreTraceSearch")).to_be_visible()
         frame.locator("#coreTraceSearch [data-core-trace]").first.click()
         expect(frame.locator("#coreTraceDialog")).to_be_visible()
         frame.locator("#coreTraceDialog .iconbtn").click()
+        main.locator('[data-thaw="해동"]').click()
+        expect(frame.locator('#thawProductField')).to_be_visible()
+        expect(frame.locator('#thawProduct')).to_have_attribute('required','')
+        frame.locator('#closeThaw').click()
+        main.locator('[data-thaw="생산 투입"]').click()
+        expect(frame.locator('#thawProductField')).not_to_be_visible()
+        frame.locator('#closeThaw').click()
+        app.evaluate("go('입고입력')")
+        main.locator('[data-new="입고입력"]').click()
+        expect(frame.locator('#coreIssues')).to_have_count(0)
+        expect(frame.locator('#coreNoRaw')).to_have_count(0)
+        frame.locator('#closeEditor').click()
         app.evaluate("go('미지급금')")
         main.locator('[data-core-settle]').click()
         expect(frame.locator("#coreSettlementDialog")).to_be_visible()
