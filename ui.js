@@ -389,7 +389,7 @@ window.App = (function () {
         (opt.onRow ? ' data-row="' + i + '"' : '') + '>';
       for (var j = 0; j < cols.length; j++) {
         var cc = cols[j]; if (!cc) continue;
-        body += '<td class="' + (cc.r ? 'r' : (cc.c ? 'c' : '')) + '">' + (cc.html ? cc.html(r) : esc(r[cc.k] == null ? '' : r[cc.k])) + '</td>';
+        body += '<td class="' + (cc.r ? 'r' : (cc.c ? 'c' : '')) + (cc.wrap ? ' wrap' : '') + '">' + (cc.html ? cc.html(r) : esc(r[cc.k] == null ? '' : r[cc.k])) + '</td>';
       }
       body += '</tr>';
     }
