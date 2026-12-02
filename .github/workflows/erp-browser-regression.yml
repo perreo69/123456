@@ -1,0 +1,134 @@
+name: ERP browser regression
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'erp-next/operating.html'
+      - 'erp/index.html'
+      - 'erp/mobile-bottom-nav-v2.js'
+      - '.github/workflows/erp-browser-regression.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Test actual checked-out ERP in Chromium with isolated records
+        shell: bash
+        run: |
+          mkdir -p erp-test-results
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          from playwright.sync_api import sync_playwright
+          result = []
+          failures = []
+          html = Path('erp-next/operating.html').read_text()
+          nav = Path('erp/mobile-bottom-nav-v2.js').read_text()
+          fixture = {
+            '입고입력': [
+              {'날짜':'2026-01-01','품목명':'검증용 원료육','분류':'원료육','하위분류':'돈육','원산지':'국내산','업체명':'테스트 거래처','브랜드':'테스트','LOT':'TEST-LOT-1','수량':100,'단위':'kg','창고':'냉동고','보관상태':'냉동','소비기한':'2099-01-01'}
+            ],
+            '품목관리': [{'품목명':'검증용 원료육','분류':'원료육','하위분류':'돈육','단위':'kg'}],
+            '출고입력': [],
+            '이동입력': []
+          }
+          shell = """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%}iframe{display:block;width:100%;height:100%;border:0}</style></head><body><script>
+          const state=FIXTURE;
+          window.erpNextHost={ready:()=>true,initial:()=>structuredClone(state),actor:()=>({id:'fixture-user',name:'UI TEST',admin:true}),save:()=>true,work:async()=>({staff:[],messages:[]}),account:()=>{},refresh:()=>{},logout:()=>{}};
+          </script><iframe id="app" src="/erp-next/operating.html"></iframe></body></html>""".replace('FIXTURE',json.dumps(fixture,ensure_ascii=False))
+          pages=['대시보드','입출고내역','재고현황','소비기한관리','품목관리','거래처관리','브랜드관리','품목분류관리','일정관리','업무공유','환경설정','변경이력','사용자관리','권한관리','입고입력','출고입력','이동입력']
+          with sync_playwright() as p:
+            browser=p.chromium.launch(headless=True)
+            for width in [320,360,390,760,761,1024,1440]:
+              ctx=browser.new_context(viewport={'width':width,'height':900},locale='ko-KR')
+              errors=[]
+              page=ctx.new_page()
+              page.on('pageerror',lambda error: errors.append(str(error)))
+              def route(r):
+                u=r.request.url
+                if u=='http://erp.test/': r.fulfill(status=200,content_type='text/html; charset=utf-8',body=shell)
+                elif u=='http://erp.test/erp-next/operating.html': r.fulfill(status=200,content_type='text/html; charset=utf-8',body=html)
+                else: r.abort()
+              ctx.route('**/*',route)
+              try:
+                page.goto('http://erp.test/')
+                frame=page.frame_locator('#app')
+                frame.locator('#main').wait_for()
+                f=page.frames[1]
+                f.wait_for_function("document.querySelector('#main').children.length > 0")
+                f.add_script_tag(content=nav)
+                for name in pages:
+                  try:
+                    f.evaluate("(name)=>go(name,name==='소비기한관리'?{dashboard:'expiry'}:null)",name)
+                    f.wait_for_timeout(60)
+                    findings=f.evaluate("""() => {
+                      const m=document.querySelector('#main'), h=m.querySelector('.erp-page-identity'), a=m.querySelector('.erp-page-actions'), actions=[...m.querySelectorAll('.logistics-register,.erp-page-actions>.primary')].filter(e=>e.getClientRects().length), issues=[];
+                      if(!m.children.length)issues.push('empty workspace');
+                      if(h&&h.getBoundingClientRect().left>m.getBoundingClientRect().left+26)issues.push('heading not left aligned');
+                      if(actions.length&&actions[0].getBoundingClientRect().left>m.getBoundingClientRect().left+26)issues.push('registration not left aligned');
+                      for(const e of actions){const r=e.getBoundingClientRect();if(r.left<0||r.right>innerWidth+1||r.width<=0||r.height<=0)issues.push('registration outside viewport');}
+                      if(document.documentElement.scrollWidth>innerWidth+2)issues.push('document horizontal overflow');
+                      const bar=document.querySelector('#erpWorkTabs');if(innerWidth<=760&&bar.getClientRects().length)issues.push('desktop tabs visible on phone');
+                      return issues;
+                    }""")
+                    result.append({'width':width,'page':name,'issues':findings})
+                    if findings: failures.append(f'{width} {name}: {findings}')
+                    if name in ['입출고내역','재고현황','소비기한관리','품목관리','일정관리'] and width in [390,1440]:
+                      page.screenshot(path=f'erp-test-results/{width}-{name}.png',full_page=False)
+                  except Exception as e: failures.append(f'{width} {name}: {e}')
+                f.evaluate("go('입출고내역')")
+                assert f.locator('.logistics-register').count()==3
+                for button in f.locator('.logistics-register').all():
+                  button.click()
+                  assert f.locator('#editor').is_visible()
+                  f.locator('#editor').evaluate('(d)=>d.close()')
+                f.evaluate("go('재고현황')")
+                assert f.evaluate("inventory().some(r=>r['품목명']==='검증용 원료육'&&r['수량']===100)")
+                f.evaluate("query='검증용';render();go('일정관리');go('재고현황')")
+                assert f.evaluate("query")== '검증용'
+                if width>760:
+                  count=f.locator('#erpWorkTabs .worktab').count()
+                  f.evaluate("go('소비기한관리',{dashboard:'expiry'})")
+                  assert f.locator('#erpWorkTabs .worktab').count()==count
+                f.evaluate("go('일정관리')")
+                f.locator('[data-work-month="1"]').click()
+                assert f.locator('.month-grid').is_visible()
+              except Exception as e: failures.append(f'{width} interaction: {e}')
+              failures.extend(f'{width} JS: {e}' for e in errors)
+              ctx.close()
+            browser.close()
+          Path('erp-test-results/results.json').write_text(json.dumps({'screens':result,'failures':failures},ensure_ascii=False,indent=2))
+          print(json.dumps({'screen_checks':len(result),'failures':failures},ensure_ascii=False))
+          if failures: raise SystemExit(1)
+          PY
+      - name: Upload screenshots and verification results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: erp-browser-results
+          path: erp-test-results/
+          if-no-files-found: warn
+  deployed-readonly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify deployed ERP responds and compare current source
+        run: |
+          curl --fail --location --max-time 30 --silent --show-error 'https://perreo69.github.io/123456/erp/' -o /tmp/erp-index.html
+          curl --fail --location --max-time 30 --silent --show-error 'https://perreo69.github.io/123456/erp-next/operating.html' -o /tmp/erp-operating.html
+          test -s /tmp/erp-index.html
+          if cmp -s /tmp/erp-operating.html erp-next/operating.html; then
+            echo 'Deployed operating source matches checked-out source.'
+          else
+            echo 'Deployed source differs (deployment may still be pending).'
+            exit 1
+          fi
