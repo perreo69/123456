@@ -190,7 +190,22 @@ async def run(browser):
         frames[i]=next(f for f in pg.frames if "/erp-next/operating.html" in f.url)
         assert await frames[i].evaluate("()=>host.actor().id")==f"test-user-{i+1:02}"
     async def sync(i):
-        await pages[i].evaluate("()=>sync()")
+        # Only retry read-only synchronization when Chromium replaces a page context.
+        # Never retry a mutation; verify the original authenticated actor after navigation.
+        pg=pages[i]
+        for attempt in range(3):
+            try:
+                await pg.evaluate("()=>sync()")
+                frame=next(f for f in pg.frames if "/erp-next/operating.html" in f.url)
+                assert await frame.evaluate("()=>host.actor().id")==f"test-user-{i+1:02}"
+                frames[i]=frame
+                return
+            except Exception as exc:
+                if attempt==2 or "Execution context was destroyed" not in str(exc):
+                    raise
+                await pg.wait_for_load_state("domcontentloaded")
+                await pg.frame_locator("#app").locator("#main h1").wait_for(timeout=20000)
+                await pg.evaluate("()=>clearInterval(pollTimer)")
     async def sync_all():
         await asyncio.gather(*(sync(i) for i in range(10)))
     async def recover(i):
