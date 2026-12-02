@@ -51,6 +51,31 @@ def run(browser, label, width, height, mobile):
             bounds = app.evaluate("""()=>{const d=document.documentElement;return {width:innerWidth,scroll:d.scrollWidth}}""")
             assert bounds["scroll"] <= bounds["width"] + 2, (name,bounds)
             page.screenshot(path=str(ART / (label+"-"+name+".png")))
+        # Logistics work tabs are identical on PC and mobile; only the top bell opens notifications.
+        if app.evaluate("typeof logisticsOnly !== 'undefined' && logisticsOnly"):
+            before_work = page.evaluate("JSON.stringify(window.testState)")
+            if mobile:
+                frame.locator("#hamb").click()
+            frame.locator('#sidebar [data-page="일정관리"]').click()
+            expect(main.locator("h1")).to_have_text("일정관리")
+            expect(main.locator(".logistics-tabs button")).to_have_text(["일정관리", "업무전달"])
+            expect(main.locator("#workNew")).to_have_text("일정 등록")
+            main.locator('.logistics-tabs [data-page="업무공유"]').click()
+            expect(main.locator("h1")).to_have_text("업무전달")
+            expect(main.locator(".logistics-tabs button")).to_have_text(["일정관리", "업무전달"])
+            expect(main.locator("#deliveryNew")).to_be_visible()
+            expect(main.locator('[data-delivery-tab="received"]')).to_be_visible()
+            expect(main.locator('[data-delivery-tab="sent"]')).to_be_visible()
+            assert app.evaluate("""()=>['오늘의 업무','할 일','알림내역'].every(p=>!allPages().includes(p)&&!quickOptions.some(o=>o[1]===p))&&['오늘의 업무','등록 할 일','개인 업무 알림'].every(p=>!widgetOptions.includes(p))""")
+            for retired in ("오늘의 업무", "할 일", "알림내역"):
+                app.evaluate("(p)=>go(p)",retired)
+                expect(main.locator("h1")).to_have_text("일정관리")
+            frame.locator("#notice").click()
+            expect(main.locator("h1")).to_have_text("알림내역")
+            expect(main.locator(".logistics-tabs")).to_have_count(0)
+            app.evaluate("go('대시보드')")
+            assert page.evaluate("JSON.stringify(window.testState)")==before_work
+            print(label+": simplified work tabs, old routes, notification bell, unchanged data passed",flush=True)
         # Report screens are temporarily unavailable across all menu entry points.
         checks=app.evaluate("""()=>{const names=['재고보고서','매입보고서','매출보고서','생산보고서'],old=data.__prefs,original=JSON.stringify(data);try{data.__prefs={...(old||{}),[device()]:{...preferences(),home:names[0],favorites:names,quickActions:names,widgets:names.map(x=>x+' 건수')}};nav();const checks={menu:!document.querySelector('#sidebar [data-group="보고서"]'),favorites:names.every(x=>!document.querySelector('#sidebar [data-page="'+x+'"]')),catalog:names.every(x=>!allPages().includes(x)&&!quickKeys.includes(x)&&!widgetOptions.includes(x+' 건수')),start:startupPage()==='대시보드',preserved:names.every(x=>Object.hasOwn(cfg,x)&&readOnly.has(x)&&Array.isArray(source(x)))};go(names[0]);checks.direct=page==='대시보드';return checks}finally{if(old===undefined)delete data.__prefs;else data.__prefs=old;nav();render();if(JSON.stringify(data)!==original)throw Error('Report visibility changed data')}}""")
         assert all(checks.values()),checks
