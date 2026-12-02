@@ -710,7 +710,7 @@
     all.forEach(function (x) { if (cnt[x.grp] !== undefined) cnt[x.grp]++; });
     var list = all.filter(function (p) {
       if (F.cat !== 'all' && p.grp !== F.cat) return false;
-      if (F.cat !== 'all' && !F.zero && p.kind === 'fp' && p.active === false) return false;
+      if (!F.zero && p.kind === 'fp' && p.active === false) return false;
       if (F.q && !ERP.textHit(p.n + ' ' + p.code + ' ' + (p.spec || '') + ' ' + (p.cat || ''), F.q)) return false;
       return true;
     }).sort(function (a, b) { return String(a.n).localeCompare(String(b.n), 'ko'); });
@@ -807,9 +807,9 @@
             spec: box.querySelector('#pfSpec').value.trim(), unit: box.querySelector('#pfUnit').value.trim() || '개',
             inp: p ? p.inp : 0, outp: p ? p.outp : 0,
             active: p ? p.active !== false : true
-          }).then(function () {
-            var nk = 'f:' + (p ? p.code : '');
-            A.safetySet(nk, box.querySelector('#pfSafe').value);
+          }).then(function (res) {
+            var code2 = p ? p.code : ((res && res.code) || '');
+            if (code2) A.safetySet('f:' + code2, box.querySelector('#pfSafe').value);
             sh.close(); A.toast('저장했습니다.', 'ok'); A.load({ force: true });
           }, function (e) { A.toast((e && e.message) || '저장하지 못했습니다.', 'err', 5000); });
         };
