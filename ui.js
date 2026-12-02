@@ -23,11 +23,11 @@ window.App = (function () {
   };
   var VIEWS = {};
   var TITLES = {
-    dash: ['대시보드', '이번 달 돈 흐름과 경고등'],
+    dash: ['대시보드', '오늘 입출고와 재고 경고'],
     margin: ['마진 분석', '품목별 · 거래처별 매출원가와 남는 돈'],
-    stock: ['재고현황', '품목과 로트를 한 줄로 — 클릭해서 작업 · 추적'],
-    history: ['입출고내역', '원료육 · 완제품 입출고를 시간순으로 한 표에'],
-    expiry: ['소비기한', '경과 · D-7 · D-30 · 기한 미등록을 한 화면에서'],
+    stock: ['재고', '원료육 · 완제품 · 부재료 · 부자재'],
+    history: ['입출고', '입고 · 해동·이동 · 출고를 한 표에'],
+    expiry: ['소비기한 임박', '경과 · D-7 · D-30 · 기한 미등록'],
     price: ['단가추이', '품목별 최근가 · 평균 · 변동률과 거래처별 비교'],
     qc: ['품질관리', '입고검수 · 온도·CCP · 위생 · 부적합 · 기준서'],
     input: ['입력', '입고 · 해동/이동 · 출고 세 가지'],
@@ -35,8 +35,8 @@ window.App = (function () {
     track: ['LOT 역추적', '완제품 → 원료육 · 해동 · 납품 계보'],
     more: ['더보기', '관리 메뉴'],
     manage: ['품목 · 거래처', '마스터와 변경이력'],
-    settings: ['설정', '계정 · 화면 · 데이터'],
-    excel: ['엑셀 가져오기', '입고 명세를 한 번에']
+    settings: ['설정 · 이력', '메뉴 · 화면 · 열 · 계정'],
+    excel: ['엑셀', '일괄 입고와 내보내기']
   };
 
   /* ------------------------------ 도우미 ------------------------------ */
@@ -513,75 +513,41 @@ window.App = (function () {
   /* ------------------------------ 메뉴 ------------------------------ */
   /* v2.5 — 4묶음 · 14줄(생산완료 제거). 묶음 안의 화면은 위 탭(GROUPS)으로 가른다.
      사용자는 [메뉴 편집]으로 순서·숨김·이름·시작 화면을 자기 계정·기기(localStorage)에만 저장한다. */
+  /* v3.0 — 대분류 없이 5줄. 설정·이력만 사이드바 맨 아래 작은 줄로 둔다. */
   var NAV = [
     { g: '', items: [
-      { id: 'dash', go: 'dash', t: '대시보드', ic: 'grid' }
-    ] },
-    { g: '재고관리', items: [
-      { id: 'in', go: 'input', arg: 'in', t: '입고', ic: 'in' },
-      { id: 'thaw', go: 'input', arg: 'thaw', t: '해동 · 이동', ic: 'thermo' },
-      { id: 'out', go: 'input', arg: 'out', t: '출고', ic: 'out' },
-      { id: 'stock', go: 'stock', arg: 'raw', grp: 'stock', t: '재고현황', ic: 'box',
+      { id: 'dash', go: 'dash', t: '대시보드', ic: 'grid' },
+      { id: 'io', go: 'history', t: '입출고', ic: 'in',
+        on: function () { return S.view === 'history'; } },
+      { id: 'stock', go: 'stock', arg: 'all', grp: 'stock', t: '재고', ic: 'box',
         badge: function () { return expBadge(); },
         on: function () { return S.view === 'stock' || S.view === 'expiry'; } },
-      { id: 'history', go: 'history', t: '입출고내역', ic: 'clock' }
-    ] },
-    { g: '품질관리', items: [
-      { id: 'qc', go: 'qc', arg: 'status', grp: 'quality', t: '품질관리', ic: 'shield',
-        badge: function () { return qcBadge(); },
-        on: function () { return S.view === 'qc' || S.view === 'track'; } }
-    ] },
-    { g: '회계 · 경영', items: [
-      { id: 'voucher', go: 'settle', arg: 'voucher', t: '매입 · 매출', ic: 'doc',
-        on: function () { return S.view === 'settle' && (S.q.settle || 'recv') === 'voucher'; } },
-      { id: 'recv', go: 'settle', arg: 'recv', t: '미수금', ic: 'trend',
-        badge: function () { return moneyBadge('recv'); },
-        on: function () { return S.view === 'settle' && (S.q.settle || 'recv') === 'recv'; } },
-      { id: 'pay', go: 'settle', arg: 'pay', t: '미지급금', ic: 'out',
-        badge: function () { return moneyBadge('pay'); },
-        on: function () { return S.view === 'settle' && S.q.settle === 'pay'; } },
-      { id: 'margin', go: 'margin', arg: 'item', grp: 'margin', t: '마진 · 단가', ic: 'chart',
-        on: function () { return S.view === 'margin' || S.view === 'price'; } }
-    ] },
-    { g: '기초자료', items: [
       { id: 'items', go: 'manage', arg: 'items', t: '품목', ic: 'tag',
-        on: function () { return S.view === 'manage' && (S.q.manage || 'items') !== 'audit' && (S.q.manage || 'items') !== 'partners'; } },
+        on: function () { return S.view === 'manage' && (S.q.manage || 'items') !== 'partners'; } },
       { id: 'partners', go: 'manage', arg: 'partners', t: '거래처', ic: 'tag',
-        on: function () { return S.view === 'manage' && S.q.manage === 'partners'; } },
-      { id: 'tools', go: 'excel', arg: 'import', grp: 'tools', t: '설정 · 이력', ic: 'gear',
-        on: function () { return S.view === 'excel' || S.view === 'settings' || (S.view === 'manage' && S.q.manage === 'audit'); } }
+        on: function () { return S.view === 'manage' && S.q.manage === 'partners'; } }
     ] }
   ];
-  /* 묶음별 위 탭 — 사이드바 한 줄이 여러 화면을 품는다 */
+  /* 위 탭 — 재고의 네 분류 + 소비기한, 설정·이력의 두 화면 */
   var GROUPS = {
-    stock: { title: '재고현황', tabs: [
-      { t: '원료육', go: 'stock', arg: 'raw' },
-      { t: '완제품', go: 'stock', arg: 'fp' },
+    stock: { title: '재고', tabs: [
       { t: '전체', go: 'stock', arg: 'all' },
-      { t: '소비기한', go: 'expiry', arg: 'all', badge: function () { return expBadge(); }, bk: 'alert' }
+      { t: '원료육', go: 'stock', arg: 'raw' },
+      { t: '완제품', go: 'stock', arg: 'fg' },
+      { t: '부재료', go: 'stock', arg: 'mat' },
+      { t: '부자재', go: 'stock', arg: 'sub' },
+      { t: '소비기한 임박', go: 'expiry', arg: 'all', badge: function () { return expBadge(); }, bk: 'alert' }
     ] },
-    quality: { title: '품질관리', tabs: [
-      { t: '품질관리 · HACCP', go: 'qc', arg: 'status', badge: function () { return qcBadge(); }, bk: 'alert' },
-      { t: 'LOT 역추적', go: 'track', base: true }
-    ] },
-    acc: null,
-    margin: { title: '마진 · 단가', tabs: [
-      { t: '마진 분석', go: 'margin', arg: 'item' },
-      { t: '단가추이', go: 'price', base: true }
-    ] },
-    master: null,
     tools: { title: '설정 · 이력', tabs: [
-      { t: '일괄입고', go: 'excel', arg: 'import', sub: '입고 명세 엑셀(.xlsx · .xls · .csv)을 한 번에' },
-      { t: '내보내기', go: 'excel', arg: 'export', sub: '사방넷 입고 · 경리나라 매출 · 세금계산서' },
-      { t: '변경이력', go: 'manage', arg: 'audit', sub: '재고 수정 · 정보 수정 기록' },
-      { t: '설정', go: 'settings', base: true, sub: '계정 · 화면 · 자료 현황' }
+      { t: '설정', go: 'settings', base: true, sub: '메뉴 · 화면 · 열 · 계정' },
+      { t: '변경이력', go: 'manage', arg: 'audit', sub: '재고 수정 · 정보 수정 기록' }
     ] }
   };
   var LAST = {};   /* 묶음별 마지막 탭 — 사이드바에서 다시 눌러도 보던 화면으로 */
 
   /* ------------------------- 개인 설정 (계정 이메일 × 기기 localStorage) ------------------------- */
   /* DB 스키마를 바꾸지 않는다. 남의 화면·계정에는 아무 영향이 없다. */
-  var PREF_NS = 'mirs.v24.';
+  var PREF_NS = 'mirs.v3.';   /* v3.0 — 예전 4묶음 14줄 시절 설정은 버리고 새로 시작한다 */
   var COLSPEC = {};   /* 표 키 → 컬럼 정의(마지막으로 그린 표). [열 설정] 창이 읽는다 */
   function devKind() { return isMobile() ? 'mobile' : 'pc'; }
   function prefBase() {
@@ -656,12 +622,10 @@ window.App = (function () {
   }
   /* 대시보드 블록 — 화면 편집 */
   var DASH_BLOCKS = [
-    { id: 'kpi', t: '요약 지표 (매입 · 생산투입 · 매출 · 추정이익 · 재고자산)' },
-    { id: 'months', t: '최근 6개월 돈 흐름' },
-    { id: 'warn', t: '경고등' },
-    { id: 'feed', t: '최근 입력' },
-    { id: 'todo', t: '오늘 할 일' },
-    { id: 'margin', t: '품목별 · 거래처별 마진' }
+    { id: 'kpi', t: '오늘 입출고 · 보관 현황' },
+    { id: 'cats', t: '4대 분류 재고 요약' },
+    { id: 'warn', t: '경고등 (소비기한 · 안전재고)' },
+    { id: 'feed', t: '최근 입력' }
   ];
   function dashBlockDef(id) {
     for (var i = 0; i < DASH_BLOCKS.length; i++) if (DASH_BLOCKS[i].id === id) return DASH_BLOCKS[i];
@@ -758,10 +722,8 @@ window.App = (function () {
   /* 위 탭 — 지금 화면이 속한 묶음의 탭 줄 */
   function groupKeyOf(view, q) {
     if (view === 'stock' || view === 'expiry') return 'stock';
-    if (view === 'qc' || view === 'track') return 'quality';
-    if (view === 'margin' || view === 'price') return 'margin';
     if (view === 'manage') return q === 'audit' ? 'tools' : '';
-    if (view === 'excel' || view === 'settings') return 'tools';
+    if (view === 'settings') return 'tools';
     return '';
   }
   function viewTabsHTML() {
@@ -782,23 +744,25 @@ window.App = (function () {
   }
   function tabRender() {
     var tabs = $('tabbar'); if (!tabs) return;
-    var v = S.view;
+    var v = S.view, q = S.q[v] || '';
     tabs.querySelectorAll('button').forEach(function (b) {
       var g = b.getAttribute('data-go');
       var on;
       if (g === 'dash') on = v === 'dash';
       else if (g === 'stock') on = (v === 'stock' || v === 'expiry');
       else if (g === 'history') on = v === 'history';
-      else if (g === 'settle') on = (v === 'settle' || v === 'margin' || v === 'price');
-      else on = ['qc', 'track', 'manage', 'excel', 'settings', 'more'].indexOf(v) >= 0;
+      else if (g === 'manage') on = v === 'manage' && q !== 'partners';
+      else on = ['more', 'settings'].indexOf(v) >= 0 || (v === 'manage' && q === 'partners') || v === 'excel';
       b.classList.toggle('on', on);
     });
+    var st = $('sideTools');
+    if (st) st.classList.toggle('on', v === 'settings' || v === 'excel' || (v === 'manage' && q === 'audit'));
   }
 
   /* ------------------------------ 개인 설정 창 (메뉴 · 화면 · 열) ------------------------------ */
   var COLKEYS = [
-    ['stkRaw', '재고현황 · 원료육'], ['stkFp', '재고현황 · 완제품'], ['stkAll', '재고현황 · 전체'],
-    ['history', '입출고내역'], ['voucher', '매입 · 매출'], ['settle:recv', '미수금'], ['settle:pay', '미지급금']
+    ['stkRaw', '재고 · 원료육'], ['stkFp', '재고 · 완제품/부재료/부자재'], ['stkAll', '재고 · 전체'],
+    ['history', '입출고'], ['items', '품목']
   ];
   function colKeyLabel(k) {
     for (var i = 0; i < COLKEYS.length; i++) if (COLKEYS[i][0] === k) return COLKEYS[i][1];
@@ -1025,7 +989,7 @@ window.App = (function () {
   function defArg(view, q) {
     q = q || '';
     if (view === 'input') return (q === 'thaw' || q === 'out') ? q : 'in';
-    if (view === 'stock') return (q === 'fp' || q === 'all') ? q : 'raw';
+    if (view === 'stock') return ['all', 'fg', 'mat', 'sub'].indexOf(q) >= 0 ? q : 'raw';
     if (view === 'settle') return (q === 'pay' || q === 'voucher') ? q : 'recv';
     if (view === 'manage') return (q === 'partners' || q === 'audit') ? q : 'items';
     if (view === 'qc') return q || 'status';
@@ -1036,11 +1000,8 @@ window.App = (function () {
   }
   /* 줄마다 제목이 다른 화면 — 위 탭 없이 사이드바가 나누는 곳 */
   var PAGE_TITLES = {
-    'settle/voucher': ['매입 · 매출', '전표 목록 · 경리나라 · 세금계산서 내보내기'],
-    'settle/recv': ['미수금', '거래처별 남은 미수금 — 수금하면 여기서 빠집니다'],
-    'settle/pay': ['미지급금', '거래처별 남은 미지급금 — 지급하면 여기서 빠집니다'],
-    'manage/items': ['품목', '품목 마스터 · 사용/미사용'],
-    'manage/partners': ['거래처', '거래처 마스터 · 연락처와 거래 이력']
+    'manage/items': ['품목', '원료육 · 완제품 · 부재료 · 부자재 · 사용/미사용'],
+    'manage/partners': ['거래처', '거래처 검색 · 최근 입출고']
   };
   function titleOf(view, q) {
     if (view === 'input') return INPUT_T[q || 'in'] || TITLES.input;
@@ -1527,135 +1488,162 @@ window.App = (function () {
   }
 
   /* ------------------------------ 화면: 대시보드 ------------------------------ */
-  VIEWS.dash = function () {
-    var ym = S.month || ymNow();
-    var M = monthMoney(ym);
-    var prev = monthMoney(ymAdd(ym, -1));
-    var alerts = expiryAlerts();
-    var recv = aging('sale'), pay = aging('purchase');
-    var recvTot = recv.reduce(function (a, r) { return a + r.total; }, 0);
-    var recvOld = recv.reduce(function (a, r) { return a + r.old; }, 0);
-    var payTot = pay.reduce(function (a, r) { return a + r.total; }, 0);
-    var payOld = pay.reduce(function (a, r) { return a + r.old; }, 0);
-    var ms = monthsBack(6);
-    var maxBar = 1;
-    ms.forEach(function (m) { maxBar = Math.max(maxBar, m.buy, m.sale, m.prod); });
-
-    var lines = saleLines(M.from, M.to);
-    var byItem = groupMargin(lines, 'name');
-    var byPartner = groupMargin(lines, 'partner');
-    var badItems = byItem.filter(function (x) { return x.margin < 0; });
-    var thinItems = byItem.filter(function (x) { return x.margin >= 0 && x.pct < 5 && x.rev > 0; });
-
-    var segH = '';
-    segH += '<div class="row" style="margin-bottom:12px">' +
-      '<div class="seg"><button type="button" data-act="month" data-v="' + ymAdd(ym, -1) + '">‹</button>' +
-      '<button type="button" class="on" style="pointer-events:none">' + esc(ymLabel(ym)) + '</button>' +
-      '<button type="button" data-act="month" data-v="' + ymAdd(ym, 1) + '">›</button></div>' +
-      (ym !== ymNow() ? '<button class="btn ghost sm" type="button" data-act="month" data-v="' + ymNow() + '">이번 달</button>' : '') +
-      '<div class="spacer"></div>' +
-      '<span class="tiny muted">' + esc(M.from) + ' ~ ' + esc(M.to) + ' 기준 · 원료육 매입은 면세</span>' +
-      '<button class="btn sm ghost" type="button" data-act="dashEdit">화면 편집</button>' +
-      '</div>';
-
-    var KPI = '<div class="kpis">' +
-      '<div class="kpi buy"><div class="k-lbl"><i class="dot"></i>매입액</div>' +
-      '<div class="k-val">' + nf(M.buy) + '<small>원</small></div>' +
-      '<div class="k-sub">입고 전표 ' + M.buyCnt + '건 · ' + short(M.buy) + '원</div></div>' +
-      '<div class="kpi cost"><div class="k-lbl"><i class="dot"></i>생산투입액</div>' +
-      '<div class="k-val">' + nf(M.prod) + '<small>원</small></div>' +
-      '<div class="k-sub">현장 투입 ' + M.prodCnt + '줄 · 매출 아님</div></div>' +
-      '<div class="kpi sale"><div class="k-lbl"><i class="dot"></i>매출액</div>' +
-      '<div class="k-val">' + nf(M.sale) + '<small>원</small></div>' +
-      '<div class="k-sub">판매 전표 ' + M.saleCnt + '건 · 부가세 ' + short(M.vatSale) + '</div></div>' +
-      '<div class="kpi margin' + (M.margin < 0 ? ' neg' : '') + '"><div class="k-lbl"><i class="dot"></i>추정 매출총이익</div>' +
-      '<div class="k-val">' + nf(M.margin) + '<small>원</small></div>' +
-      '<div class="k-sub">마진율 ' + M.marginPct + '%' +
-        (M.noCost ? ' · <span style="color:var(--orange)">원가 0원 ' + M.noCost + '건</span>' : ' · 원가 연결 ' + M.linkedCnt + '/' + M.saleCnt + '건') + '</div></div>' +
-      '<div class="kpi stock"><div class="k-lbl"><i class="dot"></i>창고 재고자산</div>' +
-      '<div class="k-val">' + nf(M.stock) + '<small>원</small></div>' +
-      '<div class="k-sub">원료 ' + short(M.rawStock) + ' · 완제품 ' + short(M.fpStock) + '</div></div>' +
-      '</div>';
-
-    /* 경고등 */
-    var warn = '';
-    warn += wItem('red', 'clock', '소비기한 임박',
-      alerts.length ? ('D-7 안 ' + alerts.filter(function (a) { return a.d <= 7; }).length + '개 · D-30 안 ' + alerts.length + '개') : '임박한 로트가 없습니다',
-      alerts.length ? esc(alerts[0].n) + ' ' + kg(alerts[0].q) + ' (' + (alerts[0].d >= 0 ? 'D-' + alerts[0].d : Math.abs(alerts[0].d) + '일 경과') + ')'
-        : '기한 관리가 잘 되고 있습니다',
-      alerts.length ? '<button class="btn sm ghost" data-act="gostock" data-v="exp">보기</button>' : '');
-    warn += wItem('orange', 'doc', '장기 미수금 (30일 초과)',
-      recvOld ? won(recvOld) + ' · 전체 미수 ' + won(recvTot) : '30일 넘긴 미수금 없음',
-      recv.length ? esc(recv[0].partner) + ' ' + won(recv[0].total) : '미수금이 정리돼 있습니다',
-      recv.length ? '<button class="btn sm ghost" data-act="gosettle" data-v="recv">보기</button>' : '');
-    warn += wItem('blue', 'doc', '장기 미지급금 (30일 초과)',
-      payOld ? won(payOld) + ' · 전체 미지급 ' + won(payTot) : '30일 넘긴 미지급금 없음',
-      pay.length ? esc(pay[0].partner) + ' ' + won(pay[0].total) : '지급할 돈이 정리돼 있습니다',
-      pay.length ? '<button class="btn sm ghost" data-act="gosettle" data-v="pay">보기</button>' : '');
-    warn += wItem(badItems.length ? 'red' : 'green', 'chart', '마진 적자 · 악화 품목',
-      badItems.length ? badItems.length + '개 품목이 원가보다 싸게 팔렸습니다' : (thinItems.length ? thinItems.length + '개 품목 마진율 5% 미만' : '적자 품목 없음'),
-      badItems.length ? esc(badItems[0].k) + ' ' + won(badItems[0].margin) : (byItem.length ? '이번 달 판매 ' + byItem.length + '품목' : '이번 달 판매 기록 없음'),
-      '<button class="btn sm ghost" data-act="gomargin">분석</button>');
-    var qcSm = null;
-    try { qcSm = (window.App && App.QC && App.QC.ready) ? App.QC.summary() : null; } catch (e) { qcSm = null; }
-    if (qcSm) {
-      warn += wItem(qcSm.uninspectedRecent ? 'purple' : 'green', 'shield', '미검수 입고 · 부적합',
-        '미검수 ' + qcSm.uninspectedRecent + '로트' + (qcSm.ncOpen ? ' · 부적합 미처리 ' + qcSm.ncOpen + '건' : ''),
-        qcSm.unRecent[0] ? esc(qcSm.unRecent[0].lot.n) + ' · ' + dShort2(qcSm.unRecent[0].d) + ' 입고' : '검수 기록이 모두 있습니다',
-        '<button class="btn sm ghost" data-act="goqc">품질관리</button>');
-    }
-
-    /* 6개월 막대 */
-    var bars = '<div class="months">';
-    ms.forEach(function (m) {
-      var bh = function (v) { return Math.max(1, Math.round(v / maxBar * 100)); };
-      bars += '<div class="mcol" title="' + m.ym + ' 매출 ' + won(m.sale) + ' / 매입 ' + won(m.buy) + '">' +
-        '<div class="mbar">' +
-        '<i class="s" style="height:' + bh(m.sale) + '%"></i>' +
-        '<i class="b" style="height:' + bh(m.buy) + '%"></i>' +
-        '<i class="c" style="height:' + bh(m.prod) + '%"></i>' +
-        '</div><div class="mlbl">' + Number(m.ym.slice(5, 7)) + '월</div></div>';
+  /* ========================= v3.0 대시보드 — 물류만 ========================= */
+  /* 완제품 로트가 어느 분류(완제품 · 부재료 · 부자재)인지 — 품목의 세부분류를 core 의 규칙으로 옮긴다 */
+  function fpGroupOfCode(code, cat) {
+    var p = null, i;
+    for (i = 0; i < S.FP.fps.length; i++) if (S.FP.fps[i].code === code) { p = S.FP.fps[i]; break; }
+    var c = String((p && p.cat) || cat || '');
+    /* core 의 규칙보다 먼저 — 「부재료」가 「부재」로 잡혀 부자재가 되지 않게 */
+    if (/부재료/.test(c)) return 'mat';
+    if (/부자재|포장|박스|라벨|용기|봉투|테이프|소모품|트레이|완충/.test(c)) return 'sub';
+    var g = ERP.uniCatGroupOfName(c);
+    if (g === 'sub' || g === 'etc') return 'sub';
+    if (g === 'fg' || g === 'meat') return 'fg';
+    return 'mat';      /* 소스 · 향신료 · 야채 · 부재료 */
+  }
+  function fpGroupOfLot(l) { return fpGroupOfCode(l.code, l.cat); }
+  /* 안전재고 — 품목별로 직접 정한다(이 계정·이 기기에만 저장). 정하지 않은 품목은 경고하지 않는다. */
+  function safetyStore() { var p = prefGet('safety'); return (p && p.q) ? p : { v: 1, q: {} }; }
+  function safetyOf(key) { var v = safetyStore().q[key]; return v == null ? 0 : (Number(v) || 0); }
+  function safetySet(key, val) {
+    var st = safetyStore();
+    if (val == null || val === '' || !(Number(val) > 0)) delete st.q[key]; else st.q[key] = Number(val);
+    prefSet('safety', st);
+  }
+  function stockKeys() {
+    var o = {};
+    S.ST.lots.forEach(function (l) {
+      var q = l.fq + l.cq; if (q <= 0.004) return;
+      var k = 'm:' + l.n;
+      if (!o[k]) o[k] = { key: k, kind: 'raw', n: l.n, q: 0, unit: 'kg', code: '' };
+      o[k].q += q;
     });
-    bars += '</div><div class="legend" style="margin-top:8px">' +
-      '<span><i style="background:#1D9A4E"></i>매출</span><span><i style="background:#2E7CF6"></i>매입</span>' +
-      '<span><i style="background:#C9C9D2"></i>생산투입</span></div>';
+    S.FP.fpLots.forEach(function (l) {
+      if (l.qty <= 0.0005) return;
+      var k = 'f:' + l.code;
+      if (!o[k]) o[k] = { key: k, kind: 'fp', n: l.n, q: 0, unit: l.unit || '개', code: l.code };
+      o[k].q += l.qty;
+    });
+    return o;
+  }
+  function safetyLowList() {
+    var m = safetyStore().q, keys = stockKeys(), out = [];
+    Object.keys(m).forEach(function (k) {
+      var min = Number(m[k]) || 0; if (!(min > 0)) return;
+      var it = keys[k] || { key: k, n: k.slice(2), q: 0, unit: k.charAt(0) === 'm' ? 'kg' : '개', kind: k.charAt(0) === 'm' ? 'raw' : 'fp' };
+      if (it.q < min) out.push({ key: k, n: it.n, q: it.q, min: min, unit: it.unit, kind: it.kind });
+    });
+    return out.sort(function (a, b) { return (a.q / a.min) - (b.q / b.min); });
+  }
+  function stockCats() {
+    var c = {
+      raw: { q: 0, items: {}, lots: 0 }, fg: { q: 0, items: {}, lots: 0, units: {} },
+      mat: { q: 0, items: {}, lots: 0, units: {} }, sub: { q: 0, items: {}, lots: 0, units: {} }
+    };
+    S.ST.lots.forEach(function (l) {
+      var q = l.fq + l.cq; if (q <= 0.004) return;
+      c.raw.q += q; c.raw.items[l.n] = 1; c.raw.lots++;
+    });
+    S.FP.fpLots.forEach(function (l) {
+      if (l.qty <= 0.0005) return;
+      var g = fpGroupOfLot(l);
+      if (!c[g]) return;
+      c[g].q += l.qty; c[g].items[l.code] = 1; c[g].lots++;
+      c[g].units[l.unit || '개'] = (c[g].units[l.unit || '개'] || 0) + l.qty;
+    });
+    return c;
+  }
+  function unitMix(units) {
+    return Object.keys(units || {}).sort(function (a, b) { return units[b] - units[a]; }).slice(0, 2)
+      .map(function (u) { return nf(units[u], 2).replace(/\.?0+$/, '') + u; }).join(' · ');
+  }
+  function catKpi(label, v, sub, act, arg) {
+    return '<div class="kpi cat-kpi"' + (act ? ' data-act="' + act + '"' + (arg ? ' data-v="' + esc(arg) + '"' : '') : '') + '>' +
+      '<div class="k-lbl"><i class="dot"></i>' + esc(label) + '</div>' +
+      '<div class="k-val">' + v + '</div><div class="k-sub">' + esc(sub || '') + '</div></div>';
+  }
+  VIEWS.dash = function () {
+    var t = today();
+    var cnt = { in: 0, out: 0, thaw: 0 };
+    S.ST.logs.forEach(function (e) {
+      if (e.d !== t) return;
+      if (e.t === 'in') cnt.in++;
+      else if (e.t === 'thaw' || e.t === 're') cnt.thaw++;
+      else cnt.out++;
+    });
+    S.FP.fpLogs.forEach(function (g) {
+      if (g.d !== t || g.undone) return;
+      if (g.t === 'IN') cnt.in++; else cnt.out++;
+    });
+    var C = stockCats();
+    var alerts = expiryAlerts();
+    var over = alerts.filter(function (a) { return a.d !== null && a.d < 0; });
+    var d7 = alerts.filter(function (a) { return a.d !== null && a.d >= 0 && a.d <= 7; });
+    var d30 = alerts.filter(function (a) { return a.d !== null && a.d > 7 && a.d <= 30; });
+    var low = safetyLowList();
+    var lotTotal = C.raw.lots + C.fg.lots + C.mat.lots + C.sub.lots;
 
-    /* 최근 입력 */
+    var head = '<div class="row" style="margin-bottom:12px">' +
+      '<span class="tiny muted">' + esc(dFull(t)) + ' 기준</span>' +
+      '<div class="spacer"></div>' +
+      '<button class="btn sm" type="button" data-act="io" data-v="in">＋ 입고</button>' +
+      '<button class="btn sm" type="button" data-act="io" data-v="thaw">＋ 해동·이동</button>' +
+      '<button class="btn sm" type="button" data-act="io" data-v="out">＋ 출고</button>' +
+      (isMobile() ? '' : '<button class="btn sm ghost" type="button" data-act="dashEdit">화면 편집</button>') +
+      '</div>';
+
+    var KPI = '<div class="kpis k4">' +
+      catKpi('오늘 입고', nf(cnt.in) + '<small>건</small>', '오늘 날짜로 저장된 입고') +
+      catKpi('오늘 출고', nf(cnt.out) + '<small>건</small>', '판매 · 현장 · 택배 포함') +
+      catKpi('오늘 해동 · 이동', nf(cnt.thaw) + '<small>건</small>', '냉동 ↔ 냉장') +
+      catKpi('보관 중 로트', nf(lotTotal) + '<small>개</small>', '재고가 있는 로트') +
+      '</div>';
+
+    var CATS = '<div class="kpis k4">' +
+      catKpi('원료육', kg(C.raw.q), Object.keys(C.raw.items).length + '품목 · ' + C.raw.lots + '로트', 'goStock', 'raw') +
+      catKpi('완제품', nf(Object.keys(C.fg.items).length), '품목 · ' + unitMix(C.fg.units) + ' · ' + C.fg.lots + '로트', 'goStock', 'fg') +
+      catKpi('부재료', nf(Object.keys(C.mat.items).length), '품목 · ' + unitMix(C.mat.units) + ' · ' + C.mat.lots + '로트', 'goStock', 'mat') +
+      catKpi('부자재', nf(Object.keys(C.sub.items).length), '품목 · ' + unitMix(C.sub.units) + ' · ' + C.sub.lots + '로트', 'goStock', 'sub') +
+      '</div>';
+
+    var warn = '';
+    warn += wItem(over.length || d7.length ? 'red' : 'green', 'clock', '소비기한',
+      alerts.length ? ('만료 ' + over.length + ' · D-7 ' + d7.length + ' · D-30 ' + d30.length + '로트') : '30일 안에 닥치는 로트가 없습니다',
+      alerts[0] ? esc(alerts[0].n) + ' ' + (alerts[0].unit === 'kg' ? kg(alerts[0].q) : qty(alerts[0].q, alerts[0].unit)) +
+        ' (' + (alerts[0].d < 0 ? Math.abs(alerts[0].d) + '일 경과' : 'D-' + alerts[0].d) + ')' : '기한 관리가 잘 되고 있습니다',
+      alerts.length ? '<button class="btn sm ghost" data-act="goExp">보기</button>' : '');
+    warn += wItem(low.length ? 'orange' : 'green', 'box', '안전재고',
+      low.length ? (low.length + '품목이 안전재고 아래입니다') : '안전재고 아래인 품목이 없습니다',
+      low[0] ? esc(low[0].n) + ' ' + (low[0].unit === 'kg' ? kg(low[0].q) : qty(low[0].q, low[0].unit)) + ' / 기준 ' + nf(low[0].min) + low[0].unit
+        : '품목 화면에서 품목별 안전재고를 정해 두면 여기서 알려 드립니다',
+      '<button class="btn sm ghost" data-act="goLow">품목</button>');
+
     var feed = [];
     S.ST.logs.forEach(function (e) {
-      feed.push({ d: e.d, t: e.t === 'in' ? '입고' : (e.t === 'thaw' ? '해동' : (e.t === 're' ? '재냉동' : '출고')),
-        n: e.n, q: e.k, unit: 'kg', a: e.t === 'in' ? (e.amt || 0) : (ERP.destKey(e.dt) === 'site' ? -(e.amt || 0) : (e.amt || 0)), at: e.at, neg: e.t !== 'in' });
+      feed.push({ d: e.d, at: e.at || '', t: e.t === 'in' ? '입고' : (e.t === 'thaw' ? '해동' : (e.t === 're' ? '재냉동' : '출고')), n: e.n, q: e.k, unit: 'kg' });
     });
     S.FP.fpLogs.forEach(function (g) {
       if (g.undone) return;
-      var b = parsePr(g.note);
-      feed.push({ d: g.d, t: b ? '생산' : (g.t === 'IN' ? '입고' : '출고'), n: g.n, q: g.q, unit: g.unit, a: g.amt || 0, at: g.at, neg: g.t === 'OUT' });
+      feed.push({ d: g.d, at: g.at || '', t: g.t === 'IN' ? '입고' : '출고', n: g.n, q: g.q, unit: g.unit });
     });
-    feed.sort(function (a, b) { return (b.d + (b.at || '') > a.d + (a.at || '')) ? 1 : -1; });
+    feed.sort(function (a, b) { return (b.d + (b.at || '')) > (a.d + (a.at || '')) ? 1 : -1; });
     var fh = '';
     feed.slice(0, 8).forEach(function (f) {
-      fh += '<div class="lf"><span class="lf-d">' + dShort(f.d) + '</span>' +
-        '<span class="badge ' + (f.t === '입고' ? 'blue' : f.t === '생산' ? 'purple' : f.t === '해동' ? 'orange' : 'green') + '">' + f.t + '</span>' +
+      fh += '<div class="lf"><span class="lf-d">' + dShort2(f.d) + '</span>' +
+        '<span class="badge ' + (f.t === '입고' ? 'blue' : f.t === '해동' ? 'orange' : (f.t === '재냉동' ? 'purple' : 'green')) + '">' + esc(f.t) + '</span>' +
         '<span class="lf-t">' + esc(f.n) + '</span>' +
         '<span class="lf-a muted">' + qty(f.q, f.unit) + '</span></div>';
     });
 
-    /* 블록 조립 — 화면 편집(순서·숨김)을 따른다. 기본 순서면 지금까지의 2단 배치 그대로 */
     var BL = {
       kpi: KPI,
-      months: '<div class="card"><div class="card-h"><h2>최근 6개월 돈 흐름</h2><span class="h-sub">매출 · 매입 · 생산투입을 섞지 않고 따로</span></div><div class="card-b">' + bars + '</div></div>',
-      feed: '<div class="card"><div class="card-h"><h2>최근 입력</h2><span class="h-sub">입고 · 해동 · 출고 · 생산</span></div><div class="card-b flush" style="padding:4px 16px 8px">' +
-        (fh ? '<div class="live-feed">' + fh + '</div>' : '<div class="empty"><b>아직 입력이 없습니다</b>입고부터 시작해 보세요.</div>') + '</div></div>',
-      warn: '<div class="card warn-card"><div class="card-h"><h2>경고등</h2><span class="h-sub">눌러서 바로 확인</span></div><div class="card-b" style="padding-top:4px">' + warn + '</div></div>',
-      todo: '<div class="card"><div class="card-h"><h2>오늘 할 일</h2></div><div class="card-b" style="display:flex;flex-direction:column;gap:8px">' +
-        '<button class="btn primary block" data-act="newin" type="button">＋ 입고 등록</button>' +
-        '<button class="btn block" data-act="newout" type="button">출고</button>' +
-        '<div class="tiny muted" style="margin-top:2px">입고·판매출고는 매입·매출 전표와 미지급금·미수금에 자동으로 들어갑니다.</div></div></div>',
-      margin: '<div class="grid grid2">' +
-        miniMargin('품목별 마진', byItem, 'margin') + miniMargin('거래처별 마진', byPartner, 'partner') + '</div>'
+      cats: '<div class="cat-head"><h2>4대 분류 재고</h2><span class="h-sub">눌러서 그 분류만 보기</span></div>' + CATS,
+      warn: '<div class="card warn-card"><div class="card-h"><h2>경고등</h2><span class="h-sub">소비기한 · 안전재고</span></div><div class="card-b" style="padding-top:4px">' + warn + '</div></div>',
+      feed: '<div class="card"><div class="card-h"><h2>최근 입력</h2><span class="h-sub">입고 · 해동 · 출고</span></div><div class="card-b flush" style="padding:4px 16px 8px">' +
+        (fh ? '<div class="live-feed">' + fh + '</div>' : '<div class="empty"><b>아직 입력이 없습니다</b>입고부터 시작해 보세요.</div>') + '</div></div>'
     };
-    var D = dashPrefs();
-    var out = segH, buf = [];
+    var D = dashPrefs(), out = head, buf = [];
     function flushGrid() {
       if (!buf.length) return;
       var L = '', R = '';
@@ -1665,7 +1653,7 @@ window.App = (function () {
     }
     D.order.forEach(function (id) {
       if (D.hidden.indexOf(id) >= 0 || !BL[id]) return;
-      if (id === 'kpi') { flushGrid(); out += BL.kpi; return; }
+      if (id === 'kpi' || id === 'cats') { flushGrid(); out += BL[id]; return; }
       buf.push(id);
     });
     flushGrid();
@@ -1674,6 +1662,9 @@ window.App = (function () {
     }
     return out;
   };
+  act('goStock', function (v) { go('stock', v || 'all'); });
+  act('goExp', function () { go('expiry', 'all'); });
+  act('goLow', function () { go('manage', 'items'); });
   function wItem(kind, ic, title, num, sub, right) {
     return '<div class="w-item"><span class="w-ic ' + kind + '">' + icon(ic) + '</span>' +
       '<span class="w-txt"><b>' + esc(title) + '</b><span>' + num + '</span>' +
@@ -1759,37 +1750,25 @@ window.App = (function () {
 
   /* ------------------------------ 화면: 더보기(폰 5번째 탭) ------------------------------ */
   VIEWS.more = function () {
-    /* 폰 하단 탭에 없는 화면 + 바로 가기 + 개인 설정 — 사이드바 15줄과 같은 기준 */
     var items = [
-      ['qc', 'status', '품질관리', 'HACCP 검수 · 온도 · 위생 · LOT 역추적', 'shield'],
-      ['manage', 'items', '품목', '품목 마스터 · 사용/미사용', 'tag'],
-      ['manage', 'partners', '거래처', '거래처 마스터', 'tag'],
-      ['excel', 'import', '설정 · 이력', '일괄입고 · 내보내기 · 변경이력 · 설정', 'gear']
+      ['manage', 'partners', '거래처', '검색 · 등록 · 최근 입출고', 'tag'],
+      ['settings', '', '설정 · 이력', '변경이력 · 메뉴/화면/열 · 로그아웃', 'gear'],
+      ['excel', 'import', '엑셀', '일괄 입고 · 양식 · 내보내기', 'xls']
     ];
-    var quick = [
-      ['settle', 'voucher', '매입 · 매출'], ['settle', 'pay', '미지급금'], ['margin', 'item', '마진 · 단가'],
-      ['price', '', '단가추이'], ['expiry', 'all', '소비기한'], ['manage', 'audit', '변경이력'], ['settings', '', '설정']
-    ];
-    var h = '<div class="mlist" style="gap:10px">';
+    var h = '<div class="mlist">';
     items.forEach(function (it) {
       h += '<button class="mcard" type="button" data-go="' + it[0] + '"' + (it[1] ? ' data-arg="' + it[1] + '"' : '') + ' style="flex-direction:row;align-items:center;gap:12px">' +
-        '<span class="w-ic blue" style="width:36px;height:36px;border-radius:11px">' + icon(it[4]) + '</span>' +
-        '<span style="min-width:0;text-align:left"><b style="display:block;font-size:14.5px;font-weight:650">' + esc(it[2]) + '</b>' +
+        '<span class="ic" style="width:34px;height:34px;border-radius:10px;background:var(--blue-soft);color:var(--blue);display:grid;place-items:center">' + icon(it[4]) + '</span>' +
+        '<span style="display:flex;flex-direction:column;align-items:flex-start;gap:2px"><b style="font-size:14px">' + esc(it[2]) + '</b>' +
         '<span class="tiny muted">' + esc(it[3]) + '</span></span>' +
         '<span class="muted" style="margin-left:auto;font-size:18px">›</span></button>';
     });
     h += '</div>';
-    h += '<div class="sec-t" style="margin-top:16px">바로 가기</div><div class="chips">';
-    quick.forEach(function (q) {
-      h += '<button class="chip soft" type="button" data-go="' + q[0] + '"' + (q[1] ? ' data-arg="' + q[1] + '"' : '') + '>' + esc(q[2]) + '</button>';
-    });
-    h += '</div>';
-    h += '<div class="sec-t" style="margin-top:16px">개인 설정</div><div class="chips">' +
-      '<button class="chip soft" type="button" data-act="menuEdit">메뉴 편집</button>' +
-      '<button class="chip soft" type="button" data-act="dashEdit">화면 편집</button>' +
-      '<button class="chip soft" type="button" data-act="colEdit">열 설정</button></div>' +
-      '<p class="hint" style="margin-top:8px">' + prefWho() + ' 다른 사람 화면은 바뀌지 않습니다.</p>';
-    h += '<p class="hint" style="margin-top:14px">미르스타푸드 ERP v2.4 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p>';
+    h += '<div class="sec-t" style="margin-top:16px">바로 가기</div><div class="chips">' +
+      '<button class="chip soft" type="button" data-act="io" data-v="in">＋ 입고</button>' +
+      '<button class="chip soft" type="button" data-act="io" data-v="thaw">＋ 해동·이동</button>' +
+      '<button class="chip soft" type="button" data-act="io" data-v="out">＋ 출고</button></div>';
+    h += '<p class="hint" style="margin-top:16px">미르스타푸드 ERP v3.0 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p>';
     return h;
   };
 
@@ -1802,8 +1781,7 @@ window.App = (function () {
   act('mtab', function (v) { go('margin', v); });
   act('gomargin', function () { go('margin', 'item'); });
   act('gosettle', function (v) { go('settle', v); });
-  act('gostock', function (v) { if (v === 'exp') go('expiry', 'all'); else go('stock', 'raw'); });
-  act('goqc', function () { go('qc', 'status'); });
+  act('gostock', function (v) { if (v === 'exp') go('expiry', 'all'); else go('stock', v || 'raw'); });
   act('newin', function () { if (ACTS['io:in']) ACTS['io:in'](); });
   act('newout', function () { ACTS['io:out'] && ACTS['io:out'](); });
 
@@ -1847,6 +1825,8 @@ window.App = (function () {
     DASH_BLOCKS: DASH_BLOCKS, NAVDEF: NAVDEF,
     go: go, render: render, load: load, act: act, ACTS: ACTS, VIEWS: VIEWS, TITLES: TITLES,
     lotOf: lotOf, lotById: lotById, fpLotById: fpLotById,
+    fpGroupOfLot: fpGroupOfLot, fpGroupOfCode: fpGroupOfCode, stockCats: stockCats, stockKeys: stockKeys,
+    safetyStore: safetyStore, safetyOf: safetyOf, safetySet: safetySet, safetyLowList: safetyLowList,
     monthMoney: monthMoney, monthsBack: monthsBack, expiryAlerts: expiryAlerts, aging: aging,
     saleLines: saleLines, groupMargin: groupMargin, costOfVoucher: costOfVoucher,
     traceFp: traceFp, traceRaw: traceRaw, traceId: traceId, parsePr: parsePr, prNote: prNote, cleanNote: cleanNote,

@@ -156,3 +156,10 @@
   .vtab{height:38px;padding:0 11px;font-size:13px}
   .vtab .vbadge{font-size:10px}
 }
+
+/* v3.0 — 폰: 재고 탭 6개, 입출고 필터 두 줄 */
+@media (max-width:900px){
+  .vtab{height:36px;padding:0 10px;font-size:12.5px}
+  .toolbar .inp[data-sd]{width:96px}
+  .tact{height:26px;padding:0 8px;font-size:12px}
+}

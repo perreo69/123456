@@ -590,7 +590,7 @@
       if (q <= 0.004) return;
       var d = l.e ? A.daysBetween(l.e, t) : null;
       out.push({
-        kind: 'raw', id: l.dbid, n: l.n, lot: l.v || '', q: q, unit: 'kg',
+        kind: 'raw', catn: '원료육', id: l.dbid, n: l.n, lot: l.v || '', q: q, unit: 'kg',
         e: l.e || '', d: d, wh: (l.fq > 0.004 ? '냉동' : '냉장'), sup: l.v || '', price: l.price || 0
       });
     });
@@ -600,7 +600,8 @@
       var whk = 'R';
       try { whk = ERP.uniWhOfMemo(l.memo) || 'R'; } catch (e) { whk = 'R'; }
       out.push({
-        kind: 'fp', id: l.id, n: l.n, lot: l.lot || '', q: l.qty, unit: l.unit || '개',
+        kind: 'fp', catn: ({ fg: '완제품', mat: '부재료', sub: '부자재' })[A.fpGroupOfCode(l.code, l.cat)] || '완제품',
+        id: l.id, n: l.n, lot: l.lot || '', q: l.qty, unit: l.unit || '개',
         e: l.e || '', d: d, wh: (ERP.UNI_WH_NAME && ERP.UNI_WH_NAME[whk]) || '창고', sup: l.sup || '', price: l.inp || 0
       });
     });
@@ -669,7 +670,7 @@
       return h;
     }
     var cols = [
-      { k: 'kind', t: '구분', w: 78, c: true, html: function (r) { return r.kind === 'raw' ? '원료육' : '완제품'; } },
+      { k: 'catn', t: '분류', w: 82, c: true, html: function (r) { return esc(r.catn || (r.kind === 'raw' ? '원료육' : '완제품')); } },
       { k: 'n', t: '품목', w: 230, html: function (r) { return '<span class="nm">' + esc(r.n) + '</span>' + (r.lot ? '<div class="sub">' + esc(r.lot) + '</div>' : ''); } },
       { k: 'wh', t: '보관', w: 80, c: true },
       { k: 'q', t: '재고', w: 110, r: true, html: function (r) { return r.kind === 'raw' ? kgv(r.q) : qty(r.q, r.unit); } },
