@@ -1022,8 +1022,10 @@ window.App = (function () {
     }
     return TITLES[view] || [view, ''];
   }
+  /* v3.0 — 화면은 5줄 + 설정·이력 + 입력/엑셀만. 옛 주소(#/settle · #/qc · #/track · #/margin)는 대시보드로 */
+  var VIEW_OK = { dash: 1, history: 1, stock: 1, expiry: 1, manage: 1, settings: 1, excel: 1, more: 1, input: 1 };
   function go(view, q, opt) {
-    if (!VIEWS[view]) view = 'dash';
+    if (!VIEWS[view] || !VIEW_OK[view]) view = 'dash';
     q = defArg(view, q);
     S.view = view; S.q[view] = q || '';
     var gk = groupKeyOf(view, q); if (gk) LAST[gk] = { v: view, q: q || '' };

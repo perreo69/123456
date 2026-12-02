@@ -993,7 +993,7 @@
       '<button class="btn" data-act="colEdit">열 설정</button></div></div></div>';
     h += '</div>';
     h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>자료 현황</h2></div><div class="card-b">' +
-      '<div class="kv"><span>원료육 로트</span><b>' + nf(lots) + '</b></div>' +
+      '<div class="kv"><span>원료육 로트 (전체)</span><b>' + nf(lots) + '</b></div>' +
       '<div class="kv"><span>원료육 입출고 이력</span><b>' + nf(logs) + '</b></div>' +
       '<div class="kv"><span>품목 / 완제품 로트</span><b>' + nf(fp) + ' / ' + nf(fl) + '</b></div>' +
       '<div class="kv"><span>변경이력</span><b>' + ((S.audit && S.audit.rows || []).length) + '건</b></div>' +
