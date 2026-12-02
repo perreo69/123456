@@ -14,8 +14,8 @@ import sys
 os.environ.setdefault('LD_LIBRARY_PATH', '/workspace/tool-results/chromelibs')
 from playwright.sync_api import sync_playwright
 
-URL = sys.argv[1] if len(sys.argv) > 1 else 'https://perreo69.github.io/123456/?v=20261202_5'
-TOKEN = '20261202_5'
+URL = sys.argv[1] if len(sys.argv) > 1 else 'https://perreo69.github.io/123456/?v=20261202_6'
+TOKEN = '20261202_6'
 OUT = '/workspace/downloads/erp-v3-1-실서버'
 os.makedirs(OUT, exist_ok=True)
 errs, writes = [], []

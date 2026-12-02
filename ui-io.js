@@ -186,10 +186,10 @@
     var cols = [
       { k: 'mt', t: '육류', w: 62 },
       { k: 'o', t: '원산지', w: 78 },
-      { k: 'v', t: '업체', w: 144 },
-      { k: 'b', t: '브랜드', w: 124 },
-      { k: 'i', t: '입고일', w: 92, html: function (r) { return A.dShort2(r.i); } },
-      { k: 'e', t: '소비기한', w: 158, html: function (r) { return '<span style="white-space:nowrap">' + A.dShort2(r.e) + ' ' + dday(r.e) + '</span>'; } },
+      { k: 'v', t: '업체', w: 128 },
+      { k: 'b', t: '브랜드', w: 160 },
+      { k: 'i', t: '입고일', w: 80, html: function (r) { return A.dShort2(r.i); } },
+      { k: 'e', t: '소비기한', w: 150, html: function (r) { return '<span style="white-space:nowrap">' + A.dShort2(r.e) + ' ' + dday(r.e) + '</span>'; } },
       { k: '_q', t: '재고', w: 140, r: true, sortVal: function (r) { return r.fq + r.cq; }, html: function (r) {
         return (r.fq > 0.004 ? '<span>' + kgv(r.fq) + '</span>' : '') +
           (r.cq > 0.004 ? '<span class="muted" style="font-size:11.5px"> 냉장 ' + kgv(r.cq) + '</span>' : '');
