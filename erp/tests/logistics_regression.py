@@ -111,7 +111,9 @@ def run(browser,label,width,height,mobile):
         persisted=pg.evaluate('JSON.stringify(window.testState)')
         active=a.evaluate("()=>[...new Set(['대시보드',...logisticsTransactions,...logisticsStock,...logisticsMaster,...logisticsWork,...logisticsSettings])]")
         for target in active:
-            a.evaluate('(p)=>go(p)',target)
+            # go() can intentionally restore the previous subpage for a shared PC workspace.
+            # Audit the requested renderer explicitly; real sidebar click was tested above.
+            a.evaluate('(p)=>goBase(p)',target)
             expect(f.locator('#main h1')).to_be_visible()
             assert a.evaluate('(p)=>page===p',target),(label,target)
             bounds=a.evaluate("""()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,buttons:[...document.querySelectorAll('#main .logistics-register,#main .erp-page-actions>.primary,#main #filterbtn,#main #reset')].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}})})""")
