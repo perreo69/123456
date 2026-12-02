@@ -448,7 +448,10 @@ def run(browser, label, width, height, mobile):
         expect(frame.locator('#thawProductField')).to_be_visible()
         expect(frame.locator('#thawProduct')).to_have_attribute('required','')
         frame.locator('#closeThaw').click()
-        main.locator('[data-thaw="생산 투입"]').click()
+        issue_button=main.locator('[data-thaw="생산 투입"]')
+        if not issue_button.is_visible():
+            main.locator('.erp-more summary').click()
+        issue_button.click()
         expect(frame.locator('#thawProductField')).not_to_be_visible()
         frame.locator('#closeThaw').click()
         app.evaluate("go('입고입력')")
