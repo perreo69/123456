@@ -37,6 +37,9 @@ def run(browser, label, width, height, mobile):
         dimensions = app.evaluate("()=>({width:innerWidth,mobile:matchMedia('(max-width:760px)').matches})")
         print(label+": viewport "+str(dimensions),flush=True)
         assert abs(dimensions["width"]-width)<=2 and dimensions["mobile"]==mobile, dimensions
+        expect(frame.locator("#erpWorkTabs")).not_to_be_visible()
+        if not mobile:
+            assert app.evaluate("()=>parseFloat(getComputedStyle(document.querySelector(\"#main\")).paddingTop)") == 55
         if mobile:
             expect(frame.locator("#hamb")).to_be_visible(timeout=5000)
         def nav(group, target):
