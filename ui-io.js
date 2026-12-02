@@ -119,7 +119,7 @@
     return String(txt || '').toLowerCase().indexOf(String(q).toLowerCase()) >= 0;
   }
   function A_kpi(l, v, s) {
-    return '<div class="kpi"><div class="k-lbl"><i class="dot"></i>' + esc(l) + '</div>' +
+    return '<div class="kpi"><div class="k-lbl">' + esc(l) + '</div>' +
       '<div class="k-val">' + v + '</div><div class="k-sub">' + esc(s || '') + '</div></div>';
   }
   function actBtns(l) {

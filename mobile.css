@@ -1,165 +1,187 @@
 /* ============================================================================
-   미르스타푸드 ERP v2 · 폰(≤900px) 전용
-   - 왼쪽 메뉴는 서랍, 아래는 유리 탭 바(대시보드·재고·입력·정산·더보기)
-   - 표는 iOS 카드 목록(.mlist), 입력은 바텀 시트(44px 이상 터치, 16px 글씨)
-   - 가로 넘침 0 — 모든 카드가 화면 폭 안에서 줄바꿈된다
+   미르스타푸드 ERP v3.1 · 폰(≤900px) 전용 — MS Dynamics 톤
+   - 위: #0F6CBD 블루 헤더 · 5px 퀵 액션 버튼 · 분류 탭
+   - 목록: 1px 선 구획(카드·그림자 없음) · 아래: 고정 5탭
+   - 입력은 바텀 시트(44px 이상 터치, 16px 글씨), 가로 넘침 0
    ========================================================================== */
 @media (max-width:900px){
-  :root{--top-h:56px}
-  .side{
-    position:fixed;left:0;top:0;bottom:0;width:min(82vw,300px);transform:translateX(-102%);
-    transition:transform .22s cubic-bezier(.32,.72,0,1);z-index:120;box-shadow:var(--shadow-3);
-    border-right:1px solid var(--line)
-  }
+  :root{--app-h:54px;--top-h:40px}
+
+  /* ---------- 앱 바 ---------- */
+  .appbar{padding:0 8px 0 6px;gap:4px}
+  .ab-menu{display:grid}
+  .ab-brand{flex-direction:column;align-items:flex-start;gap:0;margin-left:2px;min-width:0}
+  .ab-mark{display:none}
+  .ab-name{font-size:15px;font-weight:700;letter-spacing:-.2px;line-height:1.25}
+  .ab-sub{font-size:10.5px;color:#CDE2F6;border:0;padding:0;margin:0;line-height:1.2}
+  .ab-search,.ab-user,.ab-out,.appbar .live{display:none}
+  .ab-ib{width:36px;height:36px;margin-left:auto}
+  .ab-ib svg{width:19px;height:19px}
+
+  /* ---------- 서랍 · 본문 ---------- */
+  .side{top:0;bottom:0;width:min(82vw,300px);transform:translateX(-102%);transition:transform .2s ease;
+    z-index:120;box-shadow:var(--shadow-3);background:#FAF9F8}
   body.drawer .side{transform:none}
-  .drawer-veil{position:fixed;inset:0;background:rgba(16,16,20,.32);z-index:110;opacity:0;pointer-events:none;
+  .drawer-veil{position:fixed;inset:0;background:rgba(0,0,0,.34);z-index:110;opacity:0;pointer-events:none;
     transition:opacity .18s}
   body.drawer .drawer-veil{opacity:1;pointer-events:auto}
-  .main{margin-left:0;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
-  .topbar{padding:0 12px 0 10px;height:var(--top-h);gap:8px}
-  .m-menu{display:grid;width:36px;height:36px}
-  .ttl h1{font-size:17px}
-  .ttl p{font-size:11px}
-  .top-act .live,.top-act .who{display:none}
-  .top-act .btn.sm{height:30px;padding:0 9px;font-size:12px}
-  #btnLogout{display:none}
-  .page{padding:14px 12px 30px}
+  .nav{padding-top:10px}
+  .main{margin-left:0;padding-top:var(--app-h);padding-bottom:calc(58px + env(safe-area-inset-bottom))}
+  .topbar{padding:0 14px;gap:8px}
+  .ttl h1{font-size:16px}
+  .ttl p{display:none}
+  .ts-meta{display:none}
+  .m-menu{display:none}
+  .page{padding:12px 14px 24px}
 
+  /* ---------- 아래 5탭 ---------- */
   .tabbar{
     display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;
-    bottom:0;z-index:90;padding:6px 6px calc(6px + env(safe-area-inset-bottom));
-    background:rgba(250,250,252,.82);backdrop-filter:saturate(180%) blur(22px);
-    -webkit-backdrop-filter:saturate(180%) blur(22px);border-top:1px solid var(--line)
+    bottom:0;z-index:90;background:#fff;border-top:1px solid #D0D7DE;
+    padding-bottom:env(safe-area-inset-bottom)
   }
-  .tabbar button{display:flex;flex-direction:column;align-items:center;gap:3px;height:50px;
-    border-radius:12px;color:var(--mute);font-size:10.5px;font-weight:600}
-  .tabbar button svg{width:22px;height:22px}
-  .tabbar button.on{color:var(--blue)}
-  .tabbar button:active{background:rgba(0,122,255,.08)}
+  .tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    height:56px;color:var(--mute);font-size:10px;letter-spacing:-.01em;position:relative;border-radius:0}
+  .tabbar button svg{width:20px;height:20px;color:var(--mute)}
+  .tabbar button.on{color:var(--blue);font-weight:700}
+  .tabbar button.on svg{color:var(--blue)}
+  .tabbar button.on:before{content:"";position:absolute;top:0;left:18px;right:18px;height:2px;background:var(--blue)}
+  .tabbar button:active{background:#F3F2F1}
 
-  /* KPI 2열 */
-  .kpis,.kpis.k2,.kpis.k3,.kpis.k4{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-  .grid2,.split,.dash-grid{grid-template-columns:minmax(0,1fr) !important}
-  .kpi{min-height:92px;padding:12px 12px 11px;border-radius:13px}
-  .kpi .k-val{font-size:19px}
-  .kpi .k-sub{font-size:10.5px}
-  .io-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-  .io-card{padding:13px;border-radius:14px}
-  .io-card .ic{width:34px;height:34px}
-  .io-card b{font-size:13.5px}
-  .dash-grid{grid-template-columns:1fr;gap:10px;margin-top:10px}
-  .grid{gap:10px}
-
-  /* 카드 목록 */
-  .mlist{display:flex;flex-direction:column;gap:8px}
-  .mcard{background:#fff;border:1px solid var(--line);border-radius:13px;padding:12px 13px;
-    display:flex;flex-direction:column;gap:4px;box-shadow:var(--shadow-1)}
-  .mcard:active{background:#FAFAFD}
-  .mcard .mc-h{display:flex;align-items:center;gap:7px;min-width:0}
-  .mcard .mc-n{font-size:14px;font-weight:650;letter-spacing:-.01em;min-width:0;overflow:hidden;
-    text-overflow:ellipsis;white-space:nowrap}
-  .mcard .mc-r{margin-left:auto;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .mcard .mc-m{display:flex;gap:6px 10px;flex-wrap:wrap;font-size:11.5px;color:var(--mute);min-width:0}
-  .mcard .mc-m span{white-space:nowrap}
-  .mcard .mc-a{display:flex;gap:6px;margin-top:5px;flex-wrap:wrap}
-  .mcard .mc-a .btn{height:32px;padding:0 11px;font-size:12px}
-  .mband{display:flex;align-items:baseline;gap:8px;padding:6px 2px 0;font-size:12px;color:var(--mute)}
-  .mband b{font-size:13px;color:var(--ink)}
-  .mband .sp{margin-left:auto;font-variant-numeric:tabular-nums}
-
-  /* 표는 좁은 화면에서 가로 스크롤 (카드로 대체되지 않는 곳만) */
-  .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-  table.tbl{min-width:640px}
-  .toolbar{gap:7px;margin-bottom:10px}
+  /* ---------- 탭 · 필터 ---------- */
+  .vtabs{margin:-12px -14px 0;padding:0 6px}
+  .vtab{height:40px;padding:0 10px;font-size:12.5px}
+  .page>.toolbar,.page>.vtabs+.toolbar,.page>.toolbar:first-child,.page>.toolbar:first-child+.toolbar{
+    margin:0 -14px 10px;padding:7px 14px;min-height:0;background:#fff;border-bottom:1px solid #D0D7DE}
+  .page>.vtabs+.toolbar{margin-top:0}
+  .toolbar{gap:6px;margin-bottom:10px}
   .search{flex:1 1 100%;min-width:0}
+  .search input{height:36px;font-size:13px}
   .chips{overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
   .chips::-webkit-scrollbar{display:none}
-  .chip{flex:0 0 auto}
-
-  /* 모달 → 바텀 시트 */
-  .veil{align-items:flex-end;padding:0}
-  .sheet,.sheet.wide,.sheet.narrow{max-width:none;width:100%;border-radius:20px 20px 0 0;
-    max-height:92dvh;animation:sheetUp .22s cubic-bezier(.32,.72,0,1)}
-  @keyframes sheetUp{from{transform:translateY(18px);opacity:.6}to{transform:none;opacity:1}}
-  .sheet-h{padding:10px 16px 10px}
-  .sheet-h:before{content:"";position:absolute;left:50%;top:6px;width:38px;height:4px;border-radius:3px;
-    background:rgba(60,60,67,.18);transform:translateX(-50%)}
-  .sheet-h{position:relative;padding-top:16px}
-  .sheet-h h3{font-size:16px}
-  .sheet-b{padding:14px 16px 18px}
-  .sheet-f{padding:10px 16px calc(10px + env(safe-area-inset-bottom));position:sticky;bottom:0;
-    background:rgba(255,255,255,.94);backdrop-filter:blur(14px)}
-  .sheet-f .btn{height:44px;font-size:14.5px;border-radius:12px;flex:1}
-  .sheet-f .btn.ghost{flex:0 0 auto;padding:0 16px}
-  .sheet-x{width:34px;height:34px}
-
-  /* 16px 글씨 — iOS 가 입력할 때 화면을 확대하지 않게 */
-  .inp,.selbtn,.field input,.field select,.field textarea,.search input{font-size:16px;height:44px}
-  textarea.inp{height:auto;min-height:76px;font-size:16px}
-  .fgrid,.fgrid3{grid-template-columns:1fr;gap:10px}
-  .field>span{font-size:12.5px}
-  .btn{height:38px}
-  .btn.sm{height:32px}
-  .pick-row{padding:12px 10px;min-height:48px}
-  .pick-row .pr-n{font-size:14px}
-  .pick-list{max-height:56vh}
-  .tp-list{max-height:44vh}
-  .tp-row{min-height:46px;font-size:14px}
-  .tp-row .tp-t{white-space:normal;line-height:1.35}
-  .tp-row .muted{font-size:12px}
-  /* v2.5.2 — 투입 원료육 꼬리표는 폰에서도 한 줄, 누를 때만 목록이 열린다 */
-  .thaw-link{margin-top:10px;gap:7px}
-  .thaw-chip{height:26px;padding:0 4px 0 9px}
-  .thaw-chip>span{font-size:12px}
-  .thaw-chip .tc-x{width:19px;height:19px;font-size:14px}
-  .thaw-add{height:26px;padding:0 10px;font-size:12px}
-  .thaw-pop{padding:9px}
-  .thaw-pop .tp-list{max-height:40vh}
-  .thaw-pop .pop-f .btn.sm{height:34px}
-
-  /* 대시보드 */
-  .months{height:120px;gap:6px}
-  .kpi .k-lbl{font-size:11px}
-  .warn-card .w-item{padding:9px 0}
-  .w-item .w-num{font-size:12.5px}
-  .big-num{font-size:22px}
-  .trace-head{flex-wrap:wrap;padding:12px}
-  .trace-head .th-r{margin-left:0;text-align:left;width:100%}
-  .chain{padding-left:22px}
-  .step .dot{left:-21px}
-  .tbl-foot{padding:9px 10px}
-  .card-h{padding:12px 13px}
-  .card-b{padding:12px 13px}
-
-  /* 로그인 */
-  .login-view{padding:20px 16px}
-  .login-card{padding:22px 18px 18px;border-radius:20px}
-  .login-brand h1{font-size:17px}
-}
-@media (max-width:380px){
-  .kpis{grid-template-columns:1fr 1fr}
-  .kpi .k-val{font-size:17px}
-}
-
-/* v2.1 — QC 탭 6개가 폰에서 글자 깨짐 없이 가로 스크롤 */
-@media (max-width:900px){
+  .chip{flex:0 0 auto;height:30px;font-size:12.5px}
   .toolbar>.seg{max-width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .toolbar>.seg::-webkit-scrollbar{display:none}
   .toolbar>.seg button{flex:0 0 auto;white-space:nowrap}
-  .qc-reload{display:none}
-  .qc-pick{max-height:200px}
-}
+  .toolbar .inp[data-sd]{width:96px;height:34px}
+  .toolbar .btn{height:32px}
+  .toolbar .btn.sm{height:32px;padding:0 10px;font-size:12.5px}
 
-/* v2.3 — 화면 위 탭: 폰에서는 조금 더 높게, 좌우 여백 없이 가로 스크롤 */
-@media (max-width:900px){
-  .vtabs{margin:0 0 12px}
-  .vtab{height:38px;padding:0 11px;font-size:13px}
-  .vtab .vbadge{font-size:10px}
-}
+  /* 대시보드 첫 줄 = 퀵 액션 */
+  .page>.row:first-child{margin:-12px -14px 10px;padding:8px 14px;background:#fff;border-bottom:1px solid #D0D7DE;gap:6px}
+  .page>.row:first-child>.tiny{flex:1 1 100%;font-size:11px;color:var(--mute);margin-bottom:2px}
+  .page>.row:first-child>.spacer{display:none}
+  .page>.row:first-child .btn{flex:1;height:34px;font-size:12.5px;border-radius:4px}
+  .page>.row:first-child>.btn:first-of-type{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+  .page>.row:first-child>.btn:first-of-type svg{color:#fff}
 
-/* v3.0 — 폰: 재고 탭 6개, 입출고 필터 두 줄 */
-@media (max-width:900px){
-  .vtab{height:36px;padding:0 10px;font-size:12.5px}
-  .toolbar .inp[data-sd]{width:96px}
-  .tact{height:26px;padding:0 8px;font-size:12px}
+  /* ---------- KPI ---------- */
+  .kpis,.kpis.k2,.kpis.k4{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .kpis.k3 .kpi{min-height:64px;padding:8px 9px}
+  .kpis.k3 .k-val{font-size:16px}
+  .kpis.k3 .k-sub{font-size:10px}
+  .grid2,.split,.dash-grid{grid-template-columns:minmax(0,1fr) !important}
+  .kpi{min-height:78px;padding:10px 11px 9px;border-radius:4px}
+  .kpis.cats-strip{gap:8px;background:none;border:0;border-radius:0;overflow:visible}
+  .kpis.cats-strip .kpi{border:1px solid var(--line);border-radius:4px;min-height:74px;padding:9px 11px}
+  .kpis.cats-strip .kpi .k-val,.kpis.cats-strip .kpi:first-child .k-val{font-size:19px}
+  .kpi .k-val{font-size:20px}
+  .kpi .k-sub{font-size:10.5px}
+  .io-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .io-card{padding:11px;border-radius:4px}
+  .dash-grid{grid-template-columns:1fr;gap:10px;margin-top:10px}
+  .grid{gap:10px}
+
+  /* ---------- 1px 선 목록 ---------- */
+  .mlist{display:flex;flex-direction:column;gap:0;border-top:1px solid #E1DFDD;background:#fff;margin:0 -14px}
+  .mcard{background:#fff;border:0;border-bottom:1px solid #E1DFDD;border-radius:0;padding:9px 14px;
+    display:flex;flex-direction:column;gap:3px;box-shadow:none}
+  .mcard:active{background:#F8FAFC}
+  .mcard .mc-h{display:flex;align-items:baseline;gap:6px;min-width:0}
+  .mcard .mc-n{font-size:13.5px;font-weight:700;letter-spacing:-.01em;min-width:0;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+  .mcard .mc-r{margin-left:auto;font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .mcard .mc-m{display:flex;gap:5px 9px;flex-wrap:wrap;font-size:11px;color:var(--mute);min-width:0}
+  .mcard .mc-m span{white-space:nowrap}
+  .mcard .mc-a{display:flex;gap:5px;margin-top:5px;flex-wrap:wrap}
+  .mcard .mc-a .btn{height:30px;padding:0 10px;font-size:12px}
+  .mband{display:flex;align-items:baseline;gap:8px;padding:8px 2px 5px;font-size:11.5px;color:var(--mute);
+    border-bottom:1px solid #D0D7DE;background:#FAF9F8;margin:0 -14px;padding-left:14px;padding-right:14px}
+  .mband b{font-size:13px;color:var(--ink);font-weight:700}
+  .mband .sp{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink)}
+  /* 거래처 줄은 이름 아래에 정보 */
+  .pt-row{flex-direction:column;align-items:flex-start;gap:1px;padding:9px 14px}
+  .pt-row .pr-n{white-space:normal;line-height:1.3}
+  .pt-row .pr-s{font-size:11px;color:var(--mute);white-space:normal;line-height:1.3}
+
+  /* 좁은 화면에서 표는 가로 스크롤(카드로 대체되지 않는 곳만) */
+  .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table.tbl{min-width:640px}
+  table.tbl th{height:30px}
+  table.tbl td{height:32px}
+
+  /* ---------- 바텀 시트 ---------- */
+  .veil{align-items:flex-end;padding:0;background:rgba(0,0,0,.34)}
+  .sheet,.sheet.wide,.sheet.narrow{max-width:none;width:100%;border-radius:8px 8px 0 0;border:0;
+    max-height:92dvh;animation:sheetUp .2s ease-out}
+  @keyframes sheetUp{from{transform:translateY(14px);opacity:.7}to{transform:none;opacity:1}}
+  .sheet-h{padding:14px 16px 10px;position:relative;background:#fff;border-bottom:1px solid #D0D7DE}
+  .sheet-h:before{content:"";position:absolute;left:50%;top:6px;width:36px;height:4px;border-radius:2px;
+    background:#D2D0CE;transform:translateX(-50%)}
+  .sheet-h h3{font-size:15.5px}
+  .sheet-b{padding:12px 16px 16px}
+  .sheet-f{padding:9px 16px calc(9px + env(safe-area-inset-bottom));position:sticky;bottom:0;
+    background:#fff;border-top:1px solid #D0D7DE;gap:6px}
+  .sheet-f .btn{height:40px;font-size:13.5px;border-radius:4px;flex:1}
+  .sheet-f .btn.ghost{flex:0 0 auto;padding:0 14px}
+  .sheet-x{width:32px;height:32px}
+
+  /* 16px 글씨 — 입력할 때 화면 확대 방지 */
+  .inp,.selbtn,.field input,.field select,.field textarea,.search input{font-size:15px;height:40px}
+  textarea.inp{height:auto;min-height:70px;font-size:15px}
+  .fgrid,.fgrid3{grid-template-columns:1fr;gap:9px}
+  .field>span{font-size:12px}
+  .btn{height:34px}
+  .btn.sm{height:30px}
+  .pick-row{padding:10px 9px;min-height:44px}
+  .pick-row .pr-n{font-size:13.5px}
+  .pick-list{max-height:56vh}
+  .tp-list{max-height:44vh}
+  .tp-row{min-height:44px;font-size:13.5px}
+  .tp-row .tp-t{white-space:normal;line-height:1.35}
+  .tp-row .muted{font-size:12px}
+  .thaw-link{margin-top:8px;gap:6px}
+  .thaw-chip{height:26px;padding:0 4px 0 8px}
+  .thaw-chip>span{font-size:12px}
+  .thaw-chip .tc-x{width:18px;height:18px;font-size:13px}
+  .thaw-add{height:26px;padding:0 9px;font-size:12px}
+  .thaw-pop{padding:8px}
+  .thaw-pop .tp-list{max-height:40vh}
+  .thaw-pop .pop-f .btn.sm{height:32px}
+
+  /* ---------- 대시보드 · 기타 ---------- */
+  .months{height:120px;gap:6px}
+  .kpi .k-lbl{font-size:11.5px}
+  .warn-card .w-item{padding:8px 0}
+  .w-item .w-num{font-size:12.5px}
+  .big-num{font-size:21px}
+  .trace-head{flex-wrap:wrap;padding:11px}
+  .trace-head .th-r{margin-left:0;text-align:left;width:100%}
+  .chain{padding-left:20px}
+  .step .dot{left:-19px}
+  .tbl-foot{padding:7px 10px}
+  .card-h{padding:0 12px;height:38px}
+  .card-b{padding:11px 12px}
+  .cat-head{margin:12px 0 7px}
+  .live-feed .lf{padding:7px 0}
+
+  /* 로그인 */
+  .login-view{padding:20px 16px}
+  .login-card{padding:20px 18px 16px;border-radius:4px}
+  .login-brand h1{font-size:16px}
+}
+@media (max-width:380px){
+  .kpis{grid-template-columns:1fr 1fr}
+  .kpi .k-val{font-size:18px}
 }

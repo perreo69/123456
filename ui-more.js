@@ -9,7 +9,7 @@
     return '<label class="field ' + (cls || '') + '"><span>' + esc(label) + '</span>' + inner + '</label>';
   }
   function kpi(l, v, s) {
-    return '<div class="kpi"><div class="k-lbl"><i class="dot"></i>' + esc(l) + '</div>' +
+    return '<div class="kpi"><div class="k-lbl">' + esc(l) + '</div>' +
       '<div class="k-val">' + v + '</div><div class="k-sub">' + esc(s || '') + '</div></div>';
   }
   function badge(t, k) { return '<span class="badge ' + (k || '') + '">' + esc(t) + '</span>'; }
@@ -885,7 +885,7 @@
       '<button class="btn sm" data-act="partnerNew">＋ 새 거래처</button></div>';
     h += '<div class="card"><div class="card-b flush"><div id="ptList" style="max-height:none">';
     shown.forEach(function (p) {
-      h += '<div class="pick-row" style="border-bottom:1px solid rgba(60,60,67,.06);border-radius:0;cursor:pointer" data-act="partnerOpen" data-v="' + esc(p.key) + '">' +
+      h += '<div class="pick-row pt-row" data-act="partnerOpen" data-v="' + esc(p.key) + '">' +
         '<span class="pr-n">' + esc(p.n || p.a) + (p.local ? ' <span class="badge blue">직접 등록</span>' : '') + '</span>' +
         '<span class="pr-s">' + esc(p.a && p.a !== p.n ? p.a : '') + (p.tel ? ' · ' + esc(p.tel) : '') + (p.item ? ' · ' + esc(String(p.item).slice(0, 24)) : '') + '</span></div>';
     });
@@ -999,7 +999,7 @@
       '<div class="kv"><span>변경이력</span><b>' + ((S.audit && S.audit.rows || []).length) + '건</b></div>' +
       '<div class="row" style="margin-top:12px"><button class="btn ghost" data-act="goAudit">변경이력 보기</button>' +
       '<button class="btn ghost" data-act="goExcel">엑셀 (일괄 입고 · 내보내기)</button></div></div></div>';
-    h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>이 ERP가 일하는 방식</h2><span class="h-sub">v3.0 · 2026-12-02</span></div><div class="card-b">' +
+    h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>이 ERP가 일하는 방식</h2><span class="h-sub">v3.1 · 2026-12-02</span></div><div class="card-b">' +
       '<div class="kv"><span>품목 틀</span><b>원료육 · 완제품 · 부재료 · 부자재</b></div>' +
       '<div class="kv"><span>입력</span><b>입고 · 해동/이동 · 출고 3가지</b></div>' +
       '<div class="kv"><span>저장</span><b>재고와 입출고 이력에 바로 반영</b></div>' +

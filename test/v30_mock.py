@@ -182,7 +182,7 @@ def pc_a(b):
     items = nav_items(page)
     chk(items == ['대시보드', '입출고', '재고', '품목', '거래처'], '왼쪽 메뉴 5줄', items)
     groups = page.eval_on_selector_all('.nav .nlabel', 'els => els.map(e => e.innerText.trim())')
-    chk(groups == [], '대분류(그룹 제목) 0개', groups)
+    chk(groups == ['작업 영역'], '대분류 없이 「작업 영역」 한 줄(v3.1)', groups)
     foot = page.inner_text('.side-foot')
     chk('설정' in foot and '이력' in foot, '바닥 설정·이력 줄', foot.replace('\n', ' | '))
     chk(page.is_visible('#sideTools'), '바닥 설정·이력 버튼 있음')

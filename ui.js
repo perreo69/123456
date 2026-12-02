@@ -523,7 +523,7 @@ window.App = (function () {
         badge: function () { return expBadge(); },
         on: function () { return S.view === 'stock' || S.view === 'expiry'; } },
       { id: 'items', go: 'manage', arg: 'items', t: '품목', ic: 'tag',
-        on: function () { return S.view === 'manage' && (S.q.manage || 'items') !== 'partners'; } },
+        on: function () { return S.view === 'manage' && ['partners', 'audit'].indexOf(S.q.manage || 'items') < 0; } },
       { id: 'partners', go: 'manage', arg: 'partners', t: '거래처', ic: 'tag',
         on: function () { return S.view === 'manage' && S.q.manage === 'partners'; } }
     ] }
@@ -715,7 +715,7 @@ window.App = (function () {
         rows += navRowHTML(it, P);
       }
       if (!rows) continue;
-      h += (gr.g ? '<div class="nlabel">' + esc(gr.g) + '</div>' : '') + rows;
+      h += '<div class="nlabel">' + esc(gr.g || '작업 영역') + '</div>' + rows;
     }
     host.innerHTML = h;
   }
@@ -1112,6 +1112,12 @@ window.App = (function () {
   function setLive(txt, ok) {
     var d = $('liveDot'); if (!d) return;
     d.textContent = txt; d.className = 'live' + (ok ? '' : ' off');
+    var m = $('tsMeta');
+    if (m && ok) {
+      var n = new Date(), p = function (v) { return ('0' + v).slice(-2); };
+      m.innerHTML = '최종 동기화 <b>' + p(n.getHours()) + ':' + p(n.getMinutes()) + '</b>' +
+        (S.user && S.user.name ? ' · 작업자 <b>' + esc(S.user.name) + '</b>' : '');
+    }
   }
 
   /* 처음 열 때 — 내가 정한 시작 화면(홈). 주소에 해시가 남아 있어도 홈을 먼저 연다
@@ -1568,7 +1574,7 @@ window.App = (function () {
   }
   function catKpi(label, v, sub, act, arg) {
     return '<div class="kpi cat-kpi"' + (act ? ' data-act="' + act + '"' + (arg ? ' data-v="' + esc(arg) + '"' : '') : '') + '>' +
-      '<div class="k-lbl"><i class="dot"></i>' + esc(label) + '</div>' +
+      '<div class="k-lbl">' + esc(label) + '</div>' +
       '<div class="k-val">' + v + '</div><div class="k-sub">' + esc(sub || '') + '</div></div>';
   }
   VIEWS.dash = function () {
@@ -1608,7 +1614,7 @@ window.App = (function () {
       catKpi('보관 중 로트', nf(lotTotal) + '<small>개</small>', '재고가 있는 로트') +
       '</div>';
 
-    var CATS = '<div class="kpis k4">' +
+    var CATS = '<div class="kpis k4 cats-strip">' +
       catKpi('원료육', kg(C.raw.q), Object.keys(C.raw.items).length + '품목 · ' + C.raw.lots + '로트', 'goStock', 'raw') +
       catKpi('완제품', nf(Object.keys(C.fg.items).length), catSub(C.fg), 'goStock', 'fg') +
       catKpi('부재료', nf(Object.keys(C.mat.items).length), catSub(C.mat), 'goStock', 'mat') +
@@ -1752,7 +1758,7 @@ window.App = (function () {
     return h;
   };
   function kpi(lbl, val, sub) {
-    return '<div class="kpi"><div class="k-lbl"><i class="dot"></i>' + esc(lbl) + '</div>' +
+    return '<div class="kpi"><div class="k-lbl">' + esc(lbl) + '</div>' +
       '<div class="k-val">' + val + '</div><div class="k-sub">' + esc(sub || '') + '</div></div>';
   }
 
@@ -1776,7 +1782,7 @@ window.App = (function () {
       '<button class="chip soft" type="button" data-act="io" data-v="in">＋ 입고</button>' +
       '<button class="chip soft" type="button" data-act="io" data-v="thaw">＋ 해동·이동</button>' +
       '<button class="chip soft" type="button" data-act="io" data-v="out">＋ 출고</button></div>';
-    h += '<p class="hint" style="margin-top:16px">미르스타푸드 ERP v3.0 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p>';
+    h += '<p class="hint" style="margin-top:16px">미르스타푸드 ERP v3.1 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p>';
     return h;
   };
 
@@ -1806,6 +1812,18 @@ window.App = (function () {
       load({ force: true }).then(function () { b.disabled = false; toast('서버에서 다시 불러왔습니다.', 'ok'); });
     });
     $('btnLogout').addEventListener('click', logout);
+    /* 앱 바 전체 검색 — 품명·로트·거래처를 재고 화면 검색어로 넘긴다 */
+    var gs = $('abSearch');
+    if (gs) {
+      gs.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        var v = gs.value.trim(); if (!v) return;
+        S.stk = S.stk || { q: '', wh: 'all', zero: false, grp: 'all', exp: '' };
+        S.stk.q = v;
+        go('stock', 'all');
+        toast('재고에서 「' + v + '」를 찾습니다.', 'ok');
+      });
+    }
     $('mMenu').addEventListener('click', function () { document.body.classList.toggle('drawer'); });
     $('drawerVeil').addEventListener('click', function () { document.body.classList.remove('drawer'); });
     bindGlobal(document);
