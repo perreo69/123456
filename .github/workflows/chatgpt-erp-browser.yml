@@ -19,7 +19,11 @@ concurrency:
 jobs:
   browser-regression:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [logistics, legacy, ten-sessions]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,25 +31,74 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install browser test dependencies
+      - name: Install pinned browser test dependencies
         run: |
-          python -m pip install playwright==1.56.0
+          python -m pip install playwright==1.56.0 openpyxl==3.1.5
           python -m playwright install --with-deps chromium
-      - name: Test isolated ERP in PC and mobile Chromium
+      - name: Current ERP PC/mobile and actual Excel attachment tests
+        if: matrix.suite == 'logistics'
+        run: |
+          curl --fail --location --retry 2 --max-time 40 https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js -o /tmp/erp-sheetjs.js
+          python erp/tests/logistics_regression.py
+      - name: Hidden legacy module preservation checks (isolated fixture only)
+        if: matrix.suite == 'legacy'
         run: python erp/tests/browser_regression.py
-      - name: Test ten isolated authenticated ERP sessions
+      - name: Test ten independent authenticated local sessions
+        if: matrix.suite == 'ten-sessions'
         run: python erp/tests/multi_session_regression.py
       - name: Save screenshots even when checks fail
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: chatgpt-erp-screenshots
+          name: chatgpt-erp-${{ matrix.suite }}-screenshots
           path: erp/tests/artifacts/
           if-no-files-found: warn
           retention-days: 7
+  postgres-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_ci_only
+          POSTGRES_DB: erp_contract_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d erp_contract_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]==3.2.9'
+      - name: Real PostgreSQL 17 isolated save/RLS and ten-writer transaction check
+        env:
+          ERP_TEST_DSN: postgresql://postgres:disposable_ci_only@127.0.0.1:5432/erp_contract_test
+        run: python erp/tests/postgres_contract.py
+  preflight:
+    if: always()
+    needs: [browser-regression, postgres-contract]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require all independent suites to pass
+        env:
+          UI_RESULT: ${{ needs.browser-regression.result }}
+          DB_RESULT: ${{ needs.postgres-contract.result }}
+        run: |
+          echo "Browser suites: $UI_RESULT; PostgreSQL contract: $DB_RESULT"
+          test "$UI_RESULT" = success
+          test "$DB_RESULT" = success
   deployed-file-check:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: browser-regression
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
@@ -56,7 +109,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import hashlib, pathlib, time, urllib.request
-          files = ['erp/index.html', 'erp-next/operating.html']
+          files = ['erp/index.html', 'erp-next/operating.html', 'erp/mobile-bottom-nav-v2.js', 'erp/input-autocomplete.js', 'erp/flexible-date.js', 'erp/mobile-stock-compact.js', 'erp/push-client.js']
           base = 'https://perreo69.github.io/123456/'
           for attempt in range(18):
               pending = []
@@ -81,7 +134,7 @@ jobs:
   deployment-status:
     # Publish a commit status only for ChatGPT ERP changes on main.
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [browser-regression, deployed-file-check]
+    needs: [preflight, deployed-file-check]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
@@ -91,15 +144,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET_SHA: ${{ github.sha }}
-          BROWSER_RESULT: ${{ needs.browser-regression.result }}
+          BROWSER_RESULT: ${{ needs.preflight.result }}
           DEPLOY_RESULT: ${{ needs.deployed-file-check.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           state=failure
-          description="ERP browser or public-file verification did not pass"
+          description="ERP preflight or public-file verification did not pass"
           if [ "$BROWSER_RESULT" = success ] && [ "$DEPLOY_RESULT" = success ]; then
             state=success
-            description="ERP PC/mobile tests and both public file hashes match"
+            description="ERP UI, ten-session and PostgreSQL tests; deployed hashes match"
           fi
           gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$TARGET_SHA" \
             -f state="$state" -f context="chatgpt-erp/deployment" \
@@ -107,7 +160,7 @@ jobs:
   status-readback-probe:
     # A PR probe is deliberately not a deployment success signal.
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    needs: browser-regression
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:

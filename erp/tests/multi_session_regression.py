@@ -42,7 +42,7 @@ class State:
         self.lock=threading.RLock()
         self.accounts={}
         self.tokens={}
-        self.company={}
+        self.company={"품목관리":[{"분류":"완제품","하위분류":"자체생산","품목명":"동시검증완제품","단위":"kg","보관조건":"냉장"}]}
         self.revision=0
         self.personal={}
         self.audit=[]
@@ -190,7 +190,22 @@ async def run(browser):
         frames[i]=next(f for f in pg.frames if "/erp-next/operating.html" in f.url)
         assert await frames[i].evaluate("()=>host.actor().id")==f"test-user-{i+1:02}"
     async def sync(i):
-        await pages[i].evaluate("()=>sync()")
+        # Only retry read-only synchronization when Chromium replaces a page context.
+        # Never retry a mutation; verify the original authenticated actor after navigation.
+        pg=pages[i]
+        for attempt in range(3):
+            try:
+                await pg.evaluate("()=>sync()")
+                frame=next(f for f in pg.frames if "/erp-next/operating.html" in f.url)
+                assert await frame.evaluate("()=>host.actor().id")==f"test-user-{i+1:02}"
+                frames[i]=frame
+                return
+            except Exception as exc:
+                if attempt==2 or "Execution context was destroyed" not in str(exc):
+                    raise
+                await pg.wait_for_load_state("domcontentloaded")
+                await pg.frame_locator("#app").locator("#main h1").wait_for(timeout=20000)
+                await pg.evaluate("()=>clearInterval(pollTimer)")
     async def sync_all():
         await asyncio.gather(*(sync(i) for i in range(10)))
     async def recover(i):
@@ -280,12 +295,17 @@ async def run(browser):
         assert await frames[3].evaluate(issue,thaw_lot)
         await sync_all()
         issue_seq=state.company["출고입력"][-1]["_seq"]
+        raw_before=await frames[2].evaluate("()=>JSON.stringify(inventory().filter(r=>r['분류']==='원료육'))")
         finish={**BASE,"분류":"완제품","하위분류":"자체생산","품목명":"동시검증완제품","업체명":"","원산지":"","브랜드":"","보관상태":"냉장","창고":"냉장고","수량":3,"입고구분":"자체생산","_productionIssues":[issue_seq]}
         made=await race([2,7],receipt,finish);assert all(x["valid"] for x in made) and sum(x["saved"] for x in made)==1,made
         await recover_all()
-        assert not (await frames[8].evaluate(receipt,finish))["valid"]
+        assert (await frames[8].evaluate(receipt,finish))["saved"]
+        await sync_all()
+        finished=[r for r in state.company["입고입력"] if r["품목명"]=="동시검증완제품"]
+        assert len(finished)==2 and len({r["LOT"] for r in finished})==2 and all(not r.get("_productionIssues") for r in finished)
+        assert await frames[8].evaluate("()=>JSON.stringify(inventory().filter(r=>r['분류']==='원료육'))")==raw_before
         assert await frames[8].evaluate("(l)=>traceReceipt(l).LOT",thaw_lot)==lot2
-        print("Concurrent thaw and finished-goods use: one valid linkage; source trace and reused issue rejection passed",flush=True)
+        print("Concurrent thaw and independent finished-goods receipt: separate LOTs, source trace retained, no raw-material auto-deduction",flush=True)
         # Finance-first registration, then split receipts competing for same remaining quantity.
         trade={"kind":"매입","날짜":DAY,"거래처":BASE["업체명"],"품목명":BASE["품목명"],"수량":10,"단위":"kg","단가":100,"세금구분":"면세","정산금액":0}
         create="(t)=>{const valid=createTrade(t);return {valid,saved:valid&&persist(),id:t.id}}"
@@ -376,6 +396,16 @@ async def run(browser):
         assert all(await race(range(10),"()=>replayStock().errors.length===0"))
         assert not errors,errors
         print("Independent 10-way receipt operations: automatic revalidation and retries; all saved with unique LOTs and sequences",flush=True)
+        # Multi-item batch conflicts must never partially commit or overwrite other staff.
+        await sync_all()
+        before_batch=count("입고입력")
+        batch="(base)=>{multiQueue=[];const a={...base,'품목명':'복수검증 A-'+host.actor().id},b={...base,'품목명':'복수검증 B-'+host.actor().id};const valid=multiApply('입고입력',a,-1,true)&&multiApply('입고입력',b,-1,false);const saved=valid&&persist();multiQueue=[];return {valid,saved}}"
+        batches=await race([0,5],batch,BASE)
+        assert all(x["valid"] for x in batches) and sum(x["saved"] for x in batches)==1,batches
+        assert count("입고입력")==before_batch+2
+        await recover_all()
+        assert all(await race(range(10),"(n)=>rows('입고입력').length===n",before_batch+2))
+        print("Multi-item competing saves: one full batch committed, no partial records; all ten sessions agree",flush=True)
         print(f"PASS ten-session isolated regression: {state.revision} company commits; {state.conflicts} stale-save rejections; {len(state.logins)} distinct actors; zero inventory replay errors",flush=True)
     finally:
         await asyncio.gather(*(c.close() for c in contexts),return_exceptions=True)
