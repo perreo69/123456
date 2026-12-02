@@ -263,10 +263,12 @@
       g.lots.push(l); g.q += l.qty;
     });
     order.sort(function (a, b) { return groups[b].q - groups[a].q; });
-    function actFp(l) {
+    function actFp(l, code, active, first) {
       return '<span class="tacts">' +
         '<button type="button" class="tact" data-act="outSheet" data-v="fp:' + l.id + '">출고</button>' +
-        '<button type="button" class="tact" data-act="fpSheet" data-v="' + l.id + '">수정</button></span>';
+        '<button type="button" class="tact" data-act="fpSheet" data-v="' + l.id + '">수정</button>' +
+        (first ? '<button type="button" class="tact' + (active === false ? '' : ' danger') + '" data-act="fpActive" data-v="' + esc(code) + '">' +
+          (active === false ? '사용' : '미사용') + '</button>' : '') + '</span>';
     }
     if (A.isMobile()) {
       var hm = '<div class="kpis k3" style="margin-bottom:12px">' +
@@ -295,14 +297,14 @@
       { k: 'inD', t: '제조일', w: 96, html: function (r) { return A.dShort2(r.inD); } },
       { k: 'e', t: '소비기한', w: 158, html: function (r) { return '<span style="white-space:nowrap">' + A.dShort2(r.e) + ' ' + dday(r.e) + '</span>'; } },
       { k: 'qty', t: '재고', w: 100, r: true, html: function (r) { return qty(r.qty, r.unit); } },
-      { k: '_act', t: '작업', w: 104, c: true, sort: false, html: function (r) { return actFp(r); } }
+      { k: '_act', t: '작업', w: 156, c: true, sort: false, html: function (r) { return actFp(r, r.code, r.active, r.first); } }
     ];
     var rows = [], mi = 0;
     order.forEach(function (code) {
       var g = groups[code];
       g.lots.sort(function (a, b) { var ae = a.e || '9999', be = b.e || '9999'; return ae < be ? -1 : 1; });
       g.lots.forEach(function (l, idx) {
-        rows.push({ n: l.n, cat: g.cat, lot: l.lot, inD: l.inD, e: l.e, qty: l.qty, unit: l.unit,
+        rows.push({ n: l.n, cat: g.cat, code: l.code, lot: l.lot, inD: l.inD, e: l.e, qty: l.qty, unit: l.unit,
           lid: l.id, first: idx === 0, gq: g.q, active: g.p ? g.p.active : true,
           _cls: 'data' + (mi % 2 ? ' alt' : '') });
       });
@@ -390,6 +392,15 @@
   A.act('stkZero', function () { var F = stockFilters(); F.zero = !F.zero; A.render(); });
   A.act('lotSheet', function (v) { lotSheet(Number(v)); });
   A.act('fpSheet', function (v) { fpSheet(Number(v)); });
+  A.act('fpActive', function (code) {
+    var p = fpOf(code); if (!p) return;
+    var on = p.active === false;
+    A.confirmBox((on ? '이 품목을 다시 사용으로 돌릴까요?' : '이 품목을 미사용으로 숨길까요?<br><span class="tiny muted">재고·이력은 그대로 남습니다.</span>'), '적용', function () {
+      SB.db.fpProductSave({ code: p.code, cat: p.cat, name: p.n, spec: p.spec, unit: p.unit, inp: p.inp, outp: p.outp, active: !!on })
+        .then(function () { A.toast('바꿨습니다.', 'ok'); A.load({ force: true }); },
+          function (e) { A.toast((e && e.message) || '바꾸지 못했습니다.', 'err'); });
+    });
+  });
 
   function lotSheet(id) {
     var l = A.lotById(id); if (!l) return;

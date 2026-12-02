@@ -43,15 +43,21 @@ def over(page):
     return page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
 
 
-def check(label, cond, extra=''):
-    print(('  [OK]   ' if cond else '  [FAIL] ') + label + (('  ' + str(extra)) if extra != '' else ''))
+def check(cond, label, extra=''):
+    tag = '  [OK]   ' if cond else '  [FAIL] '
+    msg = tag + str(label)
+    if extra != '':
+        msg = msg + '  ' + str(extra)
+    print(msg)
     if not cond:
-        errs.append('FAIL:' + label)
+        errs.append('FAIL:' + str(label))
 
 
 def watch(page, tag):
     def on_req(req):
         if 'supabase.co' not in req.url:
+            return
+        if '/auth/v1/' in req.url:
             return
         if '/rest/v1/rpc/' in req.url or req.method in ('POST', 'PATCH', 'DELETE', 'PUT'):
             writes.append((tag, req.method, req.url.split('supabase.co')[-1][:120]))
@@ -105,6 +111,17 @@ def main():
         check('단가' not in page.inner_text('#page'), '입출고 단가 0')
         check(over(page) <= 0, '가로 넘침 0 (입출고)', over(page))
         shot(page, 'v30_실서버_PC_입출고_1440')
+        page.click('button:has-text("＋ 입고")')
+        page.wait_for_timeout(700)
+        shot(page, 'v30_실서버_PC_입고팝업_1440')
+        check('단가' not in page.evaluate("()=>{const a=[...document.querySelectorAll('.sheet')];return a.length?a[a.length-1].innerText:''}"), '실서버 입고 팝업 단가 0')
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(300)
+        page.click('button:has-text("＋ 출고")')
+        page.wait_for_timeout(700)
+        shot(page, 'v30_실서버_PC_출고팝업_1440')
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(300)
         page.close()
 
         # -------- PC 1280×720

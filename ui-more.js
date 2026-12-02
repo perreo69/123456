@@ -740,7 +740,11 @@
       { k: 'unit', t: '단위', w: 58, c: true },
       { k: 'stock', t: '재고', w: 90, r: true, html: function (r) { return qty(r.stock, ''); } },
       { k: 'safety', t: '안전재고', w: 92, r: true, html: function (r) { var v = A.safetyOf(r.key); return v ? nf(v) : '<span class="muted">-</span>'; } },
-      { k: '_act', t: '', w: 76, c: true, sort: false, html: function (r) { return '<button class="btn sm" data-act="productEdit" data-v="' + (r.kind === 'fp' ? esc(r.code) : 'raw:' + esc(r.n)) + '">수정</button>'; } }
+      { k: '_act', t: '', w: 132, c: true, sort: false, html: function (r) {
+        return '<span class="tacts"><button class="tact" data-act="productEdit" data-v="' + (r.kind === 'fp' ? esc(r.code) : 'raw:' + esc(r.n)) + '">수정</button>' +
+          (r.kind === 'fp' ? '<button class="tact' + (r.active === false ? '' : ' danger') + '" data-act="productToggle" data-v="' + esc(r.code) + '">' + (r.active === false ? '사용' : '미사용') + '</button>' : '') +
+          '</span>';
+      } }
     ];
     h += '<div class="card"><div class="card-b flush">' + A.tableHTML(cols, A.sortRows(list, 'items', cols), {
       key: 'items', sort: 'n', dir: 1, emptyTitle: '품목이 없습니다', empty: '새 품목을 등록하세요.',

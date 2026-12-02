@@ -177,8 +177,8 @@
           var dest = isIn ? (e.p || '') : box.querySelector('#heDest').value.trim();
           var note = box.querySelector('#heNote').value.trim();
           var btn = box.querySelector('[data-x="save"]'); btn.disabled = true;
-          SB.db.update({ logId: id, date: date, kg: kgv2, wh: wh, dest_type: e.dt || (isIn ? '' : 'vendor'),
-            dest: dest, note: note }).then(function () {
+          SB.db.update({ logId: id, date: date, kg: kgv2, price: e.price || 0, wh: wh,
+            dest_type: e.dt || (isIn ? '' : 'vendor'), dest: dest, note: note }).then(function () {
             return SB.db.auditAdd({
               action_type: '정보수정', target_type: '입출고', target_id: 'tx:' + id, product_name: e.n,
               summary: '입출고 줄 수정 (' + A.dShort2(e.d) + ' ' + e.k + 'kg → ' + A.dShort2(date) + ' ' + kgv2 + 'kg)',

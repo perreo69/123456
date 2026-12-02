@@ -1558,6 +1558,12 @@ window.App = (function () {
     return Object.keys(units || {}).sort(function (a, b) { return units[b] - units[a]; }).slice(0, 2)
       .map(function (u) { return nf(units[u], 2).replace(/\.?0+$/, '') + u; }).join(' · ');
   }
+  function catSub(c) {
+    var n = Object.keys(c.items).length;
+    if (!n) return '재고 없음';
+    var mix = unitMix(c.units);
+    return '품목 · ' + (mix ? mix + ' · ' : '') + c.lots + '로트';
+  }
   function catKpi(label, v, sub, act, arg) {
     return '<div class="kpi cat-kpi"' + (act ? ' data-act="' + act + '"' + (arg ? ' data-v="' + esc(arg) + '"' : '') : '') + '>' +
       '<div class="k-lbl"><i class="dot"></i>' + esc(label) + '</div>' +
@@ -1602,9 +1608,9 @@ window.App = (function () {
 
     var CATS = '<div class="kpis k4">' +
       catKpi('원료육', kg(C.raw.q), Object.keys(C.raw.items).length + '품목 · ' + C.raw.lots + '로트', 'goStock', 'raw') +
-      catKpi('완제품', nf(Object.keys(C.fg.items).length), '품목 · ' + unitMix(C.fg.units) + ' · ' + C.fg.lots + '로트', 'goStock', 'fg') +
-      catKpi('부재료', nf(Object.keys(C.mat.items).length), '품목 · ' + unitMix(C.mat.units) + ' · ' + C.mat.lots + '로트', 'goStock', 'mat') +
-      catKpi('부자재', nf(Object.keys(C.sub.items).length), '품목 · ' + unitMix(C.sub.units) + ' · ' + C.sub.lots + '로트', 'goStock', 'sub') +
+      catKpi('완제품', nf(Object.keys(C.fg.items).length), catSub(C.fg), 'goStock', 'fg') +
+      catKpi('부재료', nf(Object.keys(C.mat.items).length), catSub(C.mat), 'goStock', 'mat') +
+      catKpi('부자재', nf(Object.keys(C.sub.items).length), catSub(C.sub), 'goStock', 'sub') +
       '</div>';
 
     var warn = '';
