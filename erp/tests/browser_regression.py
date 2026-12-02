@@ -520,7 +520,10 @@ def run(browser, label, width, height, mobile):
         assert all(qc_logic.values()),qc_logic
         app.evaluate("go('온도관리')")
         expect(main.locator("#qcList")).to_be_visible()
-        main.locator('[data-qc="rules"]').click()
+        rules_button=main.locator('[data-qc="rules"]')
+        if not rules_button.is_visible():
+            main.locator('.erp-more summary').click()
+        rules_button.click()
         frame.locator('#qcRuleDialog [data-qc="ruleNew"]').click()
         editor=frame.locator("#qcEditor")
         expect(editor).to_be_visible()
