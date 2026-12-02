@@ -42,7 +42,7 @@ def run(browser, label, width, height, mobile):
         def nav(group, target):
             # Hidden legacy menus are reached directly in this fixture only.
             # The unmodified current sidebar is exercised by logistics_regression.py.
-            app.evaluate("(p)=>go(p)",target)
+            app.evaluate("(p)=>goBase(p)",target)
             assert app.evaluate("(p)=>page===p",target),target
             expect(main.locator("h1")).to_have_text(app.evaluate("(p)=>pageLabel(p)", target))
         def layout(name):
@@ -602,8 +602,9 @@ def run(browser, label, width, height, mobile):
         persisted=page.evaluate("JSON.stringify(window.testState)")
         audited=app.evaluate("allPages()")
         for i,target in enumerate(audited):
-            app.evaluate("(p)=>go(p)",target)
+            app.evaluate("(p)=>goBase(p)",target)
             expect(main.locator("h1")).to_be_visible()
+            assert app.evaluate("(p)=>page===p",target),target
             layout("audit-"+str(i).zfill(2))
             alignment=app.evaluate("""()=>[...document.querySelectorAll('#main .heading h1,#main .heading>button,#main .searchrow,#main .searchrow>button,#main .countrow>.mobile-list-sort')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').map(e=>{const r=e.getBoundingClientRect();return {label:(e.textContent||e.id||e.className).trim().slice(0,80),left:r.left,right:r.right,width:innerWidth}}).filter(x=>x.left<-2||x.right>x.width+2)""")
             assert not alignment,(label,target,alignment)
