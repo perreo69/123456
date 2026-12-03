@@ -1408,7 +1408,7 @@ function txCloseLayout(){const e=$('editor');if(!e.classList.contains('tx-page')
 function txLeave(){if(!txEntryActive())return true;if((multiQueue.length||txSnapshot()!==txEntryBaseline)&&!confirm('저장하지 않고 나가시겠습니까?'))return false;multiQueue=[];$('editor').close();txCloseLayout();return true}
 function txOpenPage(p,index){const e=$('editor');if(!logisticsOnly||index>=0||!txEntryPages.includes(p)){e.showModal();return}closeFilter();closeNav();e.classList.add('tx-page');document.body.classList.add('tx-input-active');$('closeEditor').textContent='입력 종료';$('closeEditor').setAttribute('aria-label','입력 종료');if(!e.open)e.show();let controls=$('txEntryControls');if(!controls){controls=document.createElement('div');controls.id='txEntryControls';e.querySelector('.dialoghead').after(controls)}controls.innerHTML='<div class="tx-mode-buttons" role="group" aria-label="입출고 입력 유형">'+txEntryPages.map(x=>'<button type="button" data-tx-mode="'+x+'" aria-pressed="'+(p===x)+'" class="'+(p===x?'primary':'')+'">'+pageLabel(x)+'</button>').join('')+'</div>'+(p==='입고입력'?'<button type="button" data-tx-bulk>엑셀 일괄등록</button>':'')+'<button type="button" data-tx-history>입출고 내역</button>';if(!multiReopen)window.scrollTo(0,0)}
 function txCategoryBar(){if(!logisticsOnly||!logisticsTransactions.includes(page))return '';const names=[...new Set([...categories().map(x=>x.name),...allTx().map(x=>x['분류']).filter(Boolean)])];return '<div class="tx-category-bar"><label for="txCategoryFilter">품목 구분</label><select id="txCategoryFilter" aria-label="품목 구분"><option value="">전체 품목</option>'+names.map(x=>'<option value="'+esc(x)+'"'+(x===txCategory?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></div>'}
-function txHistory(){if(!txLeave())return;go('입출고내역');if(page!=='입출고내역')go('입출고내역')}
+function txHistory(){if(!txLeave())return false;if(!logisticsTransactions.includes(page))go('입출고내역');const previous=logisticsTransactions.includes(page)?{query,conditions:cloneState(conditions),from,to,sortCol,sortDir}:null;if(page!=='입출고내역')go('입출고내역');if(previous){query=previous.query;conditions=previous.conditions;from=previous.from;to=previous.to;sortCol=previous.sortCol;sortDir=previous.sortDir;render()}closeFilter();closeNav();return page==='입출고내역'}
 
 const logisticsTransactions=['입출고내역','입고입력','출고입력','이동입력'];
 const logisticsWork=['일정관리','업무공유'];
@@ -2436,7 +2436,8 @@ document.addEventListener('click',e=>{
  const stop=()=>{e.preventDefault();e.stopImmediatePropagation()};
  if(d.txNav!==undefined){stop();if(txNavOpen.has(d.txNav))txNavOpen.delete(d.txNav);else txNavOpen.add(d.txNav);nav();return}
  if(d.txHistory!==undefined){stop();txHistory();return}
- if(d.txInput!==undefined){stop();if(txEntryActive()){closeNav();return}txHistory();openEditor('입고입력');return}
+ if(d.txInput!==undefined){stop();if(txEntryActive()){closeNav();return}if(txHistory())openEditor('입고입력');return}
+ if(b.closest('#sidebar')&&d.page&&logisticsAllowed(d.page)){stop();if(!txLeave())return;go(d.page);if(page!==d.page)go(d.page);closeNav();return}
  if(d.txMode!==undefined){stop();if(d.txMode===editPage)return;if(txLeave())openEditor(d.txMode);return}
  if(d.txBulk!==undefined){stop();if(txLeave())openExcelBulk('입고입력');return}
  if(txEntryActive()&&(b.id==='cancelEditor'||b.id==='closeEditor')){stop();txLeave();return}

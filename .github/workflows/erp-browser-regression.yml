@@ -76,7 +76,7 @@ jobs:
                       if(actions.length&&actions[0].getBoundingClientRect().left>m.getBoundingClientRect().left+26)issues.push('registration not left aligned');
                       for(const e of actions){const r=e.getBoundingClientRect();if(r.left<0||r.right>innerWidth+1||r.width<=0||r.height<=0)issues.push('registration outside viewport');}
                       if(document.documentElement.scrollWidth>innerWidth+2)issues.push('document horizontal overflow');
-                      const bar=document.querySelector('#erpWorkTabs');if(innerWidth<=760&&bar.getClientRects().length)issues.push('desktop tabs visible on phone');
+                      const bar=document.querySelector('#erpWorkTabs');if(innerWidth<=760&&bar&&bar.getClientRects().length)issues.push('desktop tabs visible on phone');
                       return issues;
                     }""")
                     result.append({'width':width,'page':name,'issues':findings})
@@ -121,7 +121,12 @@ jobs:
                   count=f.locator('#erpWorkTabs .worktab').count()
                   f.evaluate("go('소비기한관리',{dashboard:'expiry'})")
                   assert f.locator('#erpWorkTabs .worktab').count()==count
-                f.evaluate("go('일정관리')")
+                f.evaluate("go('업무공유');txNavOpen.add('업무');nav()")
+                if width<=760:
+                  f.locator('#hamb').click()
+                f.locator('#sidebar [data-page="일정관리"]').click()
+                assert f.evaluate("page==='일정관리'")
+                f.locator('[data-work-view="month"]').click()
                 f.locator('[data-work-month="1"]').click()
                 assert f.locator('.month-grid').is_visible()
               except Exception as e: failures.append(f'{width} interaction: {e}')
