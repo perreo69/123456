@@ -11,14 +11,14 @@ permissions:
   contents: read
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install playwright==1.51.0
+      - run: pip install playwright==1.56.0
       - run: python -m playwright install --with-deps chromium
       - name: Test actual checked-out ERP in Chromium with isolated records
         shell: bash
@@ -85,6 +85,29 @@ jobs:
                       page.screenshot(path=f'erp-test-results/{width}-{name}.png',full_page=False)
                   except Exception as e: failures.append(f'{width} {name}: {e}')
                 f.evaluate("go('입출고내역')")
+                assert f.locator('#sidebar [data-tx-input]').count()==1
+                assert f.locator('#sidebar [data-tx-history]').count()==1
+                assert f.locator('#sidebar [data-stock="원료육"]').count()==1
+                f.locator('#txCategoryFilter').select_option('원료육')
+                assert f.locator('#resultcount').inner_text()=='총 1건'
+                f.locator('#txCategoryFilter').select_option('완제품')
+                assert f.locator('#resultcount').inner_text()=='총 0건'
+                f.locator('#txCategoryFilter').select_option('원료육')
+                f.evaluate("applyRange('2026-01-01','2026-01-01')")
+                f.locator('[data-new="입고입력"]').click()
+                assert f.evaluate("txEntryActive() && !$('editor').matches(':modal') && getComputedStyle($('editor')).position==='relative' && getComputedStyle($('main')).display==='none'")
+                assert f.locator('#txEntryControls [data-tx-mode]').count()==3
+                assert f.locator('#closeEditor').is_visible()
+                f.evaluate("qeSet('날짜','2026-01-02',true)")
+                page.once('dialog', lambda d: d.dismiss())
+                f.locator('#cancelEditor').click()
+                assert f.evaluate("txEntryActive()")
+                page.once('dialog', lambda d: d.accept())
+                f.locator('#cancelEditor').click()
+                assert not f.evaluate("txEntryActive()")
+                assert f.locator('#txCategoryFilter').input_value()=='원료육'
+                assert f.evaluate("from==='2026-01-01' && to==='2026-01-01'")
+                f.locator('#reset').click()
                 assert f.locator('.logistics-register').count()==3
                 for button in f.locator('.logistics-register').all():
                   button.click()
@@ -117,18 +140,22 @@ jobs:
           path: erp-test-results/
           if-no-files-found: warn
   deployed-readonly:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Verify deployed ERP responds and compare current source
         run: |
-          curl --fail --location --max-time 30 --silent --show-error 'https://perreo69.github.io/123456/erp/' -o /tmp/erp-index.html
-          curl --fail --location --max-time 30 --silent --show-error 'https://perreo69.github.io/123456/erp-next/operating.html' -o /tmp/erp-operating.html
-          test -s /tmp/erp-index.html
-          if cmp -s /tmp/erp-operating.html erp-next/operating.html; then
-            echo 'Deployed operating source matches checked-out source.'
-          else
-            echo 'Deployed source differs (deployment may still be pending).'
-            exit 1
-          fi
+          for attempt in $(seq 1 18); do
+            stamp=$(date +%s%N)
+            if curl --fail --location --max-time 15 --silent --show-error "https://perreo69.github.io/123456/erp/index.html?erp_ci=$stamp" -o /tmp/erp-index.html &&
+               curl --fail --location --max-time 15 --silent --show-error "https://perreo69.github.io/123456/erp-next/operating.html?erp_ci=$stamp" -o /tmp/erp-operating.html &&
+               cmp -s /tmp/erp-index.html erp/index.html &&
+               cmp -s /tmp/erp-operating.html erp-next/operating.html; then
+              echo 'Both deployed ERP sources match checked-out source.'
+              exit 0
+            fi
+            echo "Deployment source not matched, attempt $attempt"
+            sleep 8
+          done
+          exit 1
