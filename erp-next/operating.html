@@ -883,7 +883,19 @@ body:has(#main .logistics-register-group) main#main{padding-bottom:calc(90px + e
 .tx-category-bar select{flex:1}
 .logistics-transaction-panel .period .range-quick{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none}
 }
-</style></head><body>
+</style><style id="erp-sidebar-contrast-20261203">
+/* Light sidebar: keep text, icons and selection states readable on every viewport. */
+#sidebar .navtop:not(.current){color:#263442}
+#sidebar .navsub:not(.active){color:#475569}
+#sidebar .side-menu-head,#sidebar .nav-family,#sidebar .personal-favs b,#sidebar .sidefoot{color:#475569}
+#sidebar #sideMenuEdit{color:#263442}
+#sidebar #sideMenuEdit:hover,#sidebar #sideMenuEdit:focus-visible{background:#dce2e9;color:#233b56}
+#sidebar .navtop:not(.current):is(:hover,:focus-visible),#sidebar .navsub:not(.active):is(:hover,:focus-visible){background:#dce2e9;color:#233b56}
+#sidebar .navtop.current[aria-expanded]{background:#353e4c;color:#fff}
+#sidebar .navtop.current:not([aria-expanded]),#sidebar .navsub.active{background:#27578e;color:#fff}
+#sidebar .navtop .ico,#sidebar .navtop .chev,#sidebar #sideMenuEdit .ico{color:inherit}
+</style>
+</head><body>
 <header><button class="hamb iconbtn" id="hamb" aria-label="메뉴 열기"></button><button type="button" class="brand" id="brandHome" aria-label="대시보드 홈으로 이동" title="홈으로 이동"><svg class="logo" viewBox="0 0 32 32" fill="currentColor"><path d="M15 28C4 25 1 15 2 5c9 1 14 6 14 15V28zM17 28C28 25 31 15 30 5c-9 1-13 6-13 15z"/></svg>미르스타푸드 ERP</button><div class="tagline">식품 제조·유통 ERP</div><div class="headright"><span class="preview">운영</span><button id="notice" class="iconbtn" aria-label="알림" hidden></button><button id="profile" class="iconbtn" aria-label="환경설정"></button></div></header>
 <div class="scrim" id="navscrim" hidden></div><aside id="sidebar" aria-label="주 메뉴"></aside><main id="main"></main><dialog id="menuEditor" aria-labelledby="menuEditTitle"><div class="dialoghead"><strong id="menuEditTitle">메뉴 편집</strong><button id="menuEditClose" type="button" class="iconbtn" aria-label="닫기">×</button></div><div class="menu-edit-intro"><strong id="menuDevice"></strong><small>+ / − 로 표시를 변경하세요. 순서는 손잡이를 끌거나 화살표로 변경합니다. 기본값 복원 시 개인 카테고리도 초기화됩니다.</small></div><div class="dialogbody" id="menuEditBody"></div><div class="dialogactions menu-edit-actions"><button type="button" id="menuEditReset">기본값 복원</button><button type="button" id="menuEditCancel">취소</button><button type="button" class="primary" id="menuEditSave">저장</button></div></dialog>
 <div class="scrim filterscrim" id="filterscrim" hidden></div><section id="filterpanel" class="filterpanel" role="dialog" aria-label="검색조건" hidden></section>
