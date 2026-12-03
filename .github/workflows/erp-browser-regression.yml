@@ -65,6 +65,32 @@ jobs:
                 f=page.frames[1]
                 f.wait_for_function("document.querySelector('#main').children.length > 0")
                 f.add_script_tag(content=nav)
+                # Verify relocated stock actions before the broader regression checks.
+                f.evaluate("go('재고현황',{category:'',warehouse:''})")
+                assert f.locator('#sidebar [data-page="재고조정"],#sidebar [data-page="소비기한관리"]').count()==0
+                assert f.locator('#main .logistics-tabs [data-page="소비기한관리"]').count()==1
+                before=f.evaluate("JSON.stringify(data)")
+                if width<=760:
+                  f.locator('#mobileStockList .stock-mobile-item').first.locator('summary').click()
+                work=f.locator('#main [data-stock-work]:visible').first
+                key=work.get_attribute('data-stock-work')
+                work.click()
+                f.locator('#stockWorkDialog [data-swa-action="adjust"]').click()
+                assert f.locator('#stockAdjustmentDialog').is_visible()
+                assert f.evaluate("(k)=>{const i=$('adjustLot').value;return i!==''&&swaKey(adjustmentCandidates()[Number(i)])===k}",key)
+                f.locator('#stockAdjustmentDialog button[aria-label="닫기"]').click()
+                f.locator('#main .erp-more summary').click()
+                f.locator('#main .erp-more [data-stock-adjust]').click()
+                assert f.locator('#stockAdjustmentDialog').is_visible()
+                f.locator('#stockAdjustmentDialog button[aria-label="닫기"]').click()
+                f.locator('#main .erp-more summary').click()
+                f.locator('#main .erp-more [data-page="재고조정"]').click()
+                assert f.evaluate("page==='재고조정'")
+                assert f.locator('#main .adjustment-table').count()==1
+                f.locator('#main [data-page="재고현황"]').click()
+                assert f.evaluate("page==='재고현황'")
+                assert f.evaluate("JSON.stringify(data)")==before
+                print(f'Stock workspace relocation verified: {width}px',flush=True)
                 for name in pages:
                   try:
                     f.evaluate("(name)=>go(name,name==='소비기한관리'?{dashboard:'expiry'}:null)",name)
