@@ -52,7 +52,7 @@
         d: e.d, at: e.at || '', n: e.n,
         lot: ERP.moveName(e) + (e.i ? ' · 입고 ' + A.dShort2(e.i) : ''),
         partner: e.t === 'in' ? e.v : (e.p || ''),
-        q: kgv(e.k), unit: 'kg',
+        q: kgv(e.k), unit: 'kg', whName: e.w === 'C' ? '냉장' : '냉동',
         note: A.cleanNote(e.note) || (e.t === 'in' ? (e.b || '') : ''),
         who: e.worker || '', lid: e.lid ? Number(e.lid) : null, fid: null, _cls: 'data'
       });
@@ -68,7 +68,7 @@
         d: g.d, at: g.at || '', n: g.n,
         lot: (g.lot || (g.cat || '')),
         partner: g.p || (g.t === 'OUT' && /현장/.test(g.p || '') ? g.p : ''),
-        q: qty(g.q, g.unit), unit: g.unit,
+        q: qty(g.q, g.unit), unit: g.unit, whName: '',
         note: A.cleanNote(g.note), who: g.worker || '',
         lid: null, fid: g.lotId ? Number(g.lotId) : null, _cls: 'data'
       });
@@ -82,6 +82,7 @@
       if (F.from && r.d < F.from) return false;
       if (F.to && r.d > F.to) return false;
       if (F.q && !ERP.textHit(r.n + ' ' + r.partner + ' ' + r.note + ' ' + r.who + ' ' + r.lot, F.q)) return false;
+      if (!A.fMatch(F.fl, { n: r.n, cat: r.catn, kind: r.kd, wh: r.whName, partner: r.partner, who: r.who, note: r.note, lot: r.lot })) return false;
       return true;
     });
 
@@ -97,6 +98,7 @@
       '<div class="toolbar filterbar">' +
       '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>' +
       '<input type="text" id="histQ" value="' + esc(F.q) + '" placeholder="품목 · 거래처 · 로트 · 작업자"></div>' +
+      A.fBar('history') +
       '<span class="tiny muted">유형</span><div class="chips">' + KINDS.map(function (x) {
         if (x[0] === 'thaw' && F.cat !== 'raw') return '';
         return '<button class="chip soft' + (F.kind === x[0] ? ' on' : '') + '" data-act="histKind" data-v="' + x[0] + '">' + x[1] + '</button>';

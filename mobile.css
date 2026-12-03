@@ -198,3 +198,21 @@
   .modrow,.mi{height:36px}
   .modrow{font-size:13px}
 }
+
+/* ---------------------------- v3.3 검색 조건(필터) — 폰 ---------------------------- */
+@media (max-width:900px){
+  .fbtn{height:34px;padding:0 11px;font-size:12.5px;flex:0 0 auto}
+  .fbtn svg{width:15px;height:15px}
+  .fchips{flex:1 1 auto;flex-wrap:nowrap;overflow-x:auto;padding-bottom:1px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .fchips::-webkit-scrollbar{display:none}
+  .fchip{height:30px;font-size:12px;flex:0 0 auto}
+  .fx{width:22px;height:22px}
+  .fclear{flex:0 0 auto;height:34px}
+  .frow{grid-template-columns:118px minmax(0,1fr) 28px;gap:6px}
+  .frow .fsel,.frow .fval{height:40px;font-size:14px;padding:0 6px}
+  .frow .fval{padding:0 9px}
+  .fdel{width:28px;height:36px;font-size:20px}
+  .fadd{height:42px;font-size:14px}
+  .fquick .fq{height:32px;font-size:12.5px}
+  .fhint{font-size:12.5px}
+}

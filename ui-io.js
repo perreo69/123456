@@ -78,6 +78,21 @@
   /* ============================== 재고 화면 ============================== */
   /* v3.0 — 4대 분류(원료육 · 완제품 · 부재료 · 부자재)만. 단가·금액·역추적 없음. */
   function stockFilters() { return S.stk = S.stk || { q: '', wh: 'all', zero: false, grp: 'all', exp: '', src: 'all' }; }
+  /* v3.3 — 검색 조건(필터)이 보는 값. 로트·완제품 로트를 같은 모양으로 만든다 */
+  function whArr(l) {
+    var a = [];
+    if (l.fq > 0.004) a.push('냉동');
+    if (l.cq > 0.004) a.push('냉장');
+    return a;
+  }
+  function lotDoc(l) {
+    return { n: l.n, mt: l.mt, o: l.o, v: l.v, b: l.b, wh: whArr(l),
+      status: (l.fq + l.cq) > 0.004 ? '재고 있음' : '재고 없음', code: '' };
+  }
+  function fpDoc(l, p) {
+    return { n: l.n, mt: '', o: '', v: l.sup || '', b: '', wh: [],
+      status: (p && p.active === false) ? '미사용' : (l.qty > 0.0005 ? '재고 있음' : '재고 없음'), code: l.code };
+  }
   var STK_TABS = { all: '전체', raw: '원료육', fg: '완제품', mat: '부재료', sub: '부자재·기타' };
   var FP_GROUP_LABEL = { fg: '완제품', mat: '부재료', sub: '부자재·기타' };
   /* 완제품 재고 — 자체생산 / 사입상품 가르기. 품목의 입고 줄에 남은 흔적으로 판단한다 */
@@ -101,6 +116,7 @@
       (tab === 'raw' ? '<button class="btn sm primary" type="button" data-act="io" data-v="thaw">＋ 해동 · 이동</button>' : '') +
       '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>' +
       '<input type="text" id="stkQ" value="' + esc(F.q) + '" placeholder="품명 · 업체 · 브랜드"></div>' +
+      A.fBar('stock') +
       (tab === 'fg' ? '<span class="tiny muted">구분</span><div class="chips">' + FP_SRC.map(function (x) {
         return '<button class="chip soft' + (F.src === x[0] ? ' on' : '') + '" data-act="stkSrc" data-v="' + x[0] + '">' + x[1] + '</button>';
       }).join('') + '</div>' : '') +
@@ -155,6 +171,7 @@
       if (F.wh === 'C' && l.cq <= 0.004 && !F.zero) return;
       if (F.exp && (!l.e || A.daysBetween(l.e, A.today()) > Number(F.exp))) return;
       if (!matchQ(l.n + ' ' + l.v + ' ' + l.b + ' ' + l.o + ' ' + l.mt, F.q)) return;
+      if (!A.fMatch(F.fl, lotDoc(l))) return;
       totalF += l.fq; totalC += l.cq; lots++;
       if (!items[l.n]) { items[l.n] = { n: l.n, lots: [], q: 0 }; order.push(l.n); }
       items[l.n].lots.push(l); items[l.n].q += q;
@@ -272,6 +289,7 @@
       if (SM && F.src && F.src !== 'all' && (SM[l.code] || '') !== F.src) return;
       var p = prods[l.code];
       if (!matchQ(l.n + ' ' + (p ? p.spec : '') + ' ' + (l.sup || '') + ' ' + l.code, F.q)) return;
+      if (!A.fMatch(F.fl, fpDoc(l, p))) return;
       totalQ += l.qty; lots++;
       if (l.e && A.daysBetween(l.e, A.today()) <= 30) expSoon++;
       if (!groups[l.code]) {
@@ -349,9 +367,12 @@
   function allStockBody(F) {
     var rows = [], lineNo = 0, totRaw = 0;
     var items = {}, order = [];
+    var prods = {};
+    S.FP.fps.forEach(function (p) { prods[p.code] = p; });
     S.ST.lots.forEach(function (l) {
       var q = l.fq + l.cq; if (q <= 0.004 && !F.zero) return;
       if (!matchQ(l.n + ' ' + l.v, F.q)) return;
+      if (!A.fMatch(F.fl, lotDoc(l))) return;
       totRaw += q;
       if (!items[l.n]) { items[l.n] = { n: l.n, q: 0, lots: 0, e: '' }; order.push(l.n); }
       var it = items[l.n];
@@ -371,6 +392,7 @@
         if (l.qty <= 0.0005 && !F.zero) return;
         if (A.fpGroupOfLot(l) !== grp) return;
         if (!matchQ(l.n + ' ' + (l.sup || ''), F.q)) return;
+        if (!A.fMatch(F.fl, fpDoc(l, prods[l.code]))) return;
         tq += l.qty;
         if (!g[l.code]) { g[l.code] = { n: l.n, unit: l.unit, q: 0, lots: 0, e: '' }; go.push(l.code); }
         var it = g[l.code];

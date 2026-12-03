@@ -687,6 +687,7 @@
   A.act('productNew', function () { productSheet(''); });
 
   var ITEM_CATS = [['all', '전체'], ['fg', '완제품'], ['mat', '부재료'], ['sub', '부자재']];
+  var ITEM_GRP_NAME = { raw: '원료육', fg: '완제품', mat: '부재료', sub: '부자재' };
   function itemRows() {
     var out = [];
     S.FP.fps.forEach(function (p) {
@@ -697,8 +698,13 @@
     S.ST.lots.forEach(function (l) {
       var q = l.fq + l.cq; if (q <= 0.004) return;
       if (!raw[l.n]) raw[l.n] = { key: 'm:' + l.n, kind: 'raw', code: '', n: l.n, cat: '원료육', grp: 'raw',
-        spec: '', unit: 'kg', stock: 0, active: true, lots: 0 };
-      raw[l.n].stock += q; raw[l.n].lots++;
+        spec: '', unit: 'kg', stock: 0, active: true, lots: 0, o: [], b: [], store: [] };
+      var it = raw[l.n];
+      it.stock += q; it.lots++;
+      if (l.o) it.o.push(l.o);
+      if (l.b) it.b.push(l.b);
+      if (l.fq > 0.004) it.store.push('냉동');
+      if (l.cq > 0.004) it.store.push('냉장');
     });
     Object.keys(raw).forEach(function (k) { out.push(raw[k]); });
     return out;
@@ -712,9 +718,12 @@
       if (F.cat !== 'all' && p.grp !== F.cat) return false;
       if (!F.zero && p.kind === 'fp' && p.active === false) return false;
       if (F.q && !ERP.textHit(p.n + ' ' + p.code + ' ' + (p.spec || '') + ' ' + (p.cat || ''), F.q)) return false;
+      if (!A.fMatch(F.fl, { code: p.code, grp: ITEM_GRP_NAME[p.grp] || p.grp, cat: p.cat, n: p.n, spec: p.spec,
+        unit: p.unit, o: p.o || '', b: p.b || '', store: p.store || '' })) return false;
       return true;
     }).sort(function (a, b) { return String(a.n).localeCompare(String(b.n), 'ko'); });
     var h = '<div class="toolbar"><div class="search"><input type="text" id="itQ" value="' + esc(F.q) + '" placeholder="품명 · 코드"></div>' +
+      A.fBar('items') +
       '<div class="chips">' + ITEM_CATS.map(function (c) {
         return '<button class="chip soft' + (F.cat === c[0] ? ' on' : '') + '" data-act="itCat" data-v="' + c[0] + '">' + c[1] + ' ' + (cnt[c[0]] || 0) + '</button>';
       }).join('') + '</div><div class="spacer"></div>' +
@@ -872,6 +881,7 @@
     });
     return out;
   }
+  A.partnerRows = partnerRows;
   function partnersBody() {
     var F = S.pf_ = S.pf_ || { q: '' };
     var all = partnerRows();
@@ -879,9 +889,13 @@
       if (!F.q) return true;
       return ERP.textHit(p.n + ' ' + p.a + ' ' + p.own + ' ' + p.tel + ' ' + p.item, F.q);
     });
-    var shown = list.slice(0, 200);
+    var flist = list.filter(function (p) {
+      return A.fMatch(F.fl, { n: p.n, a: p.a, own: p.own, tel: p.tel, item: p.item });
+    });
+    var shown = flist.slice(0, 200);
     var h = '<div class="toolbar"><div class="search"><input type="text" id="ptQ" value="' + esc(F.q) + '" placeholder="거래처 · 사업자번호 · 대표 · 연락처"></div>' +
-      '<div class="spacer"></div><span class="tiny muted">' + nf(list.length) + ' / ' + nf(all.length) + '곳</span>' +
+      A.fBar('partners') +
+      '<div class="spacer"></div><span class="tiny muted">' + nf(flist.length) + ' / ' + nf(all.length) + '곳</span>' +
       '<button class="btn sm" data-act="partnerNew">＋ 새 거래처</button></div>';
     h += '<div class="card"><div class="card-b flush"><div id="ptList" style="max-height:none">';
     shown.forEach(function (p) {
@@ -889,8 +903,8 @@
         '<span class="pr-n">' + esc(p.n || p.a) + (p.local ? ' <span class="badge blue">직접 등록</span>' : '') + '</span>' +
         '<span class="pr-s">' + esc(p.a && p.a !== p.n ? p.a : '') + (p.tel ? ' · ' + esc(p.tel) : '') + (p.item ? ' · ' + esc(String(p.item).slice(0, 24)) : '') + '</span></div>';
     });
-    if (!list.length) h += '<div class="empty">' + (F.q ? '검색 결과가 없습니다.' : '거래처 자료를 불러오지 못했습니다.') + '</div>';
-    h += '</div></div></div><p class="hint" style="margin-top:8px">' + nf(list.length) + '곳 중 앞 200곳만 보여 줍니다. 검색으로 찾거나 [＋ 새 거래처]로 등록하세요. ' +
+    if (!flist.length) h += '<div class="empty">' + (F.q || A.fActive('partners') ? '검색 결과가 없습니다.' : '거래처 자료를 불러오지 못했습니다.') + '</div>';
+    h += '</div></div></div><p class="hint" style="margin-top:8px">' + nf(flist.length) + '곳 중 앞 200곳만 보여 줍니다. 검색으로 찾거나 [＋ 새 거래처]로 등록하세요. ' +
       '새로 등록·수정한 거래처는 이 계정·이 기기에만 저장되고, 입고·출고 칸의 거래처 검색에도 나옵니다.</p>';
     return h;
   }
@@ -999,7 +1013,7 @@
       '<div class="kv"><span>변경이력</span><b>' + ((S.audit && S.audit.rows || []).length) + '건</b></div>' +
       '<div class="row" style="margin-top:12px"><button class="btn ghost" data-act="goAudit">변경이력 보기</button>' +
       '<button class="btn ghost" data-act="goExcel">엑셀 (일괄 입고 · 내보내기)</button></div></div></div>';
-    h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>이 ERP가 일하는 방식</h2><span class="h-sub">v3.1 · 2026-12-02</span></div><div class="card-b">' +
+    h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>이 ERP가 일하는 방식</h2><span class="h-sub">v3.3 · 2026-12-03</span></div><div class="card-b">' +
       '<div class="kv"><span>품목 틀</span><b>원료육 · 완제품 · 부재료 · 부자재</b></div>' +
       '<div class="kv"><span>입력</span><b>입고 · 해동/이동 · 출고 3가지</b></div>' +
       '<div class="kv"><span>저장</span><b>재고와 입출고 이력에 바로 반영</b></div>' +

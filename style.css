@@ -651,3 +651,34 @@ th .fmark{font-size:9px;color:var(--blue);margin-left:3px;vertical-align:2px}
 .page>.toolbar.periodbar .inp[data-sd]{height:30px;width:112px}
 .page>.toolbar.periodbar .periodsep{color:var(--mute-2)}
 .filterbar .search{flex:0 1 260px;min-width:200px}
+
+/* ============================ v3.3 — 검색 조건(필터) ============================ */
+.fbtn{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;white-space:nowrap;
+  border:1px solid #D0D7DE;border-radius:4px;background:#fff;color:var(--ink-2);font-size:12px;font-weight:500}
+.fbtn:hover{background:#F8FAFC;border-color:#BFC7D1}
+.fbtn svg{width:14px;height:14px;color:var(--mute);flex:0 0 auto}
+.fbtn.on{border-color:#9CC3E5;background:var(--blue-soft);color:var(--blue-ink);font-weight:600}
+.fbtn.on svg{color:var(--blue-ink)}
+.fnum{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;
+  border-radius:8px;background:var(--blue);color:#fff;font-size:10.5px;font-weight:700;line-height:1}
+.fchips{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;max-width:100%}
+.fchip{display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 3px 0 9px;
+  border:1px solid #9CC3E5;border-radius:4px;background:var(--blue-soft);color:#0C3B60;font-size:12px;white-space:nowrap}
+.fchip b{font-weight:600}
+.fx{width:20px;height:20px;border:0;border-radius:3px;background:transparent;color:#5A6B7B;font-size:14px;line-height:1}
+.fx:hover{background:#D8E8F6;color:#0C3B60}
+.fclear{white-space:nowrap}
+/* 팝업 */
+.fhint{margin:0 0 12px;padding:9px 11px;border-radius:4px;background:var(--blue-pale);border-left:3px solid var(--blue);
+  font-size:12.5px;line-height:1.5;color:#33475B}
+.frows{display:flex;flex-direction:column;gap:8px}
+.frow{display:grid;grid-template-columns:150px minmax(0,1fr) 30px;gap:8px;align-items:center}
+.frow .fsel,.frow .fval{height:34px;font-size:13px;min-width:0;width:100%}
+.fdel{width:30px;height:30px;border:0;border-radius:4px;background:transparent;color:#6B7280;font-size:19px;line-height:1}
+.fdel:hover{background:#EDEBE9;color:var(--ink)}
+.fadd{display:block;width:100%;height:34px;margin-top:10px;border:1px solid #C9D2DC;border-radius:4px;background:#fff;
+  color:var(--blue);font-size:13px;font-weight:600}
+.fadd:hover{background:var(--blue-pale);border-color:#9CC3E5}
+.fsec{margin:16px 0 8px;font-size:12px;color:var(--mute)}
+.fquick{display:flex;flex-wrap:wrap;gap:6px}
+.fquick .fq.on{border-color:#9CC3E5;background:var(--blue-soft);color:var(--blue-ink);font-weight:600}
