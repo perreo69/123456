@@ -185,3 +185,16 @@
   .kpis{grid-template-columns:1fr 1fr}
   .kpi .k-val{font-size:18px}
 }
+
+/* ---------- v3.2 입출고 : 검색 왼쪽 · 기간 프리셋 ---------- */
+@media (max-width:900px){
+  .page>.toolbar.periodbar{margin:0 -14px 10px;padding:8px 14px;min-height:0;
+    background:#fff;border-bottom:1px solid #D0D7DE}
+  .page>.toolbar.periodbar .inp[data-sd]{width:92px;height:34px}
+  .page>.toolbar.periodbar .chips{flex:0 0 auto}
+  .filterbar .search{flex:1 1 100%;min-width:0}
+  .filterbar .chips{flex:0 1 auto;min-width:0}
+  .chip.period{height:30px;padding:0 12px}
+  .modrow,.mi{height:36px}
+  .modrow{font-size:13px}
+}

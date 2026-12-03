@@ -514,18 +514,39 @@ window.App = (function () {
   /* v2.5 — 4묶음 · 14줄(생산완료 제거). 묶음 안의 화면은 위 탭(GROUPS)으로 가른다.
      사용자는 [메뉴 편집]으로 순서·숨김·이름·시작 화면을 자기 계정·기기(localStorage)에만 저장한다. */
   /* v3.0 — 대분류 없이 5줄. 설정·이력만 사이드바 맨 아래 작은 줄로 둔다. */
+  /* v3.2 — 4대 모듈 박스(원료육 · 완제품 · 부재료 · 부자재/기타) + 맨 위 대시보드 + 맨 아래 기초·관리.
+     모듈마다 정확히 두 줄: 입출고 / 재고. (사용자 승인 5안 「모듈 박스형」) */
+  function histCat() { try { return (S.hist && S.hist.cat) || 'all'; } catch (e) { return 'all'; } }
+  function isHist(cat) { return S.view === 'history' && histCat() === cat; }
+  function isStock(cat) { return S.view === 'stock' && (S.q.stock || '') === cat; }
   var NAV = [
     { g: '', items: [
-      { id: 'dash', go: 'dash', t: '대시보드', ic: 'grid' },
-      { id: 'io', go: 'history', t: '입출고', ic: 'in',
-        on: function () { return S.view === 'history'; } },
-      { id: 'stock', go: 'stock', arg: 'all', grp: 'stock', t: '재고', ic: 'box',
-        badge: function () { return expBadge(); },
-        on: function () { return S.view === 'stock' || S.view === 'expiry'; } },
+      { id: 'dash', go: 'dash', t: '대시보드', ic: 'grid' }
+    ] },
+    { g: '원료육', mod: 1, ic: 'cube', cnt: 'raw', items: [
+      { id: 'raw_io', go: 'history', arg: 'raw', t: '입출고', ic: 'in', on: function () { return isHist('raw'); } },
+      { id: 'raw_stock', go: 'stock', arg: 'raw', t: '재고', ic: 'box',
+        badge: function () { return expBadge(); }, on: function () { return isStock('raw'); } }
+    ] },
+    { g: '완제품', mod: 1, ic: 'box', cnt: 'fg', items: [
+      { id: 'fg_io', go: 'history', arg: 'fg', t: '입출고', ic: 'in', on: function () { return isHist('fg'); } },
+      { id: 'fg_stock', go: 'stock', arg: 'fg', t: '재고', ic: 'box', on: function () { return isStock('fg'); } }
+    ] },
+    { g: '부재료', mod: 1, ic: 'layers', cnt: 'mat', items: [
+      { id: 'mat_io', go: 'history', arg: 'mat', t: '입출고', ic: 'in', on: function () { return isHist('mat'); } },
+      { id: 'mat_stock', go: 'stock', arg: 'mat', t: '재고', ic: 'box', on: function () { return isStock('mat'); } }
+    ] },
+    { g: '부자재·기타', mod: 1, ic: 'layers', cnt: 'sub', items: [
+      { id: 'sub_io', go: 'history', arg: 'sub', t: '입출고', ic: 'in', on: function () { return isHist('sub'); } },
+      { id: 'sub_stock', go: 'stock', arg: 'sub', t: '재고', ic: 'box', on: function () { return isStock('sub'); } }
+    ] },
+    { g: '기초·관리', mod: 1, ic: 'tag', foot: 1, items: [
       { id: 'items', go: 'manage', arg: 'items', t: '품목', ic: 'tag',
         on: function () { return S.view === 'manage' && ['partners', 'audit'].indexOf(S.q.manage || 'items') < 0; } },
       { id: 'partners', go: 'manage', arg: 'partners', t: '거래처', ic: 'tag',
-        on: function () { return S.view === 'manage' && S.q.manage === 'partners'; } }
+        on: function () { return S.view === 'manage' && S.q.manage === 'partners'; } },
+      { id: 'settings', go: 'settings', t: '설정 · 이력', ic: 'gear',
+        on: function () { return S.view === 'settings' || S.view === 'excel' || (S.view === 'manage' && S.q.manage === 'audit'); } }
     ] }
   ];
   /* 위 탭 — 재고의 네 분류 + 소비기한, 설정·이력의 두 화면 */
@@ -535,7 +556,7 @@ window.App = (function () {
       { t: '원료육', go: 'stock', arg: 'raw' },
       { t: '완제품', go: 'stock', arg: 'fg' },
       { t: '부재료', go: 'stock', arg: 'mat' },
-      { t: '부자재', go: 'stock', arg: 'sub' },
+      { t: '부자재·기타', go: 'stock', arg: 'sub' },
       { t: '소비기한 임박', go: 'expiry', arg: 'all', badge: function () { return expBadge(); }, bk: 'alert' }
     ] },
     tools: { title: '설정 · 이력', tabs: [
@@ -547,7 +568,7 @@ window.App = (function () {
 
   /* ------------------------- 개인 설정 (계정 이메일 × 기기 localStorage) ------------------------- */
   /* DB 스키마를 바꾸지 않는다. 남의 화면·계정에는 아무 영향이 없다. */
-  var PREF_NS = 'mirs.v3.';   /* v3.0 — 예전 4묶음 14줄 시절 설정은 버리고 새로 시작한다 */
+  var PREF_NS = 'mirs.v32.';   /* v3.2 — 모듈 박스 내비로 바뀌어 v3.0 저장분은 버리고 새로 시작한다 */
   var COLSPEC = {};   /* 표 키 → 컬럼 정의(마지막으로 그린 표). [열 설정] 창이 읽는다 */
   function devKind() { return isMobile() ? 'mobile' : 'pc'; }
   function prefBase() {
@@ -568,9 +589,13 @@ window.App = (function () {
   }
   function prefDel(part) { try { localStorage.removeItem(prefBase() + part); } catch (e) { } }
   var NAVDEF = {};
+  var MODMETA = {};
   (function () {
-    for (var i = 0; i < NAV.length; i++) for (var j = 0; j < NAV[i].items.length; j++) {
-      var it = NAV[i].items[j]; it.group = NAV[i].g; NAVDEF[it.id] = it;
+    for (var i = 0; i < NAV.length; i++) {
+      if (NAV[i].mod) MODMETA[NAV[i].g] = NAV[i];
+      for (var j = 0; j < NAV[i].items.length; j++) {
+        var it = NAV[i].items[j]; it.group = NAV[i].g; NAVDEF[it.id] = it;
+      }
     }
   })();
   function menuDefault() {
@@ -693,29 +718,41 @@ window.App = (function () {
       return n ? String(n) : '';
     } catch (e) { return ''; }
   }
-  function navRowHTML(it, P) {
+  function navRowHTML(it, P, cls) {
     var on = it.on ? !!it.on() : (S.view === it.go && (!it.arg || (S.q[it.go] || '') === it.arg));
-    var goV = it.go, goA = it.arg || '';
-    if (it.grp && LAST[it.grp]) { goV = LAST[it.grp].v; goA = LAST[it.grp].q; }
     var bd = '';
     try { bd = it.badge ? it.badge() : ''; } catch (e) { }
-    return '<button type="button" class="nitem' + (on ? ' on' : '') + '" data-go="' + goV + '"' +
-      (goA ? ' data-arg="' + esc(goA) + '"' : '') + '>' + icon(it.ic) + '<span>' + esc(navLabel(it, P)) + '</span>' +
-      (bd ? '<span class="nbadge">' + esc(bd) + '</span>' : '') + '</button>';
+    return '<button type="button" class="' + (cls || 'mi') + (on ? ' on' : '') + '" data-go="' + it.go + '"' +
+      (it.arg ? ' data-arg="' + esc(it.arg) + '"' : '') + '>' + icon(it.ic) + '<span>' + esc(navLabel(it, P)) + '</span>' +
+      (bd ? '<b>' + esc(bd) + '</b>' : '') + '</button>';
+  }
+  function modCount(k) {
+    try { var C = stockCats(), c = C[k]; return c && c.lots ? String(c.lots) : ''; } catch (e) { return ''; }
   }
   function navRender() {
     var host = $('navHost'); if (!host) return;
     var P = menuPrefs(), h = '', i, j;
     for (i = 0; i < P.layout.length; i++) {
-      var gr = P.layout[i], rows = '';
+      var gr = P.layout[i], ids = [];
       for (j = 0; j < gr.items.length; j++) {
         var id = gr.items[j];
-        if (P.hidden.indexOf(id) >= 0) continue;
-        var it = NAVDEF[id]; if (!it) continue;
-        rows += navRowHTML(it, P);
+        if (P.hidden.indexOf(id) >= 0 || !NAVDEF[id]) continue;
+        ids.push(id);
       }
-      if (!rows) continue;
-      h += '<div class="nlabel">' + esc(gr.g || '작업 영역') + '</div>' + rows;
+      var meta = MODMETA[gr.g];
+      if (!meta) {
+        if (!ids.length) continue;
+        h += '<div class="nlabel">' + esc(gr.g || '모듈') + '</div>';
+        for (j = 0; j < ids.length; j++) h += navRowHTML(NAVDEF[ids[j]], P, 'modrow');
+        continue;
+      }
+      var inner = '';
+      for (j = 0; j < ids.length; j++) inner += navRowHTML(NAVDEF[ids[j]], P, 'mi');
+      if (!inner) continue;
+      var cnt = meta.cnt ? modCount(meta.cnt) : '';
+      h += '<div class="mod' + (meta.foot ? ' foot' : '') + '">' +
+        '<div class="mh">' + icon(meta.ic) + '<span>' + esc(gr.g) + '</span>' +
+        (cnt ? '<span class="mc">' + esc(cnt) + '로트</span>' : '') + '</div>' + inner + '</div>';
     }
     host.innerHTML = h;
   }
@@ -857,7 +894,8 @@ window.App = (function () {
       gr.items.forEach(function (id) {
         if (P.hidden.indexOf(id) >= 0) return;
         var it = NAVDEF[id]; if (!it) return;
-        h += '<option value="' + id + '"' + (P.home === id ? ' selected' : '') + '>' + esc(navLabel(it, P)) + '</option>';
+        h += '<option value="' + id + '"' + (P.home === id ? ' selected' : '') + '>' +
+          esc((gr.g ? gr.g + ' · ' : '') + navLabel(it, P)) + '</option>';
       });
     });
     if (!h) h = '<option value="dash">대시보드</option>';
@@ -1007,6 +1045,15 @@ window.App = (function () {
     if (view === 'input') return INPUT_T[q || 'in'] || TITLES.input;
     if (view === 'settle') return PAGE_TITLES['settle/' + (q === 'pay' ? 'pay' : (q === 'voucher' ? 'voucher' : 'recv'))];
     if (view === 'manage' && q !== 'audit') return PAGE_TITLES['manage/' + (q === 'partners' ? 'partners' : 'items')];
+    /* v3.2 — 사이드바 모듈에서 열면 그 분류 이름이 부제에 붙는다 */
+    if (view === 'history') {
+      var hn = { raw: '원료육', fg: '완제품', mat: '부재료', sub: '부자재·기타' }[q];
+      return ['입출고', hn ? (hn + ' 입출고 — 입고 · 해동·이동 · 출고') : '전체 창고 입출고 — 입고 · 해동·이동 · 출고'];
+    }
+    if (view === 'stock') {
+      var sn = { all: '전체', raw: '원료육', fg: '완제품', mat: '부재료', sub: '부자재·기타' }[q];
+      return ['재고', (sn || '원료육') + ' — 품목 · 로트 · 소비기한'];
+    }
     var gk = groupKeyOf(view, q);
     if (gk && GROUPS[gk]) {
       var G = GROUPS[gk], sub = (TITLES[view] || ['', ''])[1] || '', title = G.title;
@@ -1112,9 +1159,10 @@ window.App = (function () {
   function setLive(txt, ok) {
     var d = $('liveDot'); if (!d) return;
     d.textContent = txt; d.className = 'live' + (ok ? '' : ' off');
+    var n = new Date(), p = function (v) { return ('0' + v).slice(-2); };
+    if ($('sideSync')) $('sideSync').textContent = ok ? ('동기화 ' + p(n.getHours()) + ':' + p(n.getMinutes())) : '연결 끊김';
     var m = $('tsMeta');
     if (m && ok) {
-      var n = new Date(), p = function (v) { return ('0' + v).slice(-2); };
       m.innerHTML = '최종 동기화 <b>' + p(n.getHours()) + ':' + p(n.getMinutes()) + '</b>' +
         (S.user && S.user.name ? ' · 작업자 <b>' + esc(S.user.name) + '</b>' : '');
     }
@@ -1618,7 +1666,7 @@ window.App = (function () {
       catKpi('원료육', kg(C.raw.q), Object.keys(C.raw.items).length + '품목 · ' + C.raw.lots + '로트', 'goStock', 'raw') +
       catKpi('완제품', nf(Object.keys(C.fg.items).length), catSub(C.fg), 'goStock', 'fg') +
       catKpi('부재료', nf(Object.keys(C.mat.items).length), catSub(C.mat), 'goStock', 'mat') +
-      catKpi('부자재', nf(Object.keys(C.sub.items).length), catSub(C.sub), 'goStock', 'sub') +
+      catKpi('부자재·기타', nf(Object.keys(C.sub.items).length), catSub(C.sub), 'goStock', 'sub') +
       '</div>';
 
     var warn = '';
@@ -1654,7 +1702,8 @@ window.App = (function () {
       kpi: KPI,
       cats: '<div class="cat-head"><h2>4대 분류 재고</h2><span class="h-sub">눌러서 그 분류만 보기</span></div>' + CATS,
       warn: '<div class="card warn-card"><div class="card-h"><h2>경고등</h2><span class="h-sub">소비기한 · 안전재고</span></div><div class="card-b" style="padding-top:4px">' + warn + '</div></div>',
-      feed: '<div class="card"><div class="card-h"><h2>최근 입력</h2><span class="h-sub">입고 · 해동 · 출고</span></div><div class="card-b flush" style="padding:4px 16px 8px">' +
+      feed: '<div class="card"><div class="card-h"><h2>최근 입력</h2><span class="h-sub">전체 창고 입고 · 해동 · 출고</span>' +
+        '<button class="btn sm ghost" style="margin-left:auto" data-go="history" data-arg="all">전체 보기</button></div><div class="card-b flush" style="padding:4px 16px 8px">' +
         (fh ? '<div class="live-feed">' + fh + '</div>' : '<div class="empty"><b>아직 입력이 없습니다</b>입고부터 시작해 보세요.</div>') + '</div></div>'
     };
     var D = dashPrefs(), out = head, buf = [];

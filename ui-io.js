@@ -77,17 +77,33 @@
 
   /* ============================== 재고 화면 ============================== */
   /* v3.0 — 4대 분류(원료육 · 완제품 · 부재료 · 부자재)만. 단가·금액·역추적 없음. */
-  function stockFilters() { return S.stk = S.stk || { q: '', wh: 'all', zero: false, grp: 'all', exp: '' }; }
-  var STK_TABS = { all: '전체', raw: '원료육', fg: '완제품', mat: '부재료', sub: '부자재' };
-  var FP_GROUP_LABEL = { fg: '완제품', mat: '부재료', sub: '부자재' };
+  function stockFilters() { return S.stk = S.stk || { q: '', wh: 'all', zero: false, grp: 'all', exp: '', src: 'all' }; }
+  var STK_TABS = { all: '전체', raw: '원료육', fg: '완제품', mat: '부재료', sub: '부자재·기타' };
+  var FP_GROUP_LABEL = { fg: '완제품', mat: '부재료', sub: '부자재·기타' };
+  /* 완제품 재고 — 자체생산 / 사입상품 가르기. 품목의 입고 줄에 남은 흔적으로 판단한다 */
+  var FP_SRC = [['all', '전체'], ['made', '자체생산'], ['buy', '사입상품']];
+  function fpSrcMap() {
+    var m = {};
+    S.FP.fpLogs.forEach(function (g) {
+      if (!g || g.t !== 'IN' || g.undone) return;
+      if (ERP.selfMadeLog(g)) m[g.code] = 'made';
+      else if (!m[g.code]) m[g.code] = 'buy';
+    });
+    return m;
+  }
+  A.fpSrcMap = fpSrcMap;
 
   A.VIEWS.stock = function (q) {
     var F = stockFilters();
     var tab = STK_TABS[q] ? q : 'all';
     F.tab = tab;
     var h = '<div class="toolbar">' +
+      (tab === 'raw' ? '<button class="btn sm primary" type="button" data-act="io" data-v="thaw">＋ 해동 · 이동</button>' : '') +
       '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>' +
       '<input type="text" id="stkQ" value="' + esc(F.q) + '" placeholder="품명 · 업체 · 브랜드"></div>' +
+      (tab === 'fg' ? '<span class="tiny muted">구분</span><div class="chips">' + FP_SRC.map(function (x) {
+        return '<button class="chip soft' + (F.src === x[0] ? ' on' : '') + '" data-act="stkSrc" data-v="' + x[0] + '">' + x[1] + '</button>';
+      }).join('') + '</div>' : '') +
       (tab === 'raw' ? '<div class="chips">' +
         ['all', 'F', 'C'].map(function (w) {
           return '<button class="chip soft' + (F.wh === w ? ' on' : '') + '" data-act="stkWh" data-v="' + w + '">' + (w === 'all' ? '전체' : (w === 'F' ? '냉동' : '냉장')) + '</button>';
@@ -240,6 +256,7 @@
       '</div></div>' +
       '<p class="hint" style="margin-top:8px">로트 줄의 [출고] · [이동] · [수정]으로 바로 작업합니다. 품명을 누르면 로트 상세가 열립니다.</p>';
   }
+  A.act('stkSrc', function (v) { stockFilters().src = v || 'all'; A.render(); });
   A.act('stkMsort', function (v) { S.msort = v; A.render(); });
 
   /* ------------------------------ 완제품 · 부재료 · 부자재 ------------------------------ */
@@ -247,10 +264,12 @@
     var groups = {}, order = [], totalQ = 0, lots = 0, expSoon = 0;
     var prods = {};
     S.FP.fps.forEach(function (p) { prods[p.code] = p; });
+    var SM = group === 'fg' ? fpSrcMap() : null;
     S.FP.fpLots.forEach(function (l) {
       if (l.qty <= 0.0005 && !F.zero) return;
       if (F.exp && (!l.e || A.daysBetween(l.e, A.today()) > Number(F.exp))) return;
       if (A.fpGroupOfLot(l) !== group) return;
+      if (SM && F.src && F.src !== 'all' && (SM[l.code] || '') !== F.src) return;
       var p = prods[l.code];
       if (!matchQ(l.n + ' ' + (p ? p.spec : '') + ' ' + (l.sup || '') + ' ' + l.code, F.q)) return;
       totalQ += l.qty; lots++;
@@ -304,7 +323,8 @@
       var g = groups[code];
       g.lots.sort(function (a, b) { var ae = a.e || '9999', be = b.e || '9999'; return ae < be ? -1 : 1; });
       g.lots.forEach(function (l, idx) {
-        rows.push({ n: l.n, cat: g.cat, code: l.code, lot: l.lot, inD: l.inD, e: l.e, qty: l.qty, unit: l.unit,
+        var sc = SM ? (SM[code] || '') : '';
+        rows.push({ n: l.n, cat: (SM ? (sc === 'made' ? '자체생산' : (sc === 'buy' ? '사입상품' : (g.cat || '-'))) : g.cat), code: l.code, lot: l.lot, inD: l.inD, e: l.e, qty: l.qty, unit: l.unit,
           lid: l.id, first: idx === 0, gq: g.q, active: g.p ? g.p.active : true,
           _cls: 'data' + (mi % 2 ? ' alt' : '') });
       });

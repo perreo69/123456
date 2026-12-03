@@ -16,15 +16,34 @@
   var KINDS = [
     ['all', '전체'], ['in', '입고'], ['out', '출고'], ['thaw', '해동 · 이동']
   ];
-  var CATS = [['all', '전체'], ['raw', '원료육'], ['fg', '완제품'], ['mat', '부재료'], ['sub', '부자재']];
+  var CATS = [['all', '전체'], ['raw', '원료육'], ['fg', '완제품'], ['mat', '부재료'], ['sub', '부자재·기타']];
+  var CATNAME = { raw: '원료육', fg: '완제품', mat: '부재료', sub: '부자재·기타' };
+  /* 기간 프리셋 — 시작일·끝일과 같은 값만 본다 */
+  var PRESETS = [['today', '오늘'], ['week', '이번주'], ['month', '이번달'], ['all', '전체']];
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function pd(dt) { return dt.getFullYear() + '-' + p2(dt.getMonth() + 1) + '-' + p2(dt.getDate()); }
+  function presetRange(p) {
+    var t = new Date(), y = t.getFullYear(), m = t.getMonth(), d = t.getDate();
+    if (p === 'today') return [pd(t), pd(t)];
+    if (p === 'week') { var w = (t.getDay() + 6) % 7; return [pd(new Date(y, m, d - w)), pd(new Date(y, m, d - w + 6))]; }
+    if (p === 'month') return [pd(new Date(y, m, 1)), pd(new Date(y, m + 1, 0))];
+    return ['', ''];
+  }
+  function presetOn(F, p) {
+    if (F.preset) return F.preset === p;
+    return p === 'all' && !F.from && !F.to;
+  }
   function kdOf(e) {
     if (e.t === 'in') return { k: 'in', t: '입고', b: 'blue' };
     if (e.t === 'thaw' || e.t === 're') return { k: 'thaw', t: e.t === 're' ? '재냉동' : '해동', b: 'orange' };
     return { k: 'out', t: '출고', b: 'green' };
   }
 
-  A.VIEWS.history = function () {
+  A.VIEWS.history = function (q) {
     var F = filt();
+    /* 사이드바 모듈(원료육 · 완제품 · 부재료 · 부자재·기타)에서 열면 그 분류로 바로 걸러진다 */
+    if (q === 'all' || CATNAME[q]) { F.cat = q; }
+    if (F.cat !== 'raw' && F.kind === 'thaw') F.kind = 'all';   /* 해동은 원료육에만 */
     var rows = [], i;
     for (i = 0; i < S.ST.logs.length; i++) {
       var e = S.ST.logs[i], kd = kdOf(e);
@@ -68,28 +87,38 @@
 
     var h = '<div class="toolbar">' +
       '<button class="btn sm primary" type="button" data-act="io" data-v="in">＋ 입고</button>' +
-      '<button class="btn sm" type="button" data-act="io" data-v="thaw">＋ 해동 · 이동</button>' +
+      (F.cat === 'raw' ? '<button class="btn sm" type="button" data-act="io" data-v="thaw">＋ 해동 · 이동</button>' : '') +
       '<button class="btn sm" type="button" data-act="io" data-v="out">＋ 출고</button>' +
       '<button class="btn sm ghost" type="button" data-go="excel">엑셀</button>' +
       '<div class="spacer"></div>' +
-      '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>' +
-      '<input type="text" id="histQ" value="' + esc(F.q) + '" placeholder="품명 · 거래처 · 로트 · 작업자"></div>' +
+      '<span class="tiny muted">' + esc(F.cat === 'all' ? '전체 창고' : CATNAME[F.cat]) + '</span>' +
       '</div>' +
-      '<div class="toolbar" style="margin-top:8px">' +
+      /* 필터 줄 — 검색창이 맨 왼쪽 */
+      '<div class="toolbar filterbar">' +
+      '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>' +
+      '<input type="text" id="histQ" value="' + esc(F.q) + '" placeholder="품목 · 거래처 · 로트 · 작업자"></div>' +
       '<span class="tiny muted">유형</span><div class="chips">' + KINDS.map(function (x) {
+        if (x[0] === 'thaw' && F.cat !== 'raw') return '';
         return '<button class="chip soft' + (F.kind === x[0] ? ' on' : '') + '" data-act="histKind" data-v="' + x[0] + '">' + x[1] + '</button>';
       }).join('') + '</div>' +
-      '<span class="tiny muted" style="margin-left:6px">분류</span><div class="chips">' + CATS.map(function (x) {
+      '<span class="tiny muted">분류</span><div class="chips">' + CATS.map(function (x) {
         return '<button class="chip soft' + (F.cat === x[0] ? ' on' : '') + '" data-act="histCat" data-v="' + x[0] + '">' + x[1] + '</button>';
       }).join('') + '</div>' +
       '<div class="spacer"></div>' +
-      '<span class="tiny muted">기간</span>' +
+      (A.isMobile() ? '' : A.colBtn('history')) +
+      '</div>' +
+      /* 기간 줄 — 오늘 · 이번주 · 이번달 · 전체 + 시작일 ~ 끝일 */
+      '<div class="toolbar periodbar">' +
+      '<span class="tiny muted">기간</span><div class="chips">' + PRESETS.map(function (x) {
+        return '<button class="chip period' + (presetOn(F, x[0]) ? ' on' : '') + '" data-act="histPreset" data-v="' + x[0] + '">' + x[1] + '</button>';
+      }).join('') + '</div>' +
       A.dateInput(F.from, 'histFrom', '시작일') +
-      '<span class="tiny muted">~</span>' +
+      '<span class="periodsep">~</span>' +
       A.dateInput(F.to, 'histTo', '끝일') +
       (F.from || F.to ? '<button class="btn sm ghost" data-act="histClear" type="button">기간 해제</button>' : '') +
+      '<div class="spacer"></div>' +
       '<span class="tiny muted">' + nf(list.length) + ' / ' + nf(all) + '건</span>' +
-      (A.isMobile() ? '' : A.colBtn('history')) + '</div>';
+      '</div>';
 
     /* 폰 — 표 대신 카드 목록 */
     if (A.isMobile()) {
@@ -229,10 +258,19 @@
       });
     }
     var f = host.querySelector('#histFrom'), t = host.querySelector('#histTo');
-    if (f) f.addEventListener('change', function () { filt().from = A.parseSmartDate(f.value) || ''; A.render(); });
-    if (t) t.addEventListener('change', function () { filt().to = A.parseSmartDate(t.value) || ''; A.render(); });
+    if (f) f.addEventListener('change', function () { filt().from = A.parseSmartDate(f.value) || ''; filt().preset = ''; A.render(); });
+    if (t) t.addEventListener('change', function () { filt().to = A.parseSmartDate(t.value) || ''; filt().preset = ''; A.render(); });
   };
   A.act('histKind', function (v) { filt().kind = v || 'all'; A.render(); });
-  A.act('histCat', function (v) { filt().cat = v || 'all'; A.render(); });
-  A.act('histClear', function () { var F = filt(); F.from = ''; F.to = ''; A.render(); });
+  /* 분류·기간은 주소에도 남겨 사이드바 모듈 표시와 맞춘다 */
+  A.act('histCat', function (v) {
+    var F = filt(); F.cat = v || 'all';
+    A.go('history', F.cat);
+  });
+  A.act('histPreset', function (v) {
+    var F = filt(), r = presetRange(v);
+    F.from = r[0]; F.to = r[1]; F.preset = (v === 'all' ? '' : v);
+    A.render();
+  });
+  A.act('histClear', function () { var F = filt(); F.from = ''; F.to = ''; F.preset = ''; A.render(); });
 })();
