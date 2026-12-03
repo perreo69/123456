@@ -937,6 +937,161 @@ body:has(#main .logistics-register-group) main#main{padding-bottom:calc(90px + e
 @media(min-width:761px){#main .logistics-transaction-panel .toolbar .searchrow{flex:0 1 510px;max-width:510px;min-width:0}#main .logistics-transaction-panel .toolbar .searchbox{max-width:none}}
 @media print{#main .logistics-transaction-panel .tx-filter-band{display:none!important}}
 </style>
+<style id="erp-workspace-20261204">
+/* Workspace presentation. No transaction handlers or data rules are overridden. */
+:root{--ws-bg:#f0f4f9;--ws-white:#fff;--ws-ink:#172b43;--ws-muted:#465d75;--ws-line:#d5e0ed;--ws-brand:#205b9d;--ws-dark:#194775;--ws-soft:#e7f0fb;--ws-shadow:0 2px 8px #1c38520a;--ws-radius:9px}
+body{background:var(--ws-bg);color:var(--ws-ink)}
+body>header{background:#fff!important;border-bottom:1px solid var(--ws-line)!important;box-shadow:0 2px 8px #1637540b}
+body>header :is(.brand,.logo,.hamb,#profile){color:var(--ws-dark)}
+body>header .brand{font-weight:750;letter-spacing:-.025em}
+body>header .preview{background:var(--ws-soft);color:var(--ws-dark);border:0;border-radius:5px;padding:3px 7px}
+body>header .tagline{color:var(--ws-muted)}
+#sidebar{background:#f9fbfe!important;border-right:1px solid var(--ws-line)!important;padding-inline:9px}
+#sidebar .side-menu-head{padding:11px 9px 6px;background:transparent;color:var(--ws-muted);border:0;letter-spacing:.04em;font-weight:670}
+#sidebar .group{margin-bottom:4px;border:0}
+#sidebar :is(.navtop,.navsub){border-radius:7px;text-align:left}
+#sidebar .navtop{min-height:38px;padding-inline:10px;font-size:13px;font-weight:680}
+#sidebar .navtop.current[aria-expanded]{background:#e6effa;color:var(--ws-dark)}
+#sidebar .navtop.current:not([aria-expanded]),#sidebar .navsub.active{background:var(--ws-dark);color:#fff}
+#sidebar .children{margin:4px 0 6px 13px;padding-left:6px;border-left:1px solid var(--ws-line)}
+#sidebar .children[hidden]{display:none}
+#sidebar .navsub{margin:1px 0;min-height:33px;padding:5px 8px 5px 12px;font-size:13px}
+body main#main{background:var(--ws-bg);padding-inline:clamp(13px,2vw,30px)}
+#main .heading{margin-bottom:13px}
+#main .erp-page-identity{border-left:0;padding-left:0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+#main .heading h1,#main .erp-page-identity h1{font-size:clamp(22px,2vw,29px);font-weight:760;letter-spacing:-.043em;color:var(--ws-ink);margin:0;line-height:1.22}
+#main .erp-page-identity small{display:block;color:var(--ws-muted);font-size:12px;font-weight:500;line-height:1.4}
+#main .ws-dash-heading{display:flex;justify-content:space-between;gap:10px;align-items:center}
+#main .ws-dash-heading .spacer{display:none}
+#main .ws-dash-heading time{font-variant-numeric:tabular-nums}
+#main .heading.erp-page-heading:not(.logistics-transaction-heading){display:grid;grid-template-columns:minmax(0,1fr);align-items:start;justify-items:start;gap:9px}
+#main .heading.erp-page-heading:not(.logistics-transaction-heading) .erp-page-actions{justify-content:flex-start;min-height:0;width:auto;max-width:100%;grid-column:1;grid-row:auto;justify-self:start;gap:7px}
+#main .heading.erp-page-heading:not(.logistics-transaction-heading) .erp-page-actions:empty{display:none}
+#main .heading.erp-page-heading:not(.logistics-transaction-heading) .erp-more{margin-left:0}
+#main .heading.erp-page-heading:not(.logistics-transaction-heading) .erp-more-menu{left:0;right:auto}
+#main :is(button,.erp-more>summary):not(.metric):not(.worktab-open):not(.worktab-close){border-radius:6px}
+#main :is(.erp-page-actions>.primary,.logistics-register-group .logistics-register),#editor.tx-page .dialogactions .primary{background:var(--ws-brand);border-color:var(--ws-brand);color:#fff;text-shadow:none;box-shadow:none}
+#main :is(.erp-page-actions>.primary,.logistics-register-group .logistics-register):hover,#editor.tx-page .dialogactions .primary:hover{background:var(--ws-dark);border-color:var(--ws-dark)}
+#main .erp-page-actions>.primary{min-height:38px;height:auto;font-size:13px;padding-inline:12px}
+#main :is(button,input,select,summary):focus-visible,#sidebar button:focus-visible,body>header button:focus-visible,#editor :is(button,input,textarea,select):focus-visible{outline:2px solid #2572c0;outline-offset:2px}
+#main .panel{border:1px solid var(--ws-line);border-radius:var(--ws-radius);background:var(--ws-white);box-shadow:var(--ws-shadow)}
+#main .erp-query-panel{background:#f8fbff;border-bottom:1px solid var(--ws-line);border-radius:var(--ws-radius) var(--ws-radius) 0 0;padding:11px;gap:8px}
+#main .erp-query-panel :is(select,.searchbox,.toolbar button){background:#fff;border-color:#bdcddd;border-radius:6px;color:var(--ws-ink)}
+#main .erp-query-panel :is(.toolbar button,.searchbox input){min-height:36px}
+#main .erp-query-panel .toolbar button:hover{background:var(--ws-soft)}
+#main .erp-query-panel .period button:not(.primary){background:#fff;border-color:#bbcbdc}
+#main .countrow{min-height:39px;padding-inline:11px;border-color:var(--ws-line);color:var(--ws-muted)}
+#main .countrow #resultcount{color:var(--ws-dark);font-weight:740}
+#main .erp-data-table{border-color:var(--ws-line)}
+#main .erp-data-table th{background:#eaf0f8;border-color:var(--ws-line);color:#253f5b;font-weight:700}
+#main .erp-data-table td{border-color:#e2e9f2;color:var(--ws-ink);padding-block:7px}
+#main .erp-data-table tbody tr:nth-child(even) td{background:#f8fbff}
+#main .erp-data-table tbody tr:hover td:not(.emptycell){background:var(--ws-soft)}
+#main .erp-data-table :is(td,th)[data-column="품목명"]{font-weight:700}
+#main .erp-data-table :is(td,th)[data-align="right"]{font-variant-numeric:tabular-nums}
+#main>.logistics-tabs:not(.work-section-tabs){display:flex;margin:0 0 12px;gap:6px;padding:0;background:transparent;border:0;overflow:auto}
+#main>.logistics-tabs>button{flex:0 0 auto;min-height:37px;padding:6px 12px;border:1px solid #bdccdd;border-radius:6px;background:#fff;color:#36516d;white-space:nowrap}
+#main>.logistics-tabs>button[aria-current="page"]{border:1px solid #9bbbdf;background:var(--ws-soft);color:var(--ws-dark);font-weight:750}
+#main .stock-scope-bar{gap:9px;padding:0}
+#main .stock-scope-bar label,#main .tx-filter-label{color:var(--ws-muted);font-weight:675}
+#main .stock-scope-bar select{min-height:38px;height:auto;min-width:0}
+#main .stock-inline-total,#main .diet-stock-total{color:var(--ws-dark);font-weight:700}
+#main .stockmetrics{margin-bottom:12px}
+#main .stockmetrics .stockmetric{border-top:3px solid #abc2dd}
+#main .stockmetrics .num{color:var(--ws-dark);font-size:19px;font-variant-numeric:tabular-nums}
+#main .ws-dash-metrics{margin:0 0 14px;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(154px,100%),1fr))}
+#main :is(.ws-dash-metrics,.dashgrid):empty{display:none}
+#main .ws-dash-metrics button.metric{min-height:90px;border-top:3px solid #aac3e2;padding:13px;text-align:left}
+#main .ws-dash-metrics button.metric:hover{background:#f5f9ff;border-color:#91b3d9}
+#main .ws-dash-metrics button.metric[data-page="소비기한관리"]{border-top-color:#d79933}
+#main .ws-dash-metrics .metricicon{width:33px;height:33px;background:var(--ws-soft);color:var(--ws-dark);border-radius:8px}
+#main .ws-dash-metrics [data-page="소비기한관리"] .metricicon{background:#fff1d7;color:#815000}
+#main .ws-dash-metrics .num{font-size:22px;color:var(--ws-ink);font-variant-numeric:tabular-nums}
+#main .dashgrid{gap:12px}
+#main .panelhead{border-color:var(--ws-line);padding:12px}
+#main :is(.panelhead strong,.quicktitle,.work-head h3){color:var(--ws-ink);font-weight:740}
+#main .quick{padding:13px;gap:8px}
+#main .quick-link{border:1px solid var(--ws-line);border-radius:7px;color:var(--ws-dark);background:#f6f9fd}
+#main .quick-link:hover{background:var(--ws-soft)}
+#main .ws-recent{list-style:none;margin:0;padding:3px 12px 10px}
+#main .ws-recent>li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #e7edf5;font-size:13px}
+#main .ws-recent>li:last-child{border-bottom:0}
+#main .ws-recent>li>strong{min-width:0;overflow-wrap:anywhere}
+#main .ws-recent>li>span{background:var(--ws-soft);color:var(--ws-dark);border-radius:5px;padding:3px 5px;font-size:11px;font-weight:700}
+#main .ws-recent>li>small{color:var(--ws-muted);text-align:right;line-height:1.4}
+#main :is(.work-head,.prefs-panel,.ws-account-panel) h3{margin-top:0}
+#main :is(.work-panel,.prefs-panel,.ws-account-panel){padding:14px}
+#main :is(.work-panel .work-day-section,.work-task,.delivery-card,.categorygroup){border-color:var(--ws-line);border-radius:7px}
+#main .work-panel .month-grid{border-color:var(--ws-line);border-radius:7px;overflow:hidden}
+#main .month-grid :is(.work-week,.work-day){border-color:var(--ws-line)}
+#main .month-grid .work-week{background:#eaf0f8}
+#main .month-grid .work-day.chosen{background:#eaf3fe;box-shadow:inset 0 0 0 2px var(--ws-brand)}
+#main .month-grid .work-day.out{background:#f4f7fa;color:#65798d}
+#main .ws-settings-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(235px,1fr);gap:12px;align-items:start}
+#main .ws-settings-grid>section{min-width:0;margin:0}
+#main .ws-settings-preferences{min-width:0;display:grid;gap:11px}
+#main .ws-settings-preferences>section{margin:0}
+#main .ws-account-panel p{font-weight:600;color:var(--ws-muted);overflow-wrap:anywhere}
+#main .categorylist{gap:10px}
+#main .cathead{background:#eef4fb;color:var(--ws-ink);border-color:var(--ws-line)}
+#main .catcount{color:var(--ws-muted)}
+body dialog:not(.tx-page),#filterpanel{border-color:var(--ws-line);border-radius:var(--ws-radius);box-shadow:0 14px 40px #17375932}
+body dialog:not(.tx-page) :is(.dialoghead,.dialogactions),#filterpanel .filtertitle{border-color:var(--ws-line)}
+body dialog::backdrop{background:#1c314884}
+#editor.tx-page{background:var(--ws-bg);color:var(--ws-ink)}
+#editor.tx-page .dialoghead{font-size:25px;letter-spacing:-.035em}
+#editor.tx-page .dialogbody{background:#fff;border-color:var(--ws-line);border-radius:var(--ws-radius);box-shadow:var(--ws-shadow)}
+#editor.tx-page #txEntryControls{border:1px solid var(--ws-line);border-radius:8px;background:#e8f0fa;padding:8px;gap:7px}
+#editor.tx-page #txEntryControls button{border-radius:6px;border-color:#b7c8dc}
+#editor.tx-page #txEntryControls .tx-mode-buttons .primary{background:var(--ws-brand);color:#fff;border-color:var(--ws-brand)}
+#editor.tx-page :is(.qe-section,.qe-selected){border-color:var(--ws-line);border-radius:7px}
+#editor.tx-page label{color:#283f58;font-weight:675}
+#editor.tx-page :is(input,select,textarea):not([type="checkbox"]):not([type="radio"]){border-color:#b8c8da;border-radius:6px}
+#editor.tx-page .dialogactions{gap:8px}
+#editor.tx-page .dialogactions button{min-height:39px;border-radius:6px}
+#editor.tx-page .dialogactions .primary{min-width:100px}
+@media(max-width:760px){
+ body main#main,body:has(#main .logistics-register-group) main#main,body:has(#main .erp-page-actions>.primary) main#main{background:var(--ws-bg);padding-inline:10px!important}
+ #sidebar{padding-inline:8px}
+ #sidebar .navtop{min-height:44px}
+ #sidebar .navsub{min-height:40px}
+ #main .erp-page-identity h1,#main .heading h1{font-size:22px}
+ #main .heading.erp-page-heading:not(.logistics-transaction-heading) .erp-page-identity{grid-column:1/-1}
+ #main .heading.erp-page-heading:not(.logistics-transaction-heading) .erp-page-actions{grid-column:1/-1;width:100%}
+ #main .erp-page-actions>.primary{min-height:44px}
+ #main .heading.logistics-transaction-heading .erp-page-identity small{display:none}
+ #main .erp-query-panel{padding:8px;gap:7px}
+ #main .erp-query-panel :is(.toolbar button,.searchbox input),#main .stock-scope-bar select{min-height:42px}
+ #main .stock-mobile-list{padding:0 7px 7px}
+ #main .stock-mobile-item{border:1px solid var(--ws-line);border-radius:8px;margin:6px 0;background:#fff}
+ #main .stock-mobile-item>summary{padding:10px}
+ #main .stock-mobile-item[open]>summary{border-bottom:1px solid var(--ws-line);background:#f1f6fe}
+ #main .stock-mobile-item .stock-mobile-qty{color:var(--ws-dark);font-weight:780}
+ #main .stock-mobile-item :is(.stock-mobile-details,.swa-mobile-action,.mobile-record-actions){padding-inline:10px}
+ #main .stock-mobile-item :is(.swa-mobile-action,.mobile-record-actions) button{min-height:40px}
+ #main .ws-dash-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #main .ws-dash-metrics button.metric{min-height:76px;padding:9px;gap:6px}
+ #main .ws-dash-metrics .metricicon{width:28px;height:28px}
+ #main .ws-dash-metrics .num{font-size:19px}
+ #main .ws-dash-heading .erp-edit-button{min-height:40px}
+ #main>.logistics-tabs>button{min-height:42px;padding-inline:9px}
+ #main .ws-settings-grid{grid-template-columns:minmax(0,1fr);gap:9px}
+ #main :is(.work-panel,.prefs-panel,.ws-account-panel){padding:10px}
+ #main .month-grid .work-day{min-height:51px}
+ #editor.tx-page .dialoghead{font-size:21px}
+ #editor.tx-page #txEntryControls{padding:6px}
+ #editor.tx-page .dialogactions button{min-height:44px}
+ #editor.tx-page .dialogactions .primary{min-width:96px}
+ #main .heading.logistics-transaction-heading .logistics-register-group{background:#f9fbff;border-color:var(--ws-line)}
+ #erpBottomNav{background:#fff!important;border-top-color:var(--ws-line)!important}
+}
+#main .heading.erp-page-heading .erp-page-identity,#main .heading.erp-page-heading:has(.erp-page-actions>.primary) .erp-page-identity{border-left:0;padding-left:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left}
+#main .heading.erp-page-heading .erp-page-identity h1,#main .heading.erp-page-heading .erp-page-identity small{text-align:left;align-self:flex-start}
+#main .heading.erp-page-heading:has(.erp-page-actions>.erp-more:only-child) .erp-page-identity{align-self:start}
+#main :is(.panelhead,.cathead){background:#f5f8fd}
+#main .ws-dash-metrics .metricicon .ico{color:inherit}
+@media print{body>header,#sidebar{display:none!important}body main#main{margin:0!important;padding:0!important;background:#fff!important}#main .panel{box-shadow:none}}
+</style>
 </head><body>
 <header><button class="hamb iconbtn" id="hamb" aria-label="메뉴 열기"></button><button type="button" class="brand" id="brandHome" aria-label="대시보드 홈으로 이동" title="홈으로 이동"><svg class="logo" viewBox="0 0 32 32" fill="currentColor"><path d="M15 28C4 25 1 15 2 5c9 1 14 6 14 15V28zM17 28C28 25 31 15 30 5c-9 1-13 6-13 15z"/></svg>미르스타푸드 ERP</button><div class="tagline">식품 제조·유통 ERP</div><div class="headright"><span class="preview">운영</span><button id="notice" class="iconbtn" aria-label="알림" hidden></button><button id="profile" class="iconbtn" aria-label="환경설정"></button></div></header>
 <div class="scrim" id="navscrim" hidden></div><aside id="sidebar" aria-label="주 메뉴"></aside><main id="main"></main><dialog id="menuEditor" aria-labelledby="menuEditTitle"><div class="dialoghead"><strong id="menuEditTitle">메뉴 편집</strong><button id="menuEditClose" type="button" class="iconbtn" aria-label="닫기">×</button></div><div class="menu-edit-intro"><strong id="menuDevice"></strong><small>+ / − 로 표시를 변경하세요. 순서는 손잡이를 끌거나 화살표로 변경합니다. 기본값 복원 시 개인 카테고리도 초기화됩니다.</small></div><div class="dialogbody" id="menuEditBody"></div><div class="dialogactions menu-edit-actions"><button type="button" id="menuEditReset">기본값 복원</button><button type="button" id="menuEditCancel">취소</button><button type="button" class="primary" id="menuEditSave">저장</button></div></dialog>
@@ -1596,9 +1751,11 @@ function empty(ic='box',title='표시할 데이터가 없습니다.',desc='등�
 function qualityWorkspace(p){const group=G.find(g=>g[0]==='품질관리');if(!group||!group[2].includes(p))return '';const pages=group[2].filter(x=>x!=='검수관리'||visibleOperationalPage(x)||p===x||preferences().favorites.includes(x)||preferences().home===x),label=x=>({'품질현황':'현황','입고검수':'입고검수','온도관리':'온도','위생관리':'위생','CCP 관리':'CCP','검사관리':'검사','부적합관리':'부적합','문서관리':'문서','소비기한관리':'소비기한','검수관리':'기존 검수'}[x]||x);return '<nav class="quality-workspace" aria-label="품질관리 화면"><div class="quality-tabs">'+pages.map(x=>'<button type="button" data-page="'+esc(x)+'"'+(p===x?' aria-current="page"':'')+'>'+esc(label(x))+'</button>').join('')+'</div><label class="quality-select"><span>품질관리 화면</span><select id="qualitySection" aria-label="품질관리 화면 선택">'+pages.map(x=>'<option value="'+esc(x)+'"'+(p===x?' selected':'')+'>'+esc(label(x))+'</option>').join('')+'</select></label></nav>'}
 document.addEventListener('change',e=>{if(e.target.id==='qualitySection')go(e.target.value)});
 function title(p,desc,add=false,extraPrimary='',extraSecondary=''){
- if(p==='대시보드')return '<div class="heading">'+I('chart')+'<h1>'+esc(p)+'</h1><small>'+esc(desc)+'</small><div class="spacer"></div></div>';
+ if(p==='대시보드')return '<div class="heading ws-dash-heading"><div class="erp-page-identity"><h1>'+esc(p)+'</h1><small><time datetime="'+esc(today())+'">'+esc(today())+'</time> · 오늘 물류와 재고 확인</small></div><div class="spacer"></div></div>';
  const label=logisticsOnly&&logisticsTransactions.includes(p)?'입출고 내역':logisticsOnly&&['재고현황','소비기한관리'].includes(p)?'재고현황':p==='품질현황'?'품질관리':pageLabel(p),secondary=(['재고현황','소비기한관리','입출고내역','해동관리','입고입력','출고입력','이동입력'].includes(page)?'<button type="button" data-core-trace-search>LOT 이력</button>':'')+(page==='재고현황'?'<button type="button" data-stock-adjust>실사 수량 등록</button><button type="button" data-page="재고조정">재고조정 이력</button>':'')+(page==='입출고내역'?'<button type="button" data-physical-history>취소 이력</button>':'')+(p==='품목관리'?'<button type="button" id="bulkItems">'+I('download')+'일괄등록</button>':p==='거래처관리'?'<button type="button" data-excel-bulk="거래처관리">일괄등록</button>':['입고입력','출고입력','이동입력','입출고내역'].includes(p)?'<button type="button" data-excel-bulk="입고입력">입고 일괄등록</button>':'')+extraSecondary;
  const txWorkspace=logisticsOnly&&logisticsTransactions.includes(p);const primary=txWorkspace?'<div class="logistics-register-group" role="group" aria-label="입출고 등록">'+['입고입력','출고입력','이동입력'].map(x=>'<button type="button" class="logistics-register" data-new="'+x+'">'+I('plus')+esc(pageLabel(x))+' 등록</button>').join('')+'</div>':extraPrimary||(['매입정산','매출정산','미지급금','미수금'].includes(p)?'<button class="primary" data-core-settle="'+(['매입정산','미지급금'].includes(p)?'매입':'매출')+'">'+I('plus')+'정산 등록</button>':'')+(['매입관리','매출관리'].includes(p)?'<button class="primary" data-core-trade-new="'+(p==='매입관리'?'매입':'매출')+'">'+I('plus')+'등록</button>':'')+(add?'<button class="primary" data-new="'+p+'">'+I('plus')+esc(['입고입력','출고입력','이동입력','품목관리','거래처관리'].includes(p)?pageLabel(p)+' 등록':'등록')+'</button>':'');
+ const subtitles={'입출고내역':'등록은 위에서, 내역 조회는 아래에서 합니다.','입고입력':'입고 기록을 조회합니다.','출고입력':'출고 기록을 조회합니다.','이동입력':'해동·재냉동을 포함한 이동 기록입니다.','재고현황':'품목별 잔량을 확인하고 LOT별 작업을 선택합니다.','소비기한관리':'현재 재고의 소비기한을 확인합니다.','재고조정':'실사 수량과 전산 수량의 차이를 기록합니다.','품목관리':'품목, 단위, 보관방법의 기준을 관리합니다.','거래처관리':'입출고에 사용하는 거래처를 관리합니다.','브랜드관리':'품목에 사용하는 브랜드를 관리합니다.','품목분류관리':'품목의 대분류와 하위 분류를 관리합니다.','일정관리':'내 일정을 관리합니다.','업무공유':'받은 업무와 보낸 업무를 확인합니다.','환경설정':'화면 설정과 계정을 관리합니다.','변경이력':'기록의 변경 사항을 확인합니다.','사용자관리':'ERP 사용자 정보를 확인합니다.','권한관리':'ERP 사용자 권한을 확인합니다.'};
+ if(logisticsOnly&&Object.hasOwn(subtitles,p))desc=subtitles[p];
  const more=secondary?'<details class="erp-more"><summary aria-label="보조 작업">더보기 '+I('down','chev')+'</summary><div class="erp-more-menu">'+secondary+'</div></details>':'';
  return '<div class="heading erp-page-heading'+(txWorkspace?' logistics-transaction-heading':'')+'"><div class="erp-page-identity"><h1>'+esc(label)+'</h1>'+(desc&&desc!=='등록 및 조회'&&desc!=='실물·거래·정산 연동'&&desc!==label?'<small>'+esc(desc)+'</small>':'')+'</div><div class="erp-page-actions">'+more+primary+'</div></div>'+(txWorkspace?'':logisticsTabs(p))+((logisticsOnly||dashboardScope==='expiry')&&p==='소비기한관리'?'':qualityWorkspace(p));
 }
@@ -1614,7 +1771,7 @@ function dash(){const t=today(),expiry=expirySummary(inventory(),t);const count=
  '미수금':()=>metric('미수금',balanceLabel('미수금'),'coin','','미수금'),
  '미지급금':()=>metric('미지급금',balanceLabel('미지급금'),'coin','','미지급금')};
  const detail={
- '최근 작업':()=>card('최근 작업','list','입출고내역',recent.length?'<div style="padding:14px">'+recent.map(r=>'<div style="padding:8px;border-bottom:1px solid #eee">'+esc(r['날짜'])+' · '+esc(r['구분'])+' · '+esc(r['품목명'])+'</div>').join('')+'</div>':empty('clip','데이터가 없습니다.','최근 수행한 작업 내역이 표시됩니다.')),
+ '최근 작업':()=>card('최근 작업','list','입출고내역',recent.length?'<ul class="ws-recent">'+recent.map(r=>'<li><span>'+esc(r['구분']||'기록')+'</span><strong>'+esc(r['품목명']||'품목명 미등록')+'</strong><small>'+esc(formatRow(r))+'<br>'+esc(r['날짜']||'')+'</small></li>').join('')+'</ul>':empty('clip','데이터가 없습니다.','최근 수행한 작업 내역이 표시됩니다.')),
  '재고 알림 상세':()=>card('재고 알림','warn','소비기한관리',expiryAlertPanel(expiry,t)),
  '재고현황':()=>card('재고현황 (주요 품목)','box','재고현황',dashboardStockPreview())};
  for(const c of dashCounters)metrics[c.key]=()=>metric(c.key,c.count()+'건',c.ic,'',c.page);
@@ -1624,7 +1781,7 @@ function dash(){const t=today(),expiry=expirySummary(inventory(),t);const count=
  const firstDetails=detailKeys.filter(k=>k!=='재고현황');
  const stockDetail=detailKeys.includes('재고현황')?detail['재고현황']():'';
  const quick='<div class="panel quick" '+(p.widgets.includes('빠른 업무')?'':'hidden style="display:none"')+'><div class="quick-edit-head"><span class="quicktitle">'+I('bolt')+' 빠른 업무</span><button type="button" id="quickPersonalEdit" class="erp-edit-button" aria-label="빠른 업무 편집">'+I('editSliders')+'편집</button></div><span class="quickdesc">자주 사용하는 업무를 바로 실행하세요.</span>'+quickButtons(p)+'</div>';
- return title(page,'식품 유통·제조 통합관리 시스템').replace(/<\/div>$/,'<button type="button" id="dashPersonalEdit" class="erp-edit-button" aria-label="대시보드 편집">'+I('editSliders')+'편집</button></div>')+'<div class="metrics">'+metricHtml+'</div>'+quick+'<div class="dashgrid">'+firstDetails.map(k=>detail[k]()).join('')+'</div>'+stockDetail;
+ return title(page,'식품 유통·제조 통합관리 시스템').replace(/<\/div>$/,'<button type="button" id="dashPersonalEdit" class="erp-edit-button" aria-label="대시보드 편집">'+I('editSliders')+'편집</button></div>')+'<div class="metrics ws-dash-metrics">'+metricHtml+'</div>'+quick+'<div class="dashgrid">'+firstDetails.map(k=>detail[k]()).join('')+'</div>'+stockDetail;
 }
 /* PC stock list: display-only totals, grouped by category, subcategory and item name. */
 function stockInlineTotals(rr){
@@ -1966,7 +2123,7 @@ function setRangeDay(side,day){if(!validRangeDate(day))return;const r=rangeDraft
 function handleRangeClick(b){const d=b.dataset;if(!rangeDraft||!$('rangeDialog').open)return false;const r=rangeDraft;if(d.rangePreset){if(d.rangePreset==='custom'){r.key='custom';drawRange();return true}const v=periodPreset(d.rangePreset,today(),r.year);if(v){[r.a,r.b]=v;if(r.a)r.left=r.a.slice(0,7);if(r.b)r.right=r.b.slice(0,7);r.key=d.rangePreset;drawRange()}return true}if(d.rangeDay){setRangeDay(d.side,d.rangeDay);return true}if(d.rangeNav){const x=dateObj(r[d.side]+'-01');x.setMonth(x.getMonth()+Number(d.rangeNav));if(x.getFullYear()>=1900&&x.getFullYear()<=2199){r[d.side]=ymd(x).slice(0,7);drawRange()}return true}if(d.rangeYearStep){r.year=Math.min(2199,Math.max(1900,r.year+Number(d.rangeYearStep)));drawRange();return true}switch(b.id){case'rangeMore':r.expanded=!r.expanded;drawRange();return true;case'rangeReset':r.a=r.b='';r.key='all';drawRange();return true;case'rangeClose':case'rangeCancel':$('rangeDialog').close();return true;case'rangeApply':if((rangeValid(r)||(!r.a&&!r.b))&&hasPeriod(page)){const a=r.a,b=r.b;$('rangeDialog').close();applyRange(a,b)}return true;default:return false}}
 document.addEventListener('change',e=>{if(!rangeDraft||!$('rangeDialog').open)return;const el=e.target,d=el.dataset||{},r=rangeDraft;if(d.rangeInput){r[d.rangeInput]=el.value;const side=d.rangeInput==='a'?'left':'right';if(validRangeDate(el.value))r[side]=el.value.slice(0,7);r.key='custom';drawRange();return}const side=d.rangeYearSelect||d.rangeMonthSelect;if(side){const x=dateObj(r[side]+'-01');const y=d.rangeYearSelect?Number(el.value):x.getFullYear(),m=d.rangeMonthSelect?Number(el.value):x.getMonth()+1;r[side]=String(y)+'-'+String(m).padStart(2,'0');drawRange()}});
 $('rangeDialog').addEventListener('close',()=>{rangeDraft=null});
-function settings(){const a=host.actor();return title(page,'환경설정')+(device()==='mobile'?'<section class="panel" style="padding:16px;margin-bottom:12px"><button type="button" data-menu-bottom-edit>'+I('editSliders')+'하단 메뉴 편집</button></section>':'')+settingsPersonal()+'<section class="panel" style="padding:20px"><h3>계정 관리</h3><p>'+esc(a?.name||'')+' · '+(a?.admin?'관리자':'직원')+'</p><div class="work-actions"><button id="operatingAccount">내 정보</button><button id="operatingRefresh">새로고침</button><button id="operatingLogout">로그아웃</button></div></section>'}
+function settings(){const a=host.actor();return title(page,'환경설정')+(device()==='mobile'?'<section class="panel" style="padding:16px;margin-bottom:12px"><button type="button" data-menu-bottom-edit>'+I('editSliders')+'하단 메뉴 편집</button></section>':'')+'<div class="ws-settings-grid"><div class="ws-settings-preferences">'+settingsPersonal()+'</div><section class="panel ws-account-panel"><h3>계정 관리</h3><p>'+esc(a?.name||'')+' · '+(a?.admin?'관리자':'직원')+'</p><div class="work-actions"><button id="operatingAccount">내 정보</button><button id="operatingRefresh">새로고침</button><button id="operatingLogout">로그아웃</button></div></section></div>'}
 
 /* Read-only management indicators, never post cost or stock entries. No BOM. */
 const profitPages=new Set(['수익성','재료비 현황']);
