@@ -1,0 +1,989 @@
+/* ============================================================================
+   미르스타푸드 ERP v3.4 · 백지 설계 (2026-12-04)
+   ----------------------------------------------------------------------------
+   · 상단 딥네이비 셸 — 주 메뉴 4개 · 빠른 입고/출고 · ⌘K 검색 · 알림 · 사용자
+   · 「재고」 2패널 마스터 · 디테일 (품목 인덱스 380px ↔ 선택 품목 워크스페이스)
+   · 「오늘 현황」 히어로 · 「품목·거래처」 서브탭
+   · 폰 390 — 목록에서 품목을 누르면 상세, 「← 목록」으로 복귀
+   기존 core.js 의 Supabase 연결 · 계정 · 실재고 · 전표는 손대지 않는다.
+   화면(껍데기)만 새로 짠다. 저장은 전부 기존 입력 팝업을 그대로 쓴다.
+   ========================================================================== */
+(function () {
+  'use strict';
+  var A = App, S = A.S;
+  var esc = A.esc, nf = A.nf, kgv = A.kg, qty = A.qty, $ = A.$;
+
+  var GRP = { raw: '원료육', fg: '완제품', mat: '부재료', sub: '부자재·기타' };
+  var GRP_SHORT = { raw: '원료육', fg: '완제품', mat: '부재료', sub: '부자재' };
+  var MEAT_CLS = { '돈육': 'pork', '우육': 'beef', '계육': 'chick', '양육': 'lamb' };
+  var MEAT_CH = { '돈육': '돈', '우육': '우', '계육': '계', '양육': '양' };
+
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  /* ICON 에 없는 것만 여기서 그린다 */
+  var EXTRA = {
+    refresh: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>',
+    arrow: '<path d="M4 12h15M13 6l6 6-6 6"/>'
+  };
+  function ic(k) {
+    if (EXTRA[k]) return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + EXTRA[k] + '</svg>';
+    return A.icon(k);
+  }
+  function dd(e) { return e ? A.daysBetween(e, A.today()) : null; }
+  function dShortDot(d) { return d ? String(d).slice(2).replace(/-/g, '.') : '-'; }
+  function lotNo(l) {
+    if (l.lot) return l.lot;
+    return l.dbid ? 'L-' + String(l.dbid) : '—';
+  }
+  function ddayTag(e) {
+    var d = dd(e);
+    if (d === null) return '<span class="dd">미등록</span>';
+    if (d < 0) return '<span class="dd hot">' + Math.abs(d) + '일 경과</span>';
+    if (d <= 7) return '<span class="dd hot">D-' + d + '</span>';
+    if (d <= 30) return '<span class="dd warm">D-' + d + '</span>';
+    return '<span class="dd">D-' + d + '</span>';
+  }
+
+  /* ==========================================================================
+     ① 품목 인덱스 — 실재고에서 품목 단위로 모은다 (DB 읽기만)
+     ========================================================================== */
+  function buildItems() {
+    var items = [], byKey = {};
+    var i, l, p, k, it;
+
+    /* 원료육 — 로트(lots) 이름으로 묶는다 */
+    for (i = 0; i < S.ST.lots.length; i++) {
+      l = S.ST.lots[i];
+      var q = Number(l.fq || 0) + Number(l.cq || 0);
+      if (q <= 0.004) continue;
+      k = 'r:' + l.n;
+      it = byKey[k];
+      if (!it) {
+        it = byKey[k] = { key: k, kind: 'raw', grp: 'raw', name: l.n, code: '', meat: l.mt || '',
+          lots: [], qty: 0, frozen: 0, chilled: 0, unit: 'kg' };
+        items.push(it);
+      }
+      if (!it.meat && l.mt) it.meat = l.mt;
+      it.lots.push({ dbid: l.dbid, id: l.dbid, kind: 'raw', fq: Number(l.fq || 0), cq: Number(l.cq || 0),
+        qty: q, brand: l.b || '', origin: l.o || '', vendor: l.v || '', lot: '',
+        inD: l.i || '', exp: l.e || '', unit: 'kg' });
+      it.qty += q; it.frozen += Number(l.fq || 0); it.chilled += Number(l.cq || 0);
+    }
+
+    /* 완제품 · 부재료 · 부자재 — 품목코드로 묶는다 */
+    var lotsOf = {};
+    for (i = 0; i < S.FP.fpLots.length; i++) {
+      l = S.FP.fpLots[i];
+      (lotsOf[l.code] = lotsOf[l.code] || []).push(l);
+    }
+    for (i = 0; i < S.FP.fps.length; i++) {
+      p = S.FP.fps[i];
+      var ls = lotsOf[p.code] || [];
+      var tot = 0, n = 0;
+      for (var j = 0; j < ls.length; j++) { tot += Number(ls[j].qty || 0); if (Number(ls[j].qty || 0) > 0.0005) n++; }
+      if (!ls.length) { tot = Number(p.stock || 0); n = tot > 0.0005 ? 1 : 0; }
+      if (tot <= 0.0005 && p.active === false) continue;
+      it = byKey['f:' + p.code] = { key: 'f:' + p.code, kind: 'fp', grp: A.fpGroupOfCode(p.code, p.cat),
+        name: p.n, code: p.code, meat: '', lots: [], qty: tot, frozen: 0, chilled: 0,
+        unit: p.unit || '개', active: p.active !== false, spec: p.spec || '' };
+      if (!ls.length) {
+        it.lots.push({ id: null, kind: 'fp', qty: tot, brand: '', origin: '', vendor: p.sup || '',
+          lot: '', inD: '', exp: p.e || '', unit: it.unit, spec: p.spec || '' });
+      } else {
+        for (j = 0; j < ls.length; j++) {
+          if (Number(ls[j].qty || 0) <= 0.0005) continue;
+          it.lots.push({ id: ls[j].id, kind: 'fp', qty: Number(ls[j].qty || 0), brand: '', origin: '',
+            vendor: ls[j].sup || '', lot: ls[j].lot || '', inD: ls[j].inD || '', exp: ls[j].e || '',
+            unit: ls[j].unit || it.unit, spec: ls[j].spec || '' });
+        }
+      }
+      items.push(it);
+    }
+    /* 보조 값 — 최근 입고 · 최단 소비기한 · 보관 위치 */
+    items.forEach(function (x) {
+      var lastIn = '', minExp = '', whs = {};
+      x.lots.forEach(function (L) {
+        if (L.inD && L.inD > lastIn) lastIn = L.inD;
+        if (L.exp && (!minExp || L.exp < minExp)) minExp = L.exp;
+        if (L.kind === 'raw') {
+          if (L.fq > 0.004) whs['냉동'] = (whs['냉동'] || 0) + 1;
+          if (L.cq > 0.004) whs['냉장'] = (whs['냉장'] || 0) + 1;
+        } else if (L.vendor) {
+          whs[L.vendor] = (whs[L.vendor] || 0) + 1;
+        }
+      });
+      x.lastIn = lastIn; x.minExp = minExp; x.whs = whs;
+      x.places = Object.keys(whs).length;
+    });
+    return items;
+  }
+
+  function itemDoc(x) {
+    var o = [], v = [], b = [], mt = [];
+    x.lots.forEach(function (L) {
+      if (L.origin && o.indexOf(L.origin) < 0) o.push(L.origin);
+      if (L.vendor && v.indexOf(L.vendor) < 0) v.push(L.vendor);
+      if (L.brand && b.indexOf(L.brand) < 0) b.push(L.brand);
+    });
+    if (x.meat && mt.indexOf(x.meat) < 0) mt.push(x.meat);
+    return { n: x.name, mt: mt, o: o, v: v, b: b, wh: Object.keys(x.whs), code: x.code || '',
+      status: x.qty > 0.004 ? '재고 있음' : '재고 없음' };
+  }
+
+  /* ==========================================================================
+     ② 재고 화면 — 2패널 마스터 · 디테일
+     ========================================================================== */
+  function F() { return S.stk = S.stk || { q: '', wh: 'all', zero: false, grp: 'all', exp: '', src: 'all' }; }
+
+  A.VIEWS.stock = function (q) {
+    var f = F();
+    var tab = ['all', 'raw', 'fg', 'mat', 'sub'].indexOf(q) >= 0 ? q : 'raw';
+    if (f.tab !== tab) { f.tab = tab; f.sel = ''; f.mdet = false; f.limit = 120; f.quick = ''; }
+
+    var all = buildItems();
+    var inTab = all.filter(function (x) { return tab === 'all' || x.grp === tab; });
+
+    /* 퀵필터 숫자 — 지금 분류 안에서 */
+    var cntF = 0, cntC = 0, cntE = 0, cntMade = 0, cntBuy = 0;
+    var srcMap = (tab === 'fg') ? A.fpSrcMap() : {};
+    inTab.forEach(function (x) {
+      if (x.frozen > 0.004) cntF++;
+      if (x.chilled > 0.004) cntC++;
+      var d = dd(x.minExp);
+      if (d !== null && d <= 30) cntE++;
+      if (tab === 'fg') { if (srcMap[x.code] === 'made') cntMade++; else if (srcMap[x.code] === 'buy') cntBuy++; }
+    });
+
+    var list = inTab.filter(function (x) {
+      if (f.quick === 'F' && x.frozen <= 0.004) return false;
+      if (f.quick === 'C' && x.chilled <= 0.004) return false;
+      if (f.quick === 'exp') { var d = dd(x.minExp); if (d === null || d > 30) return false; }
+      if (f.quick === 'made' && srcMap[x.code] !== 'made') return false;
+      if (f.quick === 'buy' && srcMap[x.code] !== 'buy') return false;
+      if (f.q) {
+        var hay = x.name + ' ' + (x.code || '') + ' ' + x.lots.map(function (L) {
+          return (L.brand || '') + ' ' + (L.origin || '') + ' ' + (L.vendor || '') + ' ' + (L.lot || '');
+        }).join(' ');
+        if (!ERP.textHit(hay, f.q) && hay.toLowerCase().indexOf(String(f.q).toLowerCase()) < 0) return false;
+      }
+      if (!A.fMatch(f.fl, itemDoc(x))) return false;
+      return true;
+    });
+
+    var ms = f.msort || 'q';
+    list.sort(function (a, b) {
+      if (ms === 'n') return String(a.name).localeCompare(String(b.name), 'ko');
+      if (ms === 'e') {
+        var ae = a.minExp || '9999-99-99', be = b.minExp || '9999-99-99';
+        return ae < be ? -1 : (ae > be ? 1 : b.qty - a.qty);
+      }
+      if (ms === 'i') return (a.lastIn || '') > (b.lastIn || '') ? -1 : 1;
+      return b.qty - a.qty;
+    });
+
+    /* 선택 품목 — 없으면 목록 첫 줄 */
+    var selKey = f.sel || (list[0] && list[0].key) || '';
+    var sel = null;
+    for (var i = 0; i < list.length; i++) if (list[i].key === selKey) { sel = list[i]; break; }
+    if (!sel && list.length) { sel = list[0]; selKey = sel.key; }
+    f.cur = sel ? sel.key : '';   /* 지금 상세에 열린 품목 — 세 버튼이 이 품목을 쓴다 */
+
+    var totKg = 0, totLot = 0;
+    inTab.forEach(function (x) { if (x.kind === 'raw') totKg += x.qty; totLot += x.lots.length; });
+
+    var SEG = [['all', '전체'], ['raw', '원료육'], ['fg', '완제품'], ['mat', '부재료'], ['sub', '부자재']];
+    var msLabel = { q: '중량순', n: '이름순', e: '소비기한순', i: '최근입고순' };
+
+    /* 목록이 아주 길면(전체 탭) 한 번에 다 그리지 않는다 — 120줄씩 */
+    var limit = f.limit || 120;
+    var selIx = -1;
+    for (i = 0; i < list.length; i++) if (list[i].key === selKey) { selIx = i; break; }
+    if (selIx >= limit) limit = selIx + 20;
+    var shownList = list.slice(0, limit);
+
+    var h = '<div class="ws' + (f.mdet && A.isMobile() ? ' mdet' : '') + '">';
+
+    /* ---------------- 좌 : 품목 인덱스 ---------------- */
+    h += '<aside class="idx">';
+    h += '<div class="seg" role="tablist">' + SEG.map(function (s) {
+      return '<button class="pill' + (tab === s[0] ? ' on' : '') + '" type="button" data-go="stock" data-arg="' + s[0] + '">' + s[1] + '</button>';
+    }).join('') + '</div>';
+
+    var qbtns = '';
+    if (tab === 'fg') {
+      qbtns = '<button class="qfc' + (f.quick === 'made' ? ' on' : '') + '" type="button" data-act="stkQuick" data-v="made"><span class="d ch"></span>자체생산<b>' + nf(cntMade) + '</b></button>' +
+        '<button class="qfc' + (f.quick === 'buy' ? ' on' : '') + '" type="button" data-act="stkQuick" data-v="buy"><span class="d fr"></span>사입<b>' + nf(cntBuy) + '</b></button>';
+    } else if (tab === 'raw' || tab === 'all') {
+      qbtns = '<button class="qfc' + (f.quick === 'F' ? ' on' : '') + '" type="button" data-act="stkQuick" data-v="F"><span class="d fr"></span>냉동<b>' + nf(cntF) + '</b></button>' +
+        '<button class="qfc' + (f.quick === 'C' ? ' on' : '') + '" type="button" data-act="stkQuick" data-v="C"><span class="d ch"></span>냉장<b>' + nf(cntC) + '</b></button>';
+    }
+    h += '<div class="qf">' + qbtns +
+      '<button class="qfc ex' + (f.quick === 'exp' ? ' on' : '') + '" type="button" data-act="stkQuick" data-v="exp"><span class="d ex"></span>만료·임박<b>' + nf(cntE) + '</b></button>' +
+      '<span style="flex:1"></span><button class="qfbtn" type="button" data-act="fOpen" data-v="stock">' +
+      '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.8 2.6h8.4M3.4 6h5.2M4.9 9.4h2.2"/></svg>필터</button>' +
+      '</div>';
+
+    /* 검색 · 적용된 필터 칩 — 좁은 인덱스 안에서 한 줄 */
+    h += '<div class="search" style="margin-top:9px;min-width:0;flex:0 0 auto;width:100%">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>' +
+      '<input type="text" id="stkQ" value="' + esc(f.q || '') + '" placeholder="품목 · 업체 · 브랜드 검색"></div>';
+    var fchips = A.fBar('stock');
+    /* fBar 는 [필터] 버튼까지 포함한다 — 위 퀵필터 줄에 이미 버튼이 있으니 칩만 쓴다 */
+    fchips = String(fchips).replace(/^<button[\s\S]*?<\/button>/, '');
+    if (fchips) h += '<div class="fchips" style="margin-top:6px">' + fchips + '</div>';
+
+    h += '<div class="idxm"><b>' + nf(list.length) + '</b>개 품목<span class="d"></span>' +
+      (tab === 'raw' || tab === 'all' ? nf(totKg, 2) + ' kg' : nf(totLot) + '로트') +
+      '<div class="sortwrap"><button class="sortbtn" type="button" data-act="stkMsort" data-v="next">' +
+      msLabel[ms] + ' <svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.6 6 7.8l3.2-3.2"/></svg></button></div></div>';
+
+    h += '<ul class="ilist">';
+    shownList.forEach(function (x) {
+      var cls = x.grp === 'raw' ? (MEAT_CLS[x.meat] || '') : (x.grp === 'fg' ? 'fg' : (x.grp === 'mat' ? 'mat' : 'sub'));
+      var ch = x.grp === 'raw' ? (MEAT_CH[x.meat] || '육') : (x.grp === 'fg' ? '완' : (x.grp === 'mat' ? '재' : '자'));
+      var d = dd(x.minExp);
+      var expTxt = d === null ? '' : (d < 0 ? '<span class="expt">만료</span>' : (d <= 7 ? '<span class="expt">D-' + d + '</span>' : ''));
+      var on = x.key === (sel ? sel.key : '') && (!A.isMobile() || f.mdet);
+      h += '<li><button type="button" class="it' + (on ? ' on' : '') + '" data-act="stkPick" data-v="' + esc(x.key) + '">' +
+        '<span class="bd ' + cls + '">' + ch + '</span>' +
+        '<span class="nm"><b>' + esc(x.name) + '</b><em>' +
+        (x.code ? esc(x.code) + ' · ' : '') + x.lots.length + '로트' + expTxt + '</em></span>' +
+        '<span class="kg"><b>' + nf(x.qty, x.unit === 'kg' ? 2 : 0) + '</b><i>' + esc(x.unit) + '</i>' +
+        (x.chilled > 0.004 && x.kind === 'raw' ? '<em><span class="cvd"></span>' + nf(x.chilled, 2) + '</em>' : '') +
+        '</span></button></li>';
+    });
+    if (!list.length) {
+      h += '<li style="padding:26px 10px;text-align:center;color:#93A1B5;font-size:12px;line-height:1.6">' +
+        '<b style="display:block;color:#2B3A51;font-size:12.5px;margin-bottom:3px">조건에 맞는 품목이 없습니다</b>' +
+        '검색어나 필터를 풀어 보세요.</li>';
+    } else if (list.length > shownList.length) {
+      h += '<li style="list-style:none;padding:4px 0 8px"><button class="more" type="button" data-act="stkMore" style="width:100%">' +
+        '<svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.6 6 7.8l3.2-3.2"/></svg> ' +
+        nf(list.length - shownList.length) + '개 품목 더 보기</button></li>';
+    }
+    h += '</ul>';
+    h += '<div class="asf"><span class="gd"></span>실시간 동기화 ' +
+      (S.loadedAt ? p2(new Date(S.loadedAt).getHours()) + ':' + p2(new Date(S.loadedAt).getMinutes()) : '—') +
+      '<span class="v">' + nf(all.reduce(function (a, x) { return a + x.lots.length; }, 0)) + '로트</span></div>';
+    h += '</aside>';
+
+    /* ---------------- 우 : 선택 품목 상세 ---------------- */
+    h += '<main class="doc">' + (sel ? docHTML(sel) : '<div class="dempty"><b>왼쪽에서 품목을 고르세요</b>품목을 누르면 로트 · 입출고 · 선입선출 로트가 여기 열립니다.</div>') + '</main>';
+    h += '</div>';
+    return h;
+  };
+
+  /* ----- 선택 품목 워크스페이스 ----- */
+  function docHTML(x) {
+    var lots = x.lots.slice();
+    lots.sort(function (a, b) {
+      var ai = a.inD || '9999-99-99', bi = b.inD || '9999-99-99';
+      return ai < bi ? -1 : (ai > bi ? 1 : 0);
+    });
+    var d = dd(x.minExp);
+    var cls = x.grp === 'raw' ? (MEAT_CLS[x.meat] || 'nv') : 'nv';
+    var badge = x.grp === 'raw' ? (MEAT_CH[x.meat] ? MEAT_CH[x.meat] + '육' : '원료육') : GRP_SHORT[x.grp];
+
+    var fifo = null;
+    lots.forEach(function (L) {
+      if (L.qty <= 0.004) return;
+      if (!fifo) { fifo = L; return; }
+      var ai = L.inD || '9999-99-99', bi = fifo.inD || '9999-99-99';
+      if (ai < bi) fifo = L;
+    });
+    var fifoFrozen = null;
+    lots.forEach(function (L) {
+      if (L.qty <= 0.004) return;
+      if (L.kind !== 'raw' || L.fq <= 0.004) return;
+      if (!fifoFrozen) { fifoFrozen = L; return; }
+      var ai = L.inD || '9999-99-99', bi = fifoFrozen.inD || '9999-99-99';
+      if (ai < bi) fifoFrozen = L;
+    });
+
+    var h = '';
+    /* 모바일 뒤로 */
+    h += '<button class="mback" type="button" data-act="stkBack">' +
+      '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>목록</button>';
+
+    h += '<div class="dh"><div class="tl">';
+    h += '<span class="bdlg ' + cls + '">' + esc(badge) + '</span>';
+    h += '<h1>' + esc(x.name) + '</h1>';
+    if (x.code) h += '<span class="code">' + esc(x.code) + '</span>';
+    h += '<span class="cat">' + esc(GRP[x.grp] || '원료육') + (x.active === false ? ' · 미사용' : '') + '</span>';
+    h += '<div class="acts">';
+    h += '<button class="btn" type="button" data-act="docOut"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5V6.2M5.2 8.9 8 6.1l2.8 2.8"/><path d="M2.8 11.5v1.2h10.4v-1.2"/></svg>출고</button>';
+    if (x.grp === 'raw') h += '<button class="btn" type="button" data-act="docThaw"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.4 3.2v6.1a2.4 2.4 0 1 0 3.2 0V3.2a1.6 1.6 0 0 0-3.2 0z"/><path d="M11.9 5.4h2.3M11.9 8h2.3"/></svg>해동·이동</button>';
+    h += '<button class="btn pri primary" type="button" data-act="docIn"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.6v6.3M5.2 6.2 8 9l2.8-2.8"/><path d="M2.8 11.5v1.2h10.4v-1.2"/></svg>입고</button>';
+    h += '</div></div>';
+
+    h += '<div class="kpi2"><div class="big">' + nf(x.qty, x.unit === 'kg' ? 2 : 0) + '<span class="u">' + esc(x.unit) + '</span><span class="of">총 보유</span></div>' +
+      '<div class="stats">' +
+      '<div class="st"><em>보유 로트</em><b>' + x.lots.length + '개</b></div>' +
+      '<div class="st"><em>최근 입고</em><b>' + (x.lastIn ? dShortDot(x.lastIn) : '—') + '</b></div>' +
+      '<div class="st"><em>최단 소비기한</em><b>' + (d === null ? '미등록' : (d < 0 ? Math.abs(d) + '일 경과' : 'D-' + d)) + '</b></div>' +
+      '<div class="st"><em>보관 위치</em><b>' + x.places + '곳</b></div>' +
+      '</div></div>';
+
+    if (x.kind === 'raw' && x.qty > 0.004) {
+      var fp = Math.round(x.frozen / x.qty * 1000) / 10;
+      var cp = Math.round(1000 - fp * 10) / 10;
+      h += '<div class="comp"><div class="cleg"><span class="sw f"></span>냉동 <b>' + nf(x.frozen, 2) + ' kg</b><i>' + fp + '%</i>' +
+        '<span class="sp"></span>냉장 해동중 <b>' + nf(x.chilled, 2) + ' kg</b><i>' + cp + '%</i></div>' +
+        '<div class="trk"><span class="f" style="width:' + fp + '%"></span><span class="c" style="width:' + cp + '%"></span></div></div>';
+    }
+
+    /* 보유 로트 표 */
+    h += '<section class="lots"><div class="sec"><h2>보유 로트</h2><span class="cnt">' + x.lots.length + '</span>' +
+      '<div class="r"><span class="sorth">입고일 순</span></div></div>';
+    if (!x.lots.length) {
+      h += '<div class="dempty" style="padding:26px 10px"><b>보유 로트가 없습니다</b>[입고]로 첫 로트를 넣어 주세요.</div>';
+    } else {
+      var whTag = function (L) {
+        if (L.kind !== 'raw') return '<span class="wch nv" style="background:#EEF3FA;color:#3F5069;box-shadow:inset 0 0 0 1px #DFE7F1">' + esc(x.unit) + ' 재고</span>';
+        var t = '';
+        if (L.fq > 0.004) t += '<span class="wch fr"><svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 1v10M1.7 3.5l8.6 5M10.3 3.5l-8.6 5"/></svg>냉동고 F<span class="tp">-18℃</span></span>';
+        if (L.cq > 0.004) t += '<span class="wch ch"><svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 1.6c1.6 2 2.7 3.5 2.7 5a2.7 2.7 0 0 1-5.4 0c0-1.5 1.1-3 2.7-5z"/></svg>냉장고<span class="tp">+4℃</span></span>';
+        return t;
+      };
+      var brandOf = function (L) {
+        return L.brand || L.vendor || (x.kind === 'fp' ? (L.vendor || '자체') : '—');
+      };
+      var subOf = function (L) {
+        return [L.origin, (L.vendor && L.brand) ? L.vendor : ''].filter(Boolean).join(' · ') ||
+          (x.kind === 'fp' ? (L.spec || x.spec || '') : (L.origin || ''));
+      };
+      var wgOf = function (L) {
+        return '<b>' + nf(L.qty, x.unit === 'kg' ? 2 : 0) + '</b><i>' + esc(L.unit) + '</i>' +
+          (L.kind === 'raw' && L.fq > 0.004 && L.cq > 0.004 ? '<em>냉동 ' + nf(L.fq, 2) + ' · 냉장 ' + nf(L.cq, 2) + '</em>' : '');
+      };
+      var mgOf = function (L) {
+        return '<button class="dots" type="button" title="로트 수정" ' +
+          (L.kind === 'raw' ? 'data-act="lotSheet" data-v="' + L.dbid + '"' : (L.id ? 'data-act="fpSheet" data-v="' + L.id + '"' : 'disabled')) +
+          '>···</button>';
+      };
+
+      /* PC — 표 */
+      h += '<div class="lt-pc"><table class="lt"><colgroup><col style="width:172px"><col style="width:auto"><col style="width:112px">' +
+        '<col style="width:92px"><col style="width:152px"><col style="width:132px"><col style="width:34px"></colgroup>' +
+        '<thead><tr><th>보관</th><th>브랜드 / 원산지 · 업체</th><th>로트</th><th>입고일</th><th>소비기한</th><th class="r">잔여</th><th></th></tr></thead><tbody>';
+      lots.forEach(function (L) {
+        h += '<tr><td class="whc">' + whTag(L) + '</td>' +
+          '<td class="br"><div class="brw"><span class="bt">' + esc(String(brandOf(L)).slice(0, 1)) + '</span><div class="btx">' +
+          '<b>' + esc(brandOf(L)) + '</b><em>' + esc(subOf(L)) + '</em></div></div></td>' +
+          '<td class="lot">' + esc(lotNo(L)) + '</td>' +
+          '<td class="dt">' + (L.inD ? String(L.inD).replace(/-/g, '.') : '—') + '</td>' +
+          '<td class="exp"><span class="yy">' + (L.exp ? String(L.exp).replace(/-/g, '.') : '미등록') + '</span>' + (L.exp ? ddday(L.exp) : '') + '</td>' +
+          '<td class="wg">' + wgOf(L) + '</td><td class="mg">' + mgOf(L) + '</td></tr>';
+      });
+      h += '</tbody></table></div>';
+
+      /* 폰 — 카드 한 장에 로트 하나 */
+      h += '<div class="lt-mob">';
+      lots.forEach(function (L) {
+        h += '<div class="lotc"><div class="lc-h"><span class="lc-w">' + whTag(L) + '</span>' +
+          '<span class="lc-kg">' + nf(L.qty, x.unit === 'kg' ? 2 : 0) + '<i>' + esc(L.unit) + '</i></span>' + mgOf(L) + '</div>' +
+          '<div class="lc-n"><span class="bt">' + esc(String(brandOf(L)).slice(0, 1)) + '</span><span class="btx">' +
+          '<b>' + esc(brandOf(L)) + '</b><em>' + esc(subOf(L)) + '</em></span></div>' +
+          '<div class="lc-m"><span class="lt2">' + esc(lotNo(L)) + '</span>' +
+          '<span>' + (L.inD ? '입고 ' + String(L.inD).replace(/-/g, '.') : '입고 —') + '</span>' +
+          '<span>' + (L.exp ? String(L.exp).replace(/-/g, '.') : '기한 미등록') + (L.exp ? ' ' : '') + (L.exp ? ddday(L.exp) : '') + '</span></div>' +
+          (L.kind === 'raw' && L.fq > 0.004 && L.cq > 0.004 ? '<div class="lc-s">냉동 ' + nf(L.fq, 2) + ' · 냉장 ' + nf(L.cq, 2) + '</div>' : '') +
+          '</div>';
+      });
+      h += '</div>';
+    }
+    h += '</section>';
+
+    /* 하단 — 타임라인 + FIFO */
+    h += '<section class="bot"><div class="evs">' + timelineHTML(x) + '</div><div>';
+    h += fifoHTML(x, fifo);
+    h += locsHTML(x);
+    h += '</div></section>';
+
+    return h;
+  }
+
+  function ddday(e) {
+    var d = dd(e);
+    if (d === null) return '';
+    if (d < 0) return '<span class="dd hot">' + Math.abs(d) + '일 경과</span>';
+    if (d <= 7) return '<span class="dd hot">D-' + d + '</span>';
+    if (d <= 30) return '<span class="dd warm">D-' + d + '</span>';
+    return '<span class="dd">D-' + d + '</span>';
+  }
+
+  /* 이 품목의 실제 입출고 이력만 (추측 · 예시 없음) */
+  function timelineHTML(x) {
+    var evs = [], i;
+    if (x.kind === 'raw') {
+      for (i = 0; i < S.ST.logs.length; i++) {
+        var e = S.ST.logs[i];
+        if (e.n !== x.name) continue;
+        var t = e.t === 'in' ? '입고' : (e.t === 'out' ? '출고' : (e.t === 're' ? '재냉동' : '해동'));
+        evs.push({ d: e.d, at: e.at || '', t: t, k: e.k, unit: 'kg',
+          sub: (t === '해동' ? '냉동고 F → 냉장고' : (t === '재냉동' ? '냉장고 → 냉동고 F' : (e.w === 'C' ? '냉장고' : '냉동고 F') +
+            (e.t === 'in' ? ' · ' + (e.v || '') : (e.p ? ' · ' + e.p : '')))),
+          lot: e.lid ? 'L-' + e.lid : (e.b || '') });
+      }
+    } else {
+      for (i = 0; i < S.FP.fpLogs.length; i++) {
+        var g = S.FP.fpLogs[i];
+        if (g.code !== x.code || g.undone) continue;
+        evs.push({ d: g.d, at: g.at || '', t: g.t === 'IN' ? '입고' : '출고', k: g.q, unit: g.unit || x.unit,
+          sub: (g.p || '') + (g.lot ? ' · ' + g.lot : ''), lot: g.lot || '' });
+      }
+    }
+    evs.sort(function (a, b) { return (b.d + (b.at || '')) > (a.d + (a.at || '')) ? 1 : -1; });
+
+    var h = '<div class="sec"><h2>최근 입출고</h2><span class="cnt">' + nf(evs.length) + '</span>' +
+      '<div class="r">이 품목 기준</div></div>';
+    if (!evs.length) {
+      h += '<div class="dempty" style="padding:26px 10px"><b>입출고 기록이 없습니다</b>이 품목으로 입고 · 해동 · 출고를 하면 여기 쌓입니다.</div>';
+      return h;
+    }
+    h += '<div class="tline">';
+    evs.slice(0, 5).forEach(function (v, ix) {
+      var tg = v.t === '입고' ? 'in' : (v.t === '출고' ? 'out' : 'th');
+      var nd = v.t === '입고' ? '' : (v.t === '출고' ? ' out' : ' th');
+      h += '<div class="ev"><div class="ed">' + (ix === 0 ? '최근' : A.dShort(v.d)) + '</div>' +
+        '<div class="eline"><span class="nd' + nd + '"></span></div>' +
+        '<div class="eb"><div class="e1"><span class="tg ' + tg + '">' + esc(v.t) + '</span>' +
+        '<b>' + esc(x.name) + '</b><span class="kgm">' + qty(v.k, v.unit === 'kg' ? '' : '') + (v.unit === 'kg' ? ' kg' : ' ' + v.unit) + '</span></div>' +
+        '<div class="e2">' + esc(v.sub) + '</div></div>' +
+        '<div class="eln">' + esc(v.lot || '') + '</div></div>';
+    });
+    h += '</div>';
+    h += '<div class="evfoot" data-act="histItem">전체 입출고 내역 보기 <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.4 6h7.2M6.6 2.8 9.8 6l-3.2 3.2"/></svg></div>';
+    return h;
+  }
+
+  function fifoHTML(x, fifo) {
+    if (!fifo) {
+      return '<div class="sec"><h2>먼저 출고할 로트</h2><div class="r">선입선출</div></div>' +
+        '<div class="fifo"><div class="fhd"><b>출고할 로트 없음</b></div>' +
+        '<div class="fnote" style="margin-top:8px">재고가 있는 로트가 없습니다. [입고]로 먼저 넣어 주세요.</div></div>';
+    }
+    var d = dd(fifo.exp);
+    var dTxt = d === null ? '기한 미등록' : (d < 0 ? Math.abs(d) + '일 경과' : 'D-' + d);
+    return '<div class="sec"><h2>먼저 출고할 로트</h2><div class="r">선입선출</div></div>' +
+      '<div class="fifo"><div class="fhd">' +
+      '<svg class="fi" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14V2.6M4 3.1h7.4l-1.5 2.6 1.5 2.6H4"/></svg>' +
+      '<b>가장 오래 보관 중</b><span class="dday">' + esc(dTxt) + '</span></div>' +
+      '<div class="flot">' + esc(lotNo(fifo)) + '</div>' +
+      '<div class="fmeta">' + esc([fifo.brand || fifo.vendor || '—', fifo.inD ? '입고 ' + String(fifo.inD).replace(/-/g, '.') : '',
+        fifo.kind === 'raw' ? (fifo.cq > 0.004 && fifo.fq <= 0.004 ? '냉장고' : '냉동고 F') : (x.unit + ' 재고')].filter(Boolean).join(' · ')) + '</div>' +
+      '<div class="frow2"><em>잔여</em><b>' + nf(fifo.qty, x.unit === 'kg' ? 2 : 0) + '</b><i>' + esc(x.unit) + '</i></div>' +
+      '<button class="fgo" type="button" data-act="fifoOut" data-kind="' + (fifo.kind === 'raw' ? 'raw' : 'fp') + '" data-v="' + (fifo.kind === 'raw' ? fifo.dbid : fifo.id) + '">이 로트로 출고</button>' +
+      '<div class="fnote">입고일이 가장 빠른 로트입니다. 먼저 출고하면 소비기한 손실을 줄일 수 있습니다.</div></div>';
+  }
+
+  function locsHTML(x) {
+    var keys = Object.keys(x.whs);
+    if (!keys.length) return '';
+    var max = 0;
+    keys.forEach(function (k) { max = Math.max(max, x.whs[k]); });
+    var h = '<div class="locs"><div class="loch">' + (x.kind === 'raw' ? '보관 위치' : '업체별') +
+      '<span>' + x.places + '곳 · ' + x.lots.length + '로트</span></div>';
+    keys.sort(function (a, b) { return x.whs[b] - x.whs[a]; }).forEach(function (k) {
+      var q = 0, n = 0;
+      x.lots.forEach(function (L) {
+        if (L.kind === 'raw') {
+          if (k === '냉동' && L.fq > 0.004) { q += L.fq; n++; }
+          if (k === '냉장' && L.cq > 0.004) { q += L.cq; n++; }
+        } else if ((L.vendor || '기타') === k) { q += L.qty; n++; }
+      });
+      var w = max ? Math.max(4, Math.round(x.whs[k] / max * 100)) : 0;
+      var cls = k === '냉동' ? 'f' : (k === '냉장' ? 'c' : 'f');
+      var tp = k === '냉동' ? '-18℃' : (k === '냉장' ? '+4℃' : '');
+      h += '<div class="loc"><span class="nm">' + esc(k) + '</span><span class="tp">' + tp + '</span>' +
+        '<span class="tr"><span class="' + cls + '" style="width:' + w + '%"></span></span>' +
+        '<b>' + nf(q, x.unit === 'kg' ? 2 : 0) + '</b><span class="lc">' + n + '로트</span></div>';
+    });
+    return h + '</div>';
+  }
+
+  /* ----- 재고 화면 동작 ----- */
+  var MSORT = { q: 'n', n: 'e', e: 'i', i: 'q' };
+  A.act('stkPick', function (v) {
+    var f = F();
+    var el = document.querySelector('.ws .ilist');
+    f._sc = el ? el.scrollTop : 0;
+    f.sel = v;
+    f.mdet = A.isMobile();
+    A.render();
+  });
+  A.act('stkBack', function () {
+    F().mdet = false;
+    A.render();
+    try { window.scrollTo(0, F()._sc || 0); } catch (e) { }
+  });
+  A.act('stkQuick', function (v) {
+    var f = F();
+    f.quick = (f.quick === v) ? '' : v;
+    f.sel = '';
+    A.render();
+  });
+  A.act('stkMore', function () { var f = F(); f.limit = (f.limit || 120) + 200; A.render(); });
+  A.act('stkMsort', function () {
+    var f = F();
+    f.msort = MSORT[f.msort || 'q'] || 'q';
+    A.render();
+  });
+  A.act('stkWh', function (v) { var f = F(); f.wh = v; A.render(); });
+  A.act('stkZero', function (v) { var f = F(); f.zero = !f.zero; A.render(); });
+  A.act('stkSrc', function (v) { var f = F(); f.src = v; A.render(); });
+
+  /* 품목 상세의 세 버튼 — 그 품목이 채워진 채로 기존 입력 팝업을 연다 */
+  function currentItem() {
+    var list = buildItems(), f = F();
+    var key = f.cur || f.sel;
+    for (var i = 0; i < list.length; i++) if (list[i].key === key) return list[i];
+    return null;
+  }
+  function fifoOf(x, frozenOnly) {
+    var best = null;
+    x.lots.forEach(function (L) {
+      if (L.qty <= 0.004) return;
+      if (frozenOnly && (L.kind !== 'raw' || L.fq <= 0.004)) return;
+      if (!best) { best = L; return; }
+      var ai = L.inD || '9999-99-99', bi = best.inD || '9999-99-99';
+      if (ai < bi) best = L;
+    });
+    return best;
+  }
+  A.act('docIn', function () {
+    var x = currentItem(); if (!x) return;
+    A.openIn({ kind: x.grp === 'raw' ? 'raw' : 'fg', name: x.name, code: x.code || '', meat: x.meat || '' });
+  });
+  A.act('docOut', function () {
+    var x = currentItem(); if (!x) return;
+    var L = fifoOf(x, false);
+    if (!L) { A.toast('재고가 있는 로트가 없습니다.', 'err'); return; }
+    if (x.grp === 'raw') A.openOutSheet('raw', L.dbid);
+    else if (L.id) A.openOutSheet('fp', L.id);
+    else A.openOutSheet(null, null);
+  });
+  A.act('docThaw', function () {
+    var x = currentItem(); if (!x) return;
+    var L = fifoOf(x, true);
+    if (!L) { A.toast('냉동고에 있는 로트가 없습니다.', 'err'); return; }
+    A.openThaw({ lotId: L.dbid });
+  });
+  A.act('fifoOut', function (v, el) {
+    var kind = el ? el.getAttribute('data-kind') : 'raw';
+    if (kind === 'raw') A.openOutSheet('raw', Number(v));
+    else A.openOutSheet('fp', Number(v));
+  });
+  A.act('histItem', function () {
+    var x = currentItem(); if (!x) return;
+    S.hist = S.hist || { kind: 'all', cat: 'all', q: '', from: '', to: '' };
+    S.hist.kind = 'all'; S.hist.q = x.name; S.hist.from = ''; S.hist.to = ''; S.hist.preset = 'all';
+    A.go('history', x.grp);
+  });
+
+  A.VIEWS['stock:bind'] = function (host) {
+    var f = F();
+    var q = host.querySelector('#stkQ');
+    if (q) {
+      q.addEventListener('input', function () {
+        f.q = q.value; clearTimeout(q._t);
+        q._t = setTimeout(function () {
+          A.render();
+          var n = document.getElementById('stkQ');
+          if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+        }, 260);
+      });
+    }
+    var sc = host.querySelector('.ilist');
+    if (sc && f._sc) sc.scrollTop = f._sc;
+  };
+
+  /* ==========================================================================
+     ③ 오늘 현황 — 히어로(전체 창고 요약 · 냉동/냉장 비중) + 기존 대시보드
+     ========================================================================== */
+  var baseDash = A.VIEWS.dash;
+  function heroHTML() {
+    var t = A.today();
+    var rawQ = 0, rawF = 0, rawC = 0, rawLots = 0, fgItems = 0;
+    S.ST.lots.forEach(function (l) {
+      var q = Number(l.fq || 0) + Number(l.cq || 0);
+      if (q <= 0.004) return;
+      rawQ += q; rawF += Number(l.fq || 0); rawC += Number(l.cq || 0); rawLots++;
+    });
+    S.FP.fps.forEach(function (p) { if (Number(p.stock || 0) > 0.0005) fgItems++; });
+    var cin = 0, cout = 0;
+    S.ST.logs.forEach(function (e) { if (e.d !== t) return; if (e.t === 'in') cin++; else if (e.t !== 'thaw' && e.t !== 're') cout++; });
+    S.FP.fpLogs.forEach(function (g) { if (g.d !== t || g.undone) return; if (g.t === 'IN') cin++; else cout++; });
+    var alerts = [];
+    try { alerts = A.expiryAlerts() || []; } catch (e) { }
+    var over = alerts.filter(function (a) { return a.d !== null && a.d < 0; }).length;
+    var d7 = alerts.filter(function (a) { return a.d !== null && a.d >= 0 && a.d <= 7; }).length;
+    var fp = rawQ > 0 ? Math.round(rawF / rawQ * 1000) / 10 : 0;
+    var cp = rawQ > 0 ? Math.round(1000 - fp * 10) / 10 : 0;
+    var wd = ['일', '월', '화', '수', '목', '금', '토'][new Date().getDay()];
+
+    var h = '<div class="dh34"><div class="hl">';
+    h += '<div class="hd"><span class="dot"></span>' + esc(A.dFull(t)) + ' (' + wd + ') 기준</div>';
+    h += '<h1>오늘 현황</h1>';
+    h += '<div class="hsub">전체 창고 ' + nf(rawLots) + '로트 · 품목 ' + nf(S.ST.lots.length ? buildItems().length : fgItems) + '개를 한 화면에</div>';
+    h += '</div><div class="hright">';
+    h += '<div class="hstat"><em>원료육 재고</em><b>' + nf(rawQ, 2) + '<small>kg</small></b><i>' + nf(rawLots) + '로트</i></div>';
+    h += '<div class="hstat"><em>완제품·부자재 품목</em><b>' + nf(fgItems) + '<small>개</small></b><i>재고 있음</i></div>';
+    h += '<div class="hstat"><em>오늘 입출고</em><b>' + nf(cin + cout) + '<small>건</small></b><i>입고 ' + cin + ' · 출고 ' + cout + '</i></div>';
+    h += '<div class="hstat"><em>소비기한 경보</em><b>' + nf(over + d7) + '<small>로트</small></b><i>' + (over ? '경과 ' + over + ' · ' : '') + 'D-7 ' + d7 + '</i></div>';
+    h += '</div>';
+    if (rawQ > 0) {
+      h += '<div class="hbar"><div class="lg"><span class="sw f"></span>냉동 <b>' + nf(rawF, 2) + ' kg</b><i>' + fp + '%</i>' +
+        '<span class="sp"></span>냉장 <b>' + nf(rawC, 2) + ' kg</b><i>' + cp + '%</i></div>' +
+        '<div class="trk"><span class="f" style="width:' + fp + '%"></span><span class="c" style="width:' + cp + '%"></span></div></div>';
+    }
+    h += '</div>';
+    return h;
+  }
+  A.VIEWS.dash = function (q) {
+    var body = '';
+    try { body = baseDash ? baseDash(q) : ''; } catch (e) { console.error(e); }
+    return heroHTML() + body;
+  };
+
+  /* ==========================================================================
+     ④ 품목·거래처 — 상단 서브탭 (품목 · 거래처 · 설정 · 변경이력)
+     ========================================================================== */
+  var baseManage = A.VIEWS.manage, baseSettings = A.VIEWS.settings;
+  function subtabs(active) {
+    var tabs = [
+      ['items', '품목', 'manage', 'items'],
+      ['partners', '거래처', 'manage', 'partners'],
+      ['settings', '설정', 'settings', ''],
+      ['audit', '변경이력', 'manage', 'audit']
+    ];
+    return '<div class="subtabs">' + tabs.map(function (t) {
+      return '<button class="stab' + (active === t[0] ? ' on' : '') + '" type="button" data-go="' + t[2] + '"' +
+        (t[3] ? ' data-arg="' + t[3] + '"' : '') + '>' + t[1] + '</button>';
+    }).join('') + '<span class="stitle">' + esc(S.user.email || '') + '</span></div>';
+  }
+  A.VIEWS.manage = function (q) {
+    var tab = (q === 'partners' || q === 'audit') ? q : 'items';
+    return subtabs(tab) + ((baseManage && baseManage(q)) || '');
+  };
+  A.VIEWS.settings = function () {
+    return subtabs('settings') + ((baseSettings && baseSettings()) || '');
+  };
+
+  /* ==========================================================================
+     ⑤ 상단 셸 동작 — 빠른 입력 · ⌘K 검색 · 알림 · 사용자
+     ========================================================================== */
+  function popHost() { return $('popHost'); }
+  function popClose() { var p = popHost(); if (p) { p.hidden = true; p.innerHTML = ''; } }
+  function popOpen(html, cls) {
+    var p = popHost(); if (!p) return;
+    p.className = 'hpop' + (cls ? ' ' + cls : '');
+    p.innerHTML = html;
+    p.hidden = false;
+  }
+  function popIsOpen() { var p = popHost(); return p && !p.hidden; }
+
+  A.act('popClose', function () { popClose(); });
+
+  function quickMenu() {
+    var rows = [
+      ['in', '입고', '사는 물건을 창고로', 'in', '누르면 입고 등록'],
+      ['thaw', '해동·이동', '냉동 ↔ 냉장', 'thermo', '원료육 로트'],
+      ['out', '출고', '판매 · 현장 · 택배', 'out', '재고에서 빼기']
+    ];
+    return '<div class="hp-h">빠른 입력<button class="x" data-act="popClose" style="margin-left:auto;color:#93A1B5">✕</button></div>' +
+      rows.map(function (r) {
+        return '<button class="hp-r" type="button" data-act="quickGo" data-v="' + r[0] + '">' +
+          '<span class="ic ' + (r[0] === 'thaw' ? 'th' : (r[0] === 'out' ? 'ou' : '')) + '">' + ic(r[3]) + '</span>' +
+          '<span class="tx">' + r[1] + '<span>' + r[2] + '</span></span>' +
+          '<span class="r">' + r[4] + '</span></button>';
+      }).join('');
+  }
+  A.act('quickGo', function (v) {
+    popClose();
+    if (v === 'in') A.openIn();
+    else if (v === 'thaw') A.openThaw();
+    else A.openOutSheet(null, null);
+  });
+
+  function alertRows() {
+    var list = [];
+    try { list = A.expiryAlerts() || []; } catch (e) { }
+    if (!list.length) {
+      return '<div class="hp-h">알림</div><div class="hp-e"><b>알릴 것이 없습니다</b>소비기한이 30일 안으로 닥치는 로트가 없습니다.</div>';
+    }
+    list.sort(function (a, b) { return (a.d === null ? 9999 : a.d) - (b.d === null ? 9999 : b.d); });
+    return '<div class="hp-h">소비기한 알림 · ' + list.length + '건</div><div class="hp-list">' +
+      list.slice(0, 8).map(function (a) {
+        var t = a.d === null ? '미등록' : (a.d < 0 ? Math.abs(a.d) + '일 경과' : 'D-' + a.d);
+        return '<button class="hp-r" type="button" data-act="goExpiry">' +
+          '<span class="ic ' + (a.d !== null && a.d <= 7 ? 'ou' : 'nv') + '">' + ic('clock') + '</span>' +
+          '<span class="tx">' + esc(a.n) + '<span>' + esc(a.unit === 'kg' ? kgv(a.q) : qty(a.q, a.unit)) + '</span></span>' +
+          '<span class="r">' + esc(t) + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="hp-sep"></div><button class="hp-r" type="button" data-act="goExpiry"><span class="ic nv">' + ic('arrow') + '</span>소비기한 임박 전체 보기</button>';
+  }
+  A.act('goExpiry', function () { popClose(); A.go('expiry', 'all'); });
+
+  function userMenu() {
+    return '<div class="hp-h">내 계정</div>' +
+      '<div style="padding:2px 9px 9px"><div style="font-size:13px;font-weight:800;color:#16233A">' + esc(S.user.name || '사용자') + '</div>' +
+      '<div style="font-size:10.5px;color:#93A1B5;margin-top:2px">' + esc(S.user.email || '') + '</div></div>' +
+      '<div class="hp-sep"></div>' +
+      '<button class="hp-r" type="button" data-act="goManage"><span class="ic nv">' + ic('tag') + '</span><span class="tx">품목·거래처</span></button>' +
+      '<button class="hp-r" type="button" data-act="goSettings"><span class="ic nv">' + ic('gear') + '</span><span class="tx">설정 · 이력</span></button>' +
+      '<button class="hp-r" type="button" data-act="goExcel"><span class="ic nv">' + ic('xls') + '</span><span class="tx">엑셀 (일괄 · 내보내기)</span></button>' +
+      '<button class="hp-r" type="button" data-act="reload"><span class="ic nv">' + ic('refresh') + '</span><span class="tx">서버에서 다시 불러오기</span></button>' +
+      '<div class="hp-sep"></div>' +
+      '<button class="hp-r" type="button" data-act="logout"><span class="ic nv">' + ic('out') + '</span><span class="tx">로그아웃</span></button>';
+  }
+  A.act('goManage', function () { popClose(); A.go('manage', 'items'); });
+  A.act('goSettings', function () { popClose(); A.go('settings'); });
+  A.act('goExcel', function () { popClose(); A.go('excel', 'import'); });
+
+  /* ⌘K 빠른 검색 — 품목 · 로트 · 거래처 */
+  function searchHTML(q) {
+    var items = buildItems(), hits = [];
+    var needle = String(q || '').trim().toLowerCase();
+    items.forEach(function (x) {
+      if (hits.length >= 12) return;
+      var hay = x.name + ' ' + (x.code || '') + ' ' + x.lots.map(function (L) {
+        return (L.brand || '') + ' ' + (L.origin || '') + ' ' + (L.vendor || '') + ' ' + (L.lot || '');
+      }).join(' ');
+      if (!needle || hay.toLowerCase().indexOf(needle) >= 0) hits.push(x);
+    });
+    var huts = [];
+    try {
+      (ERP.partnerList() || []).forEach(function (p) {
+        if (huts.length >= 4 || p.off) return;
+        if (!needle) return;
+        if (String(p.n || '').toLowerCase().indexOf(needle) < 0 && String(p.a || '').toLowerCase().indexOf(needle) < 0) return;
+        huts.push(p);
+      });
+    } catch (e) { }
+    var h = '<div style="padding:4px 4px 2px"><div class="ab-search" style="width:100%;background:#F4F7FB;border-color:#E4E9F1">' +
+      '<svg viewBox="0 0 16 16" fill="none" stroke="#93A1B5" stroke-width="1.7"><circle cx="7" cy="7" r="4.3"/><path d="M10.3 10.3 14 14" stroke-linecap="round"/></svg>' +
+      '<input type="text" id="popQ" value="' + esc(q || '') + '" placeholder="품목 · 로트 · 브랜드 · 업체" autocomplete="off" style="color:#16233A">' +
+      '<kbd style="color:#93A1B5;border-color:#DDE4EE;background:#fff">ESC</kbd></div></div>';
+    h += '<div id="popRes"><div class="hp-h" style="border:0;margin:2px 0 0">' + (needle ? '검색 결과 ' + hits.length + '개' : '품목 ' + hits.length + '개') + '</div>';
+    if (!hits.length) h += '<div class="hp-e"><b>찾는 품목이 없습니다</b>품명 · 코드 · 브랜드 · 업체로 다시 찾아보세요.</div>';
+    else {
+      h += '<div class="hp-list">' + hits.map(function (x) {
+        var cls = x.grp === 'raw' ? (MEAT_CLS[x.meat] || '') : '';
+        var ch = x.grp === 'raw' ? (MEAT_CH[x.meat] || '육') : (x.grp === 'fg' ? '완' : (x.grp === 'mat' ? '재' : '자'));
+        return '<button class="hp-it" type="button" data-act="popPick" data-v="' + esc(x.key) + '" data-grp="' + x.grp + '">' +
+          '<span class="bd ' + cls + '">' + ch + '</span>' +
+          '<span class="nm"><b>' + esc(x.name) + '</b><em>' + esc([x.code, x.lots.length + '로트', GRP_SHORT[x.grp]].filter(Boolean).join(' · ')) + '</em></span>' +
+          '<span class="kg">' + nf(x.qty, x.unit === 'kg' ? 2 : 0) + '<span style="font-size:9px;color:#93A1B5;font-weight:600"> ' + esc(x.unit) + '</span></span></button>';
+      }).join('') + '</div>';
+    }
+    if (huts.length) {
+      h += '<div class="hp-h" style="margin-top:4px">거래처</div>' + huts.map(function (p) {
+        return '<button class="hp-it" type="button" data-act="popPartner"><span class="bd">' + esc(String(p.n || '거').slice(0, 1)) + '</span>' +
+          '<span class="nm"><b>' + esc(p.n || p.a) + '</b><em>거래처</em></span></button>';
+      }).join('');
+    }
+    return h + '</div>';
+  }
+  A.act('popPick', function (v, el) {
+    var grp = el ? el.getAttribute('data-grp') : 'raw';
+    popClose();
+    var f = F();
+    f.sel = v; f.q = ''; f.quick = ''; f.fl = []; f.mdet = A.isMobile();
+    A.go('stock', grp || 'raw');
+  });
+  A.act('popPartner', function () { popClose(); A.go('manage', 'partners'); });
+
+  function bindPopSearch(host) {
+    var q = host.querySelector('#popQ');
+    if (!q) return;
+    q.focus();
+    var all = q.value;
+    q.setSelectionRange(all.length, all.length);
+    q.addEventListener('input', function () {
+      var box = host.querySelector('#popRes');
+      var tmp = document.createElement('div');
+      tmp.innerHTML = searchHTML(q.value);
+      var fresh = tmp.querySelector('#popRes');
+      if (box && fresh) box.replaceWith(fresh);
+    });
+    q.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { popClose(); }
+      if (e.key === 'Enter') {
+        var v = q.value.trim();
+        if (!v) return;
+        popClose();
+        var f = F();
+        f.q = v; f.sel = ''; f.mdet = false;
+        A.go('stock', 'all');
+      }
+    });
+  }
+
+  /* 상단 요소 연결 */
+  function fixHeader() {
+    var quick = $('btnQuick');
+    if (quick && !quick._v34) {
+      quick._v34 = 1;
+      quick.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (popIsOpen() && popHost().getAttribute('data-k') === 'quick') { popClose(); return; }
+        popHost().setAttribute('data-k', 'quick');
+        popOpen(quickMenu());
+      });
+    }
+    var bell = $('btnBell');
+    if (bell && !bell._v34) {
+      bell._v34 = 1;
+      bell.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (popIsOpen() && popHost().getAttribute('data-k') === 'bell') { popClose(); return; }
+        popHost().setAttribute('data-k', 'bell');
+        popOpen(alertRows(), 'wide');
+      });
+    }
+    var usr = $('btnUser');
+    if (usr && !usr._v34) {
+      usr._v34 = 1;
+      usr.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (popIsOpen() && popHost().getAttribute('data-k') === 'user') { popClose(); return; }
+        popHost().setAttribute('data-k', 'user');
+        popOpen(userMenu());
+      });
+    }
+    var sbox = document.querySelector('.ab-search');
+    if (sbox && !sbox._v34) {
+      sbox._v34 = 1;
+      sbox.addEventListener('click', function (e) {
+        if (A.isMobile()) {
+          e.preventDefault();
+          popHost().setAttribute('data-k', 'search');
+          popOpen(searchHTML(''), 'wide');
+          bindPopSearch(popHost());
+        }
+      });
+      var inp = $('abSearch');
+      if (inp) {
+        inp.addEventListener('focus', function () {
+          if (popIsOpen() && popHost().getAttribute('data-k') === 'search') { bindPopSearch(popHost()); return; }
+          popHost().setAttribute('data-k', 'search');
+          popOpen(searchHTML(inp.value), 'wide');
+          bindPopSearch(popHost());
+        });
+      }
+    }
+    var mm = $('mMenu');
+    if (mm && !mm._v34) {
+      mm._v34 = 1;
+      mm.addEventListener('click', function (e) {
+        e.stopPropagation();
+        document.body.classList.remove('drawer');   /* ui.js 의 옛 서랍 상태를 지운다 */
+        moreSheet();
+      });
+    }
+    if (!document._v34Out) {
+      document._v34Out = 1;
+      document.addEventListener('click', function (e) {
+        if (!popIsOpen()) return;
+        if (e.target.closest && (e.target.closest('#popHost') || e.target.closest('.ab-search') ||
+          e.target.closest('#btnQuick') || e.target.closest('#btnBell') || e.target.closest('#btnUser'))) return;
+        popClose();
+      });
+      document.addEventListener('keydown', function (e) {
+        if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'k') {
+          e.preventDefault();
+          var inp = $('abSearch');
+          if (A.isMobile() || !inp) {
+            popHost().setAttribute('data-k', 'search');
+            popOpen(searchHTML(''), 'wide');
+            bindPopSearch(popHost());
+          } else {
+            inp.focus();
+          }
+        }
+        if (e.key === 'Escape') popClose();
+      });
+    }
+  }
+
+  /* 폰 「더보기」 — 시트 */
+  function moreSheet() {
+    var body = '';
+    [['manage', 'items', '품목·거래처', '마스터 · 변경이력', 'tag'],
+      ['settings', '', '설정 · 이력', '메뉴 · 화면 · 열 · 계정', 'gear'],
+      ['excel', 'import', '엑셀', '일괄 입고 · 내보내기', 'xls']].forEach(function (r) {
+      body += '<button class="hp-r" type="button" data-act="sheetGo" data-go="' + r[0] + '" data-arg="' + r[1] + '" style="padding:12px 6px">' +
+        '<span class="ic">' + ic(r[4]) + '</span><span class="tx" style="font-size:13.5px">' + r[2] + '<span>' + r[3] + '</span></span>' +
+        '<span class="r" style="font-size:15px">›</span></button>';
+    });
+    body += '<div class="hp-sep"></div>' +
+      '<button class="hp-r" type="button" data-act="reload" style="padding:12px 6px"><span class="ic nv">' + ic('refresh') + '</span><span class="tx" style="font-size:13.5px">서버에서 다시 불러오기</span></button>' +
+      '<button class="hp-r" type="button" data-act="logout" style="padding:12px 6px"><span class="ic nv">' + ic('out') + '</span><span class="tx" style="font-size:13.5px">로그아웃</span></button>' +
+      '<div style="padding:10px 8px 4px;font-size:10.5px;color:#93A1B5;line-height:1.5">미르스타푸드 ERP v3.4 · ' +
+      esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</div>';
+    A.openSheet({
+      title: '더보기', sub: '품목·거래처 · 설정 · 엑셀', body: body,
+      footer: '<button class="btn ghost" data-x="cancel">닫기</button>',
+      mount: function (box, sh) {
+        box.querySelector('[data-x="cancel"]').onclick = sh.close;
+        box.querySelectorAll('[data-go]').forEach(function (b) {
+          b.addEventListener('click', function () { sh.close(); });
+        });
+        box.querySelectorAll('[data-act]').forEach(function (b) {
+          b.addEventListener('click', function () { sh.close(); });
+        });
+      }
+    });
+  }
+
+  /* 위 탭 활성 · 본문 화면 표시 */
+  function updateTop() {
+    var v = S.view, q = S.q[v] || '';
+    document.body.setAttribute('data-view', v);
+    var on = v === 'dash' ? 'dash' : ((v === 'stock' || v === 'expiry') ? 'stock' :
+      (v === 'history' ? 'history' : ((v === 'manage' || v === 'settings' || v === 'excel' || v === 'more' || v === 'input') ? 'manage' : '')));
+    var nav = $('topNav');
+    if (nav) nav.querySelectorAll('.titem').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-top') === on);
+    });
+    try {
+      var n = A.expiryAlerts ? A.expiryAlerts().length : 0;
+      var dot = $('bellDot'); if (dot) dot.hidden = !n;
+      var nd = $('navDot'); if (nd) nd.style.display = n ? '' : 'none';
+    } catch (e) { }
+  }
+
+  /* 옛 해시 경로 — 대시보드 / 재고로 안전하게 */
+  var LEGACY = { raw: ['stock', 'raw'], fp: ['stock', 'fg'], fg: ['stock', 'fg'], mat: ['stock', 'mat'],
+    sub: ['stock', 'sub'], lot: ['stock', 'raw'], lots: ['stock', 'raw'], stock: ['stock', 'raw'],
+    io: ['history', ''], input: ['history', ''], history: ['history', ''], expiry: ['expiry', 'all'],
+    items: ['manage', 'items'], partners: ['manage', 'partners'], settings: ['settings', ''],
+    excel: ['excel', 'import'], more: ['more', ''], dash: ['dash', ''] };
+  A.legacyRoute = function () {
+    var h = String(location.hash || '').replace(/^#\/?/, '');
+    if (!h) return;
+    var seg = h.split('/').slice(0, 2);
+    if (h.indexOf('/') === 0) return;   /* 이미 새 형식(#/view/arg) */
+    var m = LEGACY[seg[0]];
+    if (!m) { A.go('dash', ''); return; }
+    var arg = seg[1] && LEGACY[seg[1]] ? LEGACY[seg[1]][1] : m[1];
+    A.go(m[0], arg || '');
+  };
+
+  /* ⑥ 부팅 — 화면이 그려질 때마다 상단 상태를 맞춘다 */
+  var obs = new MutationObserver(function () { updateTop(); });
+  function init() {
+    fixHeader();
+    updateTop();
+    var t = $('pageTitle');
+    if (t) obs.observe(t, { childList: true, characterData: true, subtree: true });
+    /* 로그인 뒤 첫 렌더에도 한 번 더 */
+    setTimeout(function () {
+      fixHeader(); updateTop();
+      if (A.S.booted) { try { A.legacyRoute(); } catch (e) { } }
+    }, 600);
+    setTimeout(function () { fixHeader(); updateTop(); }, 1800);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

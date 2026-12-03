@@ -1340,4 +1340,11 @@
       runXlsSave(rows, i + 1, done);
     });
   }
+
+  /* v3.4 — 재고 상세 · 빠른 입력에서 같은 팝업을 품목·로트가 채워진 채로 연다.
+     (여는 함수만 밖으로 내보낸다. 저장 로직·DB 규칙은 그대로다) */
+  A.openIn = openInSheet;
+  A.openThaw = openThawSheet;
+  A.openOut = openOutSheet;
+  A.openOutSheet = outSheet;   /* 화면 이동 없이 바로 출고 팝업 (null, null) */
 })();

@@ -88,7 +88,8 @@
 
     var h = '<div class="toolbar">' +
       '<button class="btn sm primary" type="button" data-act="io" data-v="in">＋ 입고</button>' +
-      (F.cat === 'raw' ? '<button class="btn sm" type="button" data-act="io" data-v="thaw">＋ 해동 · 이동</button>' : '') +
+      /* v3.4 — 분류와 상관없이 네 버튼을 늘 보이게. 해동·이동은 냉동 원료육 로트만 고르게 된다 */
+      '<button class="btn sm" type="button" data-act="io" data-v="thaw">＋ 해동 · 이동</button>' +
       '<button class="btn sm" type="button" data-act="io" data-v="out">＋ 출고</button>' +
       '<button class="btn sm ghost" type="button" data-go="excel">엑셀</button>' +
       '<div class="spacer"></div>' +
