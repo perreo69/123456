@@ -154,6 +154,7 @@
     });
 
     var list = inTab.filter(function (x) {
+      if (!f.zero && x.kind !== 'raw' && x.qty <= 0.0005) return false;
       if (f.quick === 'F' && x.frozen <= 0.004) return false;
       if (f.quick === 'C' && x.chilled <= 0.004) return false;
       if (f.quick === 'exp') { var d = dd(x.minExp); if (d === null || d > 30) return false; }
@@ -263,6 +264,7 @@
     h += '</ul>';
     h += '<div class="asf"><span class="gd"></span>실시간 동기화 ' +
       (S.loadedAt ? p2(new Date(S.loadedAt).getHours()) + ':' + p2(new Date(S.loadedAt).getMinutes()) : '—') +
+      '<button class="zt' + (f.zero ? ' on' : '') + '" type="button" data-act="stkZero">재고 0 포함</button>' +
       '<span class="v">' + nf(all.reduce(function (a, x) { return a + x.lots.length; }, 0)) + '로트</span></div>';
     h += '</aside>';
 
@@ -624,10 +626,12 @@
     var h = '<div class="dh34"><div class="hl">';
     h += '<div class="hd"><span class="dot"></span>' + esc(A.dFull(t)) + ' (' + wd + ') 기준</div>';
     h += '<h1>오늘 현황</h1>';
-    h += '<div class="hsub">전체 창고 ' + nf(rawLots) + '로트 · 품목 ' + nf(S.ST.lots.length ? buildItems().length : fgItems) + '개를 한 화면에</div>';
+    var liveItems = 0;
+    try { liveItems = buildItems().filter(function (x) { return x.qty > 0.0005; }).length; } catch (e) { }
+    h += '<div class="hsub">전체 창고 ' + nf(rawLots) + '로트 · 재고 있는 품목 ' + nf(liveItems) + '개를 한 화면에</div>';
     h += '</div><div class="hright">';
     h += '<div class="hstat"><em>원료육 재고</em><b>' + nf(rawQ, 2) + '<small>kg</small></b><i>' + nf(rawLots) + '로트</i></div>';
-    h += '<div class="hstat"><em>완제품·부자재 품목</em><b>' + nf(fgItems) + '<small>개</small></b><i>재고 있음</i></div>';
+    h += '<div class="hstat"><em>완제품·부자재</em><b>' + nf(fgItems) + '<small>개</small></b><i>등록 ' + nf(S.FP.fps.length) + '개</i></div>';
     h += '<div class="hstat"><em>오늘 입출고</em><b>' + nf(cin + cout) + '<small>건</small></b><i>입고 ' + cin + ' · 출고 ' + cout + '</i></div>';
     h += '<div class="hstat"><em>소비기한 경보</em><b>' + nf(over + d7) + '<small>로트</small></b><i>' + (over ? '경과 ' + over + ' · ' : '') + 'D-7 ' + d7 + '</i></div>';
     h += '</div>';

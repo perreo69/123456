@@ -528,6 +528,10 @@ textarea.inp{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-h
   border-top:1px solid #E7EDF5;margin-top:4px;letter-spacing:-.005em;flex:0 0 auto}
 .ws .asf .gd{width:5px;height:5px;border-radius:50%;background:#12B76A;box-shadow:0 0 0 3px rgba(18,183,106,.14)}
 .ws .asf .v{margin-left:auto;font-weight:700;color:#7B8AA1;font-variant-numeric:tabular-nums}
+.ws .asf .zt{height:20px;padding:0 7px;border-radius:6px;border:1px solid #E1E8F1;background:#fff;
+  font-size:9px;font-weight:700;color:#8A98AD;letter-spacing:-.01em;white-space:nowrap}
+.ws .asf .zt:hover{border-color:#C3D3E6;color:#54647D}
+.ws .asf .zt.on{background:var(--blue-soft);border-color:#BBD3F7;color:var(--blue-ink);font-weight:800}
 
 /* 우측 문서 */
 .ws .doc{flex:1;min-width:0;background:#fff;display:flex;flex-direction:column;min-height:0;
