@@ -245,6 +245,21 @@ def main():
         page.click('.fclear')
         page.wait_for_timeout(500)
 
+        # ---- 소비기한 임박
+        print('-- 소비기한 임박 --')
+        page.click(".mod:has-text('원료육') .mi:has-text('재고')")
+        page.wait_for_timeout(700)
+        page.click('.vtab:has-text("소비기한 임박")')
+        page.wait_for_timeout(900)
+        check(page.query_selector('.fbtn') is not None, '소비기한 임박에도 [필터]')
+        page.click('.fbtn')
+        page.wait_for_timeout(500)
+        quick = page.eval_on_selector_all('.sheet .fquick .fq', 'els => els.map(e => e.innerText.trim())')
+        check(quick == ['품명', '분류', '보관창고', '업체', '상태'], '소비기한 항목 5개', quick)
+        page.keyboard.press('Escape')
+        page.wait_for_timeout(300)
+        check(over(page) == 0, '1440 소비기한 넘침 0', over(page))
+
         # ---- E. 넘침
         print('-- 넘침 --')
         check(over(page) == 0, '1440 거래처 넘침 0', over(page))

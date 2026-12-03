@@ -392,6 +392,29 @@ def pc_g(page):
     page.wait_for_timeout(400)
 
 
+# ------------------------------------------------------------------ H
+def pc_h(page):
+    print('== H. 소비기한 임박의 검색 조건 =================')
+    page.click(".mod:has-text('원료육') .mi:has-text('재고')")
+    page.wait_for_timeout(600)
+    page.click('.vtab:has-text("소비기한 임박")')
+    page.wait_for_timeout(700)
+    chk(page.query_selector('.fbtn') is not None, '소비기한 임박에도 [필터]')
+    page.click('.fbtn')
+    page.wait_for_timeout(400)
+    quick = page.eval_on_selector_all('.sheet .fquick .fq', 'els => els.map(e => e.innerText.trim())')
+    chk(quick == ['품명', '분류', '보관창고', '업체', '상태'], '소비기한 항목 5개', quick)
+    page.click('.sheet .fq:has-text("상태")')
+    page.wait_for_timeout(200)
+    set_row(page, 0, 'status', '미등록')
+    page.click('.sheet [data-x="apply"]')
+    page.wait_for_timeout(500)
+    txt = page.inner_text('#page')
+    chk('진공포장지' in txt and '삼겹살' not in txt, '상태=미등록 → 기한 없는 로트만', txt[:100])
+    page.click('.fclear')
+    page.wait_for_timeout(400)
+
+
 # ------------------------------------------------------------------ E
 def pc_e(page):
     print('== E. 넘침 · 오류 · 쓰기 =================')
@@ -449,6 +472,7 @@ def main():
         pc_c(page)
         pc_d(page)
         pc_g(page)
+        pc_h(page)
         pc_e(page)
         page.close()
         mob(b)

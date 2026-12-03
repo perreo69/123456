@@ -633,6 +633,11 @@
       over: past, d7: d7, d30: d30, none: none
     }[tab] || all;
     list = list.filter(function (r) { return !F.q || ERP.textHit(r.n + ' ' + r.lot + ' ' + r.sup, F.q); });
+    list = list.filter(function (r) {
+      var st = expState(r);
+      var sl = st.k === 'over' ? '경과' : (st.k === 'd7' ? 'D-7 이내' : (st.k === 'd30' ? 'D-30 이내' : (st.k === 'none' ? '미등록' : '정상')));
+      return A.fMatch(F.fl, { n: r.n, cat: r.catn || (r.kind === 'raw' ? '원료육' : '완제품'), wh: r.wh, v: r.sup, status: sl });
+    });
     if (tab === 'all') list = list.slice(0, 600);
 
     var h = '<div class="toolbar"><div class="seg">' +
@@ -640,6 +645,7 @@
         return '<button type="button" class="' + (tab === x[0] ? 'on' : '') + '" data-act="expTab" data-v="' + x[0] + '">' + x[1] + '</button>';
       }).join('') + '</div>' +
       '<div class="search"><input type="text" id="exQ" value="' + esc(F.q) + '" placeholder="품목 · 업체 (초성 ㄱㄹ)"></div>' +
+      A.fBar('expiry') +
       '<div class="spacer"></div>' + csvBtn('expiry') +
       '<span class="tiny muted">소비기한 있는 로트만 D-day 순</span></div>';
 

@@ -51,6 +51,13 @@
       { k: 'own', t: '담당자' },
       { k: 'tel', t: '연락처' },
       { k: 'item', t: '비고' }
+    ],
+    expiry: [
+      { k: 'n', t: '품명' },
+      { k: 'cat', t: '분류' },
+      { k: 'wh', t: '보관창고' },
+      { k: 'v', t: '업체' },
+      { k: 'status', t: '상태' }
     ]
   };
   A.FILTER_DEFS = DEFS;
@@ -67,6 +74,7 @@
     if (scope === 'stock') return (S.stk = S.stk || {});
     if (scope === 'history') return (S.hist = S.hist || {});
     if (scope === 'items') return (S.if_ = S.if_ || {});
+    if (scope === 'expiry') return (S.exf = S.exf || {});
     return (S.pf_ = S.pf_ || {});
   }
   A.fList = function (scope) {
@@ -164,6 +172,12 @@
       else if (key === 'own') each(rows, function (p) { out.push(p.own); });
       else if (key === 'tel') each(rows, function (p) { out.push(p.tel); });
       else if (key === 'item') each(rows, function (p) { out.push(p.item); });
+    } else if (scope === 'expiry') {
+      if (key === 'n') { each(ST.lots, function (l) { out.push(l.n); }); each(FP.fpLots, function (l) { out.push(l.n); }); }
+      else if (key === 'cat') return ['원료육', '완제품', '부재료', '부자재'];
+      else if (key === 'wh') return ['냉동', '냉장'];
+      else if (key === 'v') { each(ST.lots, function (l) { out.push(l.v); }); each(FP.fpLots, function (l) { out.push(l.sup); }); }
+      else if (key === 'status') return ['경과', 'D-7 이내', 'D-30 이내', '정상', '미등록'];
     }
     return uniq(out, 400);
   }
