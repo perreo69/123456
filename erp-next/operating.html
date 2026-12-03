@@ -956,7 +956,7 @@ body>header .tagline{color:var(--ws-muted)}
 #sidebar .children{margin:4px 0 6px 13px;padding-left:6px;border-left:1px solid var(--ws-line)}
 #sidebar .children[hidden]{display:none}
 #sidebar .navsub{margin:1px 0;min-height:33px;padding:5px 8px 5px 12px;font-size:13px}
-body main#main{background:var(--ws-bg);padding-inline:clamp(13px,2vw,30px)}
+body main#main{background:var(--ws-bg);padding-inline:clamp(13px,2vw,24px)}
 #main .heading{margin-bottom:13px}
 #main .erp-page-identity{border-left:0;padding-left:0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 #main .heading h1,#main .erp-page-identity h1{font-size:clamp(22px,2vw,29px);font-weight:760;letter-spacing:-.043em;color:var(--ws-ink);margin:0;line-height:1.22}
@@ -1427,7 +1427,7 @@ function adjustStock(key,value,reason){
  return true
 }
 function stockAdjustmentPage(){
- return title('재고조정','실사 차이 · LOT별 조정 이력',false,'<button type="button" data-page="재고현황">재고로 돌아가기</button><button class="primary" type="button" data-stock-adjust>실사 수량 등록</button>')+'<section class="panel" style="padding:16px"><p class="note">등록된 LOT의 실사 수량을 기록합니다. 전산 재고 0인 LOT도 실사 확인 후 복원할 수 있습니다. 기존 입출고·정산은 수정하지 않으며 과거 날짜 조정은 지원하지 않습니다.</p><div class="tablewrap adjustment-table"><table><thead><tr>'+['날짜','품목명','LOT','보관 위치','조정 전','실사 수량','차이','사유','작업자'].map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+stockAdjustments().slice().reverse().map(r=>'<tr>'+[r['날짜'],r['품목명'],r.LOT,isMeat(r['분류'])?r['창고']:'',fmt(r._before,unitOf(r)),r._after+' '+unitOf(r),(r._delta>0?'+':'')+r._delta+' '+unitOf(r),r['비고'],r._registeredByName].map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></section>'
+ return title('재고조정','실사 차이 · LOT별 조정 이력',false,'<button class="primary" type="button" data-stock-adjust>실사 수량 등록</button><button type="button" data-page="재고현황">재고로 돌아가기</button>')+'<section class="panel" style="padding:16px"><p class="note">등록된 LOT의 실사 수량을 기록합니다. 전산 재고 0인 LOT도 실사 확인 후 복원할 수 있습니다. 기존 입출고·정산은 수정하지 않으며 과거 날짜 조정은 지원하지 않습니다.</p><div class="tablewrap adjustment-table"><table><thead><tr>'+['날짜','품목명','LOT','보관 위치','조정 전','실사 수량','차이','사유','작업자'].map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+stockAdjustments().slice().reverse().map(r=>'<tr>'+[r['날짜'],r['품목명'],r.LOT,isMeat(r['분류'])?r['창고']:'',fmt(r._before,unitOf(r)),r._after+' '+unitOf(r),(r._delta>0?'+':'')+r._delta+' '+unitOf(r),r['비고'],r._registeredByName].map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></section>'
 }
 function openStockAdjustment(presetKey=null){
  let d=$('stockAdjustmentDialog');if(!d){d=document.createElement('dialog');d.id='stockAdjustmentDialog';document.body.append(d)}
