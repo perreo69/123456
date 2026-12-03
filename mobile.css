@@ -215,4 +215,8 @@
   .fadd{height:42px;font-size:14px}
   .fquick .fq{height:32px;font-size:12.5px}
   .fhint{font-size:12.5px}
+  .fempty{font-size:12px;padding:9px 10px}
+  /* 하단 버튼 3개(초기화·기본값으로 저장·검색)가 390px에서도 한 줄에 — 넘침 0 */
+  .sheet-f .btn.fdef{flex:0 1 auto;padding:0 9px;font-size:12px}
+  .sheet-f{flex-wrap:nowrap}
 }

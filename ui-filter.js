@@ -89,6 +89,36 @@
     return n;
   };
 
+  /* -------------------- 기본 검색 조건 (계정·화면별 localStorage) --------------------
+     키: mirs.v33.fdef.<계정이메일|guest>.<scope>
+     값: [{f:'원산지', v:'호주'}, {f:'육류', v:''}]  — 0줄([])도 정상 저장값이다.
+     저장값이 아예 없으면 null, 0줄을 저장했으면 [] 이다 (둘을 구분한다). */
+  function fdefKey(scope) {
+    var em = (S.user && S.user.email) ? String(S.user.email).trim().toLowerCase() : 'guest';
+    return 'mirs.v33.fdef.' + (em || 'guest') + '.' + scope;
+  }
+  function fdefGet(scope) {
+    var raw;
+    try { raw = localStorage.getItem(fdefKey(scope)); } catch (e) { return null; }
+    if (raw == null) return null;
+    var arr;
+    try { arr = JSON.parse(raw); } catch (e) { return null; }
+    if (!Array.isArray(arr)) return null;
+    var out = [], i, r;
+    for (i = 0; i < arr.length; i++) {
+      r = arr[i];
+      if (!r || typeof r.f !== 'string' || !r.f) continue;
+      out.push({ f: r.f, v: String(r.v == null ? '' : r.v) });
+    }
+    return out;
+  }
+  function fdefSet(scope, rows) {
+    try { localStorage.setItem(fdefKey(scope), JSON.stringify(rows || [])); return true; }
+    catch (e) { return false; }
+  }
+  A.fDefRows = fdefGet;
+  A.fDefKey = fdefKey;
+
   /* ------------------------------ 매칭 ------------------------------ */
   function lc(v) { return String(v == null ? '' : v).toLowerCase(); }
   function oneHit(val, needle) {
@@ -230,6 +260,7 @@
     var cur = A.fList(scope).map(function (r) { return { f: r.f, v: r.v }; });
     var body = '<p class="fhint">필요한 조건만 추가해서 사용하세요.</p>' +
       '<div class="frows" id="fRows"></div>' +
+      '<p class="fempty" id="fEmpty" hidden>조건이 없습니다. 아래 <b>＋ 조건 추가</b>나 <b>추가할 검색 조건</b>에서 담으세요.</p>' +
       '<button type="button" class="fadd" id="fAdd">＋ 조건 추가</button>' +
       '<div class="fsec">추가할 검색 조건</div>' +
       '<div class="fquick" id="fQuick">' + defs.map(function (x) {
@@ -240,12 +271,28 @@
     A.openSheet({
       title: '검색 조건', size: 'narrow', body: body,
       footer: '<button class="btn ghost" data-x="reset" type="button">초기화</button>' +
+        '<button class="btn ghost fdef" data-x="saveDef" type="button" title="지금 이 구성으로 다음에도 열리게 저장">기본값으로 저장</button>' +
         '<div class="spacer"></div>' +
         '<button class="btn primary" data-x="apply" type="button">검색</button>',
       mount: function (box, sh) {
         var rowsEl = box.querySelector('#fRows');
         var quickEl = box.querySelector('#fQuick');
+        var emptyEl = box.querySelector('#fEmpty');
 
+        function syncEmpty() {
+          if (emptyEl) emptyEl.hidden = rowsEl.querySelectorAll('.frow').length > 0;
+        }
+        function readRows(withValueOnly) {
+          var out = [];
+          Array.prototype.forEach.call(rowsEl.querySelectorAll('.frow'), function (r) {
+            var f = r.querySelector('.fsel').value;
+            var v = r.querySelector('.fval').value.trim();
+            if (!f) return;
+            if (withValueOnly && !v) return;
+            out.push({ f: f, v: v });
+          });
+          return out;
+        }
         function syncQuick() {
           if (!quickEl) return;
           var used = {};
@@ -269,11 +316,18 @@
             syncQuick();
             if (!inp.value) inp.focus();
           });
-          del.addEventListener('click', function () { d.parentNode.removeChild(d); syncQuick(); });
+          del.addEventListener('click', function () { d.parentNode.removeChild(d); syncQuick(); syncEmpty(); });
           rowsEl.appendChild(d);
           if (focus) { try { (sel.value ? inp : sel).focus(); } catch (e) { } }
           syncQuick();
+          syncEmpty();
           return d;
+        }
+        function fillRows(list) {
+          rowsEl.innerHTML = '';
+          (list || []).forEach(function (r) { addRow(r.f, r.v, false); });
+          syncQuick();
+          syncEmpty();
         }
         function addQuick(f) {
           /* 항목을 아직 안 고른 빈 줄이 있으면 그 줄을 채운다. 없으면 새 줄을 더한다 */
@@ -292,8 +346,9 @@
           addRow(f, '', true);
         }
 
-        (cur.length ? cur : [{ f: '', v: '' }]).forEach(function (r) { addRow(r.f, r.v, false); });
-        syncQuick();
+        /* 적용 중인 조건이 있으면 그것부터 · 없으면 저장한 기본값 · 그것도 없으면 빈 1줄 */
+        var saved = fdefGet(scope);
+        fillRows(cur.length ? cur : (saved === null ? [{ f: '', v: '' }] : saved));
 
         box.querySelector('#fAdd').onclick = function () {
           var d = addRow('', '', true);
@@ -304,18 +359,20 @@
           if (!b) return;
           addQuick(b.getAttribute('data-f'));
         });
+        /* 초기화 — 저장한 기본값이 있으면 그 구성으로, 없으면 빈 1줄로 */
         box.querySelector('[data-x="reset"]').onclick = function () {
-          rowsEl.innerHTML = '';
-          addRow('', '', true);
-          syncQuick();
+          var d = fdefGet(scope);
+          fillRows(d === null ? [{ f: '', v: '' }] : d);
+          if (d && d.length) A.toast('저장한 기본값으로 되돌렸습니다. (' + d.length + '개)', 'ok');
+        };
+        /* 기본값으로 저장 — 지금 줄 구성을 그대로 저장한다 (0줄도 저장 · 닫지 않는다) */
+        box.querySelector('[data-x="saveDef"]').onclick = function () {
+          var out = readRows(false);
+          if (!fdefSet(scope, out)) { A.toast('이 브라우저에서는 기본값을 저장할 수 없습니다.', 'err'); return; }
+          A.toast('기본 검색 조건을 저장했습니다. (' + out.length + '개)', 'ok');
         };
         box.querySelector('[data-x="apply"]').onclick = function () {
-          var out = [];
-          Array.prototype.forEach.call(rowsEl.querySelectorAll('.frow'), function (r) {
-            var f = r.querySelector('.fsel').value;
-            var v = r.querySelector('.fval').value.trim();
-            if (f && v) out.push({ f: f, v: v });
-          });
+          var out = readRows(true);
           A.fSet(scope, out);
           sh.close();
           A.render();

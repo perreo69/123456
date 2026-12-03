@@ -1831,7 +1831,7 @@ window.App = (function () {
       '<button class="chip soft" type="button" data-act="io" data-v="in">＋ 입고</button>' +
       '<button class="chip soft" type="button" data-act="io" data-v="thaw">＋ 해동·이동</button>' +
       '<button class="chip soft" type="button" data-act="io" data-v="out">＋ 출고</button></div>';
-    h += '<p class="hint" style="margin-top:16px">미르스타푸드 ERP v3.3 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p>';
+    h += '<p class="hint" style="margin-top:16px">미르스타푸드 ERP v3.3.1 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p>';
     return h;
   };
 
