@@ -512,7 +512,7 @@ textarea.inp{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-h
   color:#B42318;font-size:9px;font-weight:800;line-height:12px;vertical-align:1px}
 .ws .it .kg{text-align:right;flex:0 0 auto;min-width:74px}
 .ws .it .kg b{font-size:12px;font-weight:800;color:#16233A;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
-.ws .it .kg i{font-style:normal;font-size:9px;color:#93A1B5;margin-left:3px;font-weight:700}
+.ws .it .kg i{font-style:normal;font-size:9px;color:#A3B0C2;margin-left:4px;font-weight:700}
 .ws .it .kg em{display:flex;align-items:center;justify-content:flex-end;gap:3px;font-style:normal;
   font-size:9px;font-weight:800;color:var(--chl);margin-top:3px;font-variant-numeric:tabular-nums}
 .ws .it .kg .cvd{width:4px;height:4px;border-radius:50%;background:#10B981}
