@@ -88,21 +88,20 @@ window.addEventListener('pointerup',cancelPress,true);window.addEventListener('p
 bar.addEventListener('contextmenu',e=>{const k=e.target.closest('button')?.dataset.bottomKey;if(!editable(k))return;e.preventDefault();cancelPress();suppress=Date.now()+1000;if(!editor.open)openMode('context',k)});
 bar.addEventListener('keydown',e=>{const k=e.target.closest('button')?.dataset.bottomKey;if(editable(k)&&(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))){e.preventDefault();openMode('context',k)}});
 bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();if(Date.now()<suppress){e.preventDefault();suppress=0;return}const k=b.dataset.bottomKey;if(k==='menu')openCardMenu(b);else execute(find(k))});
-/* The mobile menu replaces the side drawer, not the desktop navigation or routes. */
+/* Full-screen mobile menu; desktop navigation and routes remain unchanged. */
 const cardMenu=document.createElement('dialog');
 cardMenu.id='erpMobileCardMenu';
 cardMenu.setAttribute('aria-labelledby','erpMobileCardTitle');
-cardMenu.innerHTML='<div class="erp-card-menu-head"><span class="erp-card-grip" aria-hidden="true"></span><div><h2 id="erpMobileCardTitle">메뉴</h2><button class="erp-card-menu-close" type="button" data-sheet-close aria-label="메뉴 닫기" autofocus>'+I('x')+'</button></div></div><div class="erp-card-menu-body"></div>';
+cardMenu.innerHTML='<div class="erp-card-menu-head"><div><h2 id="erpMobileCardTitle">메뉴</h2><button class="erp-card-menu-close" type="button" data-sheet-close aria-label="메뉴 닫기" autofocus>'+I('x')+'</button></div></div><div class="erp-card-menu-body"></div>';
 document.body.append(cardMenu);
 const cardMenuStyle=document.createElement('style');
 cardMenuStyle.textContent=`
 #erpMobileCardMenu{display:none}
 @media(max-width:760px){
 html.erp-card-menu-enabled #sidebar,html.erp-card-menu-enabled #navscrim{display:none!important}
-html body #erpMobileCardMenu[open]{display:flex!important;flex-direction:column;position:fixed;inset:auto 0 0!important;width:100%;max-width:none;margin:0;padding:0;border:0;border-radius:23px 23px 0 0;overflow:hidden;min-height:0;max-height:min(86dvh,calc(100dvh - 30px));background:#fff;color:#152a45;box-shadow:0 -7px 34px #152a4535}
-#erpMobileCardMenu::backdrop{background:#132b496b}
-#erpMobileCardMenu .erp-card-menu-head{flex:none;padding:0 18px;background:#fff}
-#erpMobileCardMenu .erp-card-grip{display:block;width:36px;height:4px;border-radius:6px;margin:10px auto 0;background:#c2cfdd}
+html body #erpMobileCardMenu[open]{display:flex!important;flex-direction:column;position:fixed;inset:0!important;width:100%;height:100%;height:100dvh;max-width:none;max-height:none!important;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;min-height:0;background:#fff;color:#152a45;box-shadow:none}
+#erpMobileCardMenu::backdrop{background:#fff}
+#erpMobileCardMenu .erp-card-menu-head{flex:none;padding:env(safe-area-inset-top,0px) 18px 0;background:#fff}
 #erpMobileCardMenu .erp-card-menu-head>div{display:flex;align-items:center;justify-content:space-between;min-height:63px;border-bottom:1px solid #dce6f0}
 #erpMobileCardMenu h2{margin:0;font-size:25px;line-height:1.15;letter-spacing:-.035em}
 #erpMobileCardMenu .erp-card-menu-close{display:grid;place-items:center;width:45px;min-width:45px;min-height:45px;padding:0;border:0;border-radius:50%;background:#edf2f8;color:#405b76;box-shadow:none}
@@ -124,7 +123,6 @@ html body #erpMobileCardMenu[open]{display:flex!important;flex-direction:column;
 #erpMobileCardMenu .erp-menu-extra h3{margin:8px 6px 2px;font-size:13px;color:#506680}
 #erpMobileCardMenu .erp-menu-extra button{min-height:44px;width:100%;justify-content:flex-start;margin:2px 0;padding:7px 10px;border:1px solid #e3ebf5;box-shadow:none;border-radius:8px;background:#fff;text-align:left;white-space:normal}
 #erpMobileCardMenu :is(button,summary):focus-visible{outline:2px solid #2867bd;outline-offset:-2px}
-@media(prefers-reduced-motion:no-preference){#erpMobileCardMenu[open]{animation:erp-card-menu-rise .2s cubic-bezier(.23,.76,.24,1)}@keyframes erp-card-menu-rise{from{transform:translateY(100%)}to{transform:translateY(0)}}}
 }
 @media print{#erpMobileCardMenu{display:none!important}}
 `;
@@ -213,10 +211,6 @@ cardMenu.addEventListener('click',e=>{
   const kind=b.dataset.sheetAction,target=b.dataset.sheetTarget;
   if(kind!=='input'&&kind!=='edit'&&typeof txLeave==='function'&&!txLeave())return;
   dismissCardMenu({kind,target});return;
- }
- if(e.target===cardMenu){
-  const r=cardMenu.getBoundingClientRect();
-  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismissCardMenu();
  }
 });
 window.addEventListener('popstate',()=>{
