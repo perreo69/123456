@@ -1466,6 +1466,7 @@ textarea.inp{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-h
   body[data-view="manage"] #page>.toolbar .tiny{display:none}
   body[data-view="manage"] #page>.toolbar>.chip{margin-left:auto}
   body[data-view="manage"] #page>.toolbar>.btn.sm:last-child{margin-left:auto}
+  body[data-view="manage"] #page>.toolbar>.chip+.btn.sm:last-child{margin-left:0}
   body[data-view="manage"] #page>.toolbar .chip{height:36px;font-size:13px}
 
   /* 거래처 줄 — 이름 아래 정보는 왼쪽 정렬 */
