@@ -39,6 +39,8 @@
     for (i = 0; i < list.length && out.length < 24; i++) {
       p = list[i];
       if (p.off) continue;
+      /* v3.5.5 — 미사용 거래처는 입고·출고 거래처 검색에서 뺀다(지난 이력은 그대로) */
+      if (A.partnerOff && A.partnerOff(p.no || p.noFmt || p.n)) continue;
       if (q && !ERP.smartHit(p.hay, q)) continue;
       out.push(p);
     }

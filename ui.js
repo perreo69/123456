@@ -1132,7 +1132,7 @@ window.App = (function () {
   /* 줄마다 제목이 다른 화면 — 위 탭 없이 사이드바가 나누는 곳 */
   var PAGE_TITLES = {
     'manage/items': ['품목', '품목 등록 · 수정 · 사용/미사용'],
-    'manage/partners': ['거래처', '거래처 등록 · 수정 · 조회']
+    'manage/partners': ['거래처', '거래처 등록 · 수정 · 사용/미사용']
   };
   function titleOf(view, q) {
     if (view === 'input') return INPUT_T[q || 'in'] || TITLES.input;

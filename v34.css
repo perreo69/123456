@@ -1571,3 +1571,29 @@ textarea.inp{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-h
    · 수정: 팝업은 전용 `.pop-search` 를 쓰고, 폰 규칙은 `.appbar .ab-search` 로 범위를 좁혔다.
      팝업은 가로 꽉 · 왼쪽 돋보기 · 플레이스홀더 · 바로 입력. PC 는 .pop-search 기본값(32px)뿐 — v3.5.2 외관 그대로.
    ========================================================================== */
+
+/* ============================================================================
+   v3.5.5 (2026-12-05) — 거래처 사용/미사용
+   ----------------------------------------------------------------------------
+   · 거래처 화면 위에 전체 · 사용 중 · 미사용 칩(건수) — 품목의 [미사용 포함] 자리
+   · 줄마다 상태 뱃지 + [사용]/[미사용] 전환 버튼, 미사용 줄은 이름을 흐리게
+   · 폰은 줄이 세로로 쌓이므로 전환 버튼을 오른쪽 위에 절대 배치(넘침 0)
+   ========================================================================== */
+.puchips{margin:-2px 0 10px}
+.puchips .chip{display:inline-flex;align-items:center;gap:5px}
+.puchips .chip b{font-weight:800;font-variant-numeric:tabular-nums;color:#5A6B7B;font-size:11.5px}
+.puchips .chip.on b{color:var(--blue-ink)}
+.pick-row.pt-row{position:relative}
+.pt-row .pr-s{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pt-row .pr-n .badge{height:17px;font-size:10px;padding:0 5px;vertical-align:1px}
+.pt-row .pt-tg{position:relative;z-index:1;flex:0 0 auto;margin-left:2px}
+.pt-row.is-off .pr-n{color:#7B8798;font-weight:600}
+
+@media (max-width:900px){
+  .puchips{margin:0 -14px 10px;padding:0 14px 2px}
+  .puchips .chip{height:34px;font-size:13px}
+  .puchips .chip b{font-size:12px}
+  .pt-row{padding-right:78px}
+  .pt-row .pt-tg{position:absolute;right:12px;top:12px;height:30px;font-size:12px;padding:0 11px}
+  .pt-row .pr-n .badge{height:19px;font-size:11px}
+}

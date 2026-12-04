@@ -683,7 +683,7 @@
   };
   A.act('manageTab', function (v) { A.go('manage', v); });
   A.act('productEdit', function (v) { productSheet(v); });
-  A.act('productToggle', function (v) { toggleProduct(v); });
+  A.act('productToggle', function (v) { var p = fpOf(v); if (p) toggleProduct(v, p.active === false); });
   A.act('productNew', function () { productSheet(''); });
 
   var ITEM_CATS = [['all', '전체'], ['fg', '완제품'], ['mat', '부재료'], ['sub', '부자재']];
@@ -805,7 +805,7 @@
       mount: function (box, sh) {
         box.querySelector('[data-x="cancel"]').onclick = sh.close;
         var tg = box.querySelector('[data-x="toggle"]');
-        if (tg) tg.onclick = function () { sh.close(); toggleProduct(p.code, p.active !== false); };
+        if (tg) tg.onclick = function () { sh.close(); toggleProduct(p.code, p.active === false); };
         box.querySelector('[data-x="save"]').onclick = function () {
           var name = box.querySelector('#pfName').value.trim();
           if (!name) { A.toast('품명을 입력하세요.', 'err'); return; }
@@ -842,9 +842,11 @@
     });
   }
   function toggleProduct(code, on) {
+    /* on = 바꿀 상태(true 사용 / false 미사용). 지금 상태의 반대를 넘겨받는다. */
     var p = fpOf(code); if (!p) return;
-    A.confirmBox((on ? '이 품목을 사용으로 되돌릴까요?' : '이 품목을 미사용으로 숨길까요?<br><span class="tiny muted">재고·이력은 그대로 남습니다.</span>'), '적용', function () {
-      SB.db.fpProductSave({ code: p.code, cat: p.cat, name: p.n, spec: p.spec, unit: p.unit, inp: p.inp, outp: p.outp, active: !!on })
+    var next = !!on;
+    A.confirmBox((next ? '이 품목을 사용으로 되돌릴까요?' : '이 품목을 미사용으로 숨길까요?<br><span class="tiny muted">재고·이력은 그대로 남습니다.</span>'), '적용', function () {
+      SB.db.fpProductSave({ code: p.code, cat: p.cat, name: p.n, spec: p.spec, unit: p.unit, inp: p.inp, outp: p.outp, active: next })
         .then(function () { A.toast('바꿨습니다.', 'ok'); A.load({ force: true }); },
           function (e) { A.toast((e && e.message) || '바꾸지 못했습니다.', 'err'); });
     });
@@ -853,8 +855,28 @@
   /* ------------------------------ 거래처 ------------------------------ */
   /* 거래처는 partners_data.js(사업자 파일)를 그대로 읽고, 새로 등록·수정한 내용만 이 기기에 더한다.
      DB 스키마를 바꾸지 않는다. */
-  function pStore() { var p = A.prefGet('partners'); return (p && p.v) ? p : { v: 1, add: [], edit: {} }; }
+  function pStore() {
+    var p = A.prefGet('partners');
+    if (!(p && p.v)) p = { v: 1, add: [], edit: {}, act: {} };
+    if (!p.act) p.act = {};
+    return p;
+  }
   function pSaveStore(p) { A.prefSet('partners', p); }
+  /* v3.5.5 — 거래처 사용/미사용. 사업자 파일(partners_data.js)은 한 바이트도 건드리지 않고,
+     key(사업자번호 || 이름) → false(미사용)만 이 계정·이 기기(localStorage)에 적는다.
+     미사용은 입고·출고 거래처 검색과 검색 조건 추천에서만 빠지고, 지난 입출고 이력·재고는 그대로 남는다. */
+  function pKeyOf(p) { return p.no || p.noFmt || p.n || ''; }
+  function partnerOff(key) {
+    if (!key) return false;
+    return pStore().act[key] === false;
+  }
+  A.partnerOff = partnerOff;
+  function setPartnerOff(key, off) {
+    if (!key) return;
+    var st = pStore();
+    if (off) st.act[key] = false; else delete st.act[key];
+    pSaveStore(st);
+  }
   function localPartnerList() {
     var st = pStore();
     return st.add.map(function (x) { return { no: '', noFmt: '', a: x.n, n: x.n, tel: x.tel || '', own: '', biz: '', item: x.memo || '', addr: '', _local: true }; });
@@ -876,15 +898,21 @@
       var ov = st.edit[k] || {};
       out.push({ key: k, a: p.noFmt || p.no || '', n: ov.n || p.n || p.a, tel: ov.tel !== undefined ? ov.tel : (p.tel || ''),
         own: ov.own !== undefined ? ov.own : (p.own || ''), item: p.item || '', addr: p.addr || '',
-        local: !!p._local });
+        local: !!p._local, use: st.act[k] !== false });
     });
     return out;
   }
   A.partnerRows = partnerRows;
+  var PARTNER_USE = [['all', '전체'], ['on', '사용 중'], ['off', '미사용']];
   function partnersBody() {
     var F = S.pf_ = S.pf_ || { q: '' };
+    if (F.use !== 'on' && F.use !== 'off') F.use = 'all';
     var all = partnerRows();
+    var cnt = { all: all.length, on: 0, off: 0 };
+    all.forEach(function (p) { if (p.use) cnt.on++; else cnt.off++; });
     var list = all.filter(function (p) {
+      if (F.use === 'on' && !p.use) return false;
+      if (F.use === 'off' && p.use) return false;
       if (!F.q) return true;
       return ERP.textHit(p.n + ' ' + p.a + ' ' + p.own + ' ' + p.tel + ' ' + p.item, F.q);
     });
@@ -896,16 +924,41 @@
       A.fBar('partners') +
       '<div class="spacer"></div><span class="tiny muted">' + nf(flist.length) + ' / ' + nf(all.length) + '곳</span>' +
       '<button class="btn sm" data-act="partnerNew">＋ 새 거래처</button></div>';
+    /* 사용/미사용 필터 칩 — 품목의 [미사용 포함] 자리를 거래처는 세 칸과 건수로 나눈다 */
+    h += '<div class="chips puchips">' + PARTNER_USE.map(function (c) {
+      return '<button type="button" class="chip soft' + (F.use === c[0] ? ' on' : '') + '" data-act="partnerUse" data-v="' + c[0] + '">' +
+        c[1] + '<b>' + nf(cnt[c[0]]) + '</b></button>';
+    }).join('') + '</div>';
     h += '<div class="card"><div class="card-b flush"><div id="ptList" style="max-height:none">';
     shown.forEach(function (p) {
-      h += '<div class="pick-row pt-row" data-act="partnerOpen" data-v="' + esc(p.key) + '">' +
-        '<span class="pr-n">' + esc(p.n || p.a) + (p.local ? ' <span class="badge blue">직접 등록</span>' : '') + '</span>' +
-        '<span class="pr-s">' + esc(p.a && p.a !== p.n ? p.a : '') + (p.tel ? ' · ' + esc(p.tel) : '') + (p.item ? ' · ' + esc(String(p.item).slice(0, 24)) : '') + '</span></div>';
+      h += '<div class="pick-row pt-row' + (p.use ? '' : ' is-off') + '" data-act="partnerOpen" data-v="' + esc(p.key) + '">' +
+        '<span class="pr-n">' + esc(p.n || p.a) +
+        (p.use ? ' <span class="badge">사용 중</span>' : ' <span class="badge red">미사용</span>') +
+        (p.local ? ' <span class="badge blue">직접 등록</span>' : '') + '</span>' +
+        '<span class="pr-s">' + esc(p.a && p.a !== p.n ? p.a : '') + (p.tel ? ' · ' + esc(p.tel) : '') + (p.item ? ' · ' + esc(String(p.item).slice(0, 24)) : '') + '</span>' +
+        '<button type="button" class="tact pt-tg' + (p.use ? ' danger' : '') + '" data-act="partnerToggle" data-v="' + esc(p.key) + '">' +
+        (p.use ? '미사용' : '사용') + '</button></div>';
     });
-    if (!flist.length) h += '<div class="empty">' + (F.q || A.fActive('partners') ? '검색 결과가 없습니다.' : '거래처 자료를 불러오지 못했습니다.') + '</div>';
+    if (!flist.length) h += '<div class="empty">' + (F.q || A.fActive('partners') || F.use !== 'all' ? '조건에 맞는 거래처가 없습니다.' : '거래처 자료를 불러오지 못했습니다.') + '</div>';
     h += '</div></div></div><p class="hint" style="margin-top:8px">' + nf(flist.length) + '곳 중 앞 200곳만 보여 줍니다. 검색으로 찾거나 [＋ 새 거래처]로 등록하세요. ' +
-      '새로 등록·수정한 거래처는 이 계정·이 기기에만 저장되고, 입고·출고 칸의 거래처 검색에도 나옵니다.</p>';
+      '「미사용」으로 바꾼 거래처는 입고·출고 거래처 검색과 검색 조건 추천에서 빠지고, 지난 입출고 이력·재고는 그대로 남습니다. ' +
+      '새로 등록·수정한 거래처와 사용/미사용 상태는 이 계정·이 기기에만 저장됩니다.</p>';
     return h;
+  }
+  A.act('partnerUse', function (v) { S.pf_ = S.pf_ || {}; S.pf_.use = (v === 'on' || v === 'off') ? v : 'all'; A.render(); });
+  A.act('partnerToggle', function (v) {
+    var p = partnerRows().filter(function (x) { return x.key === v; })[0];
+    if (p) togglePartner(p.key, p.use, p.n || p.a);
+  });
+  function togglePartner(key, curUse, name) {
+    /* curUse = 지금 상태. 사용 중이면 미사용으로, 미사용이면 사용으로 바꾼다 */
+    A.confirmBox((curUse
+      ? '이 거래처를 미사용으로 바꿀까요?<br><span class="tiny muted">지난 이력은 그대로 남고, 입고·출고 거래처 검색에서만 빠집니다.</span>'
+      : '이 거래처를 다시 사용으로 바꿀까요?<br><span class="tiny muted">입고·출고 거래처 검색에 다시 나옵니다.</span>'), '적용', function () {
+      setPartnerOff(key, curUse);
+      A.toast((name ? name + ' — ' : '') + (curUse ? '미사용으로 바꿨습니다.' : '사용으로 바꿨습니다.'), 'ok');
+      A.render();
+    });
   }
   A.act('partnerOpen', function (v) {
     var p = partnerRows().filter(function (x) { return x.key === v; })[0];
@@ -921,7 +974,8 @@
       if (nm === p.n) recent.push({ d: g.d, t: g.t === 'IN' ? '입고' : '출고', n: g.n, q: qty(g.q, g.unit) });
     });
     recent.sort(function (a, b) { return a.d < b.d ? 1 : -1; });
-    var body = '<div class="kv"><span>사업자번호</span><b class="mono" style="font-size:11.5px">' + esc(p.a || '-') + '</b></div>' +
+    var body = '<div class="kv"><span>상태</span><b>' + (p.use ? '<span class="badge">사용 중</span>' : '<span class="badge red">미사용</span>') + '</b></div>' +
+      '<div class="kv"><span>사업자번호</span><b class="mono" style="font-size:11.5px">' + esc(p.a || '-') + '</b></div>' +
       '<div class="kv"><span>대표</span><b>' + esc(p.own || '-') + '</b></div>' +
       '<div class="kv"><span>연락처</span><b>' + esc(p.tel || '-') + '</b></div>' +
       (p.addr ? '<div class="kv"><span>주소</span><b style="font-weight:500;text-align:right">' + esc(p.addr) + '</b></div>' : '') +
@@ -933,9 +987,11 @@
       }).join('') : '<p class="hint">이 거래처로 남긴 입출고가 없습니다.</p>');
     A.openSheet({
       title: p.n || p.a, sub: p.item ? String(p.item).slice(0, 30) : '거래처', body: body,
-      footer: '<button class="btn" data-x="edit">정보 수정</button><div class="spacer"></div><button class="btn ghost" data-x="c">닫기</button>',
+      footer: '<button class="btn ' + (p.use ? 'danger' : '') + '" data-x="use">' + (p.use ? '미사용으로' : '사용으로') + '</button>' +
+        '<button class="btn" data-x="edit">정보 수정</button><div class="spacer"></div><button class="btn ghost" data-x="c">닫기</button>',
       mount: function (box, sh) {
         box.querySelector('[data-x="c"]').onclick = sh.close;
+        box.querySelector('[data-x="use"]').onclick = function () { sh.close(); togglePartner(p.key, p.use, p.n || p.a); };
         box.querySelector('[data-x="edit"]').onclick = function () { sh.close(); partnerEdit(p); };
       }
     });

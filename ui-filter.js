@@ -197,6 +197,10 @@
       else if (key === 'store') return ['냉동', '냉장'];
     } else if (scope === 'partners') {
       var rows = A.partnerRows ? A.partnerRows() : [];
+      /* v3.5.5 — 미사용 거래처는 추천 후보에서 빼되, 거래처 화면을 「미사용」으로 보고 있을 때는 넣는다 */
+      if (A.partnerOff && !(S.pf_ && S.pf_.use === 'off')) {
+        rows = rows.filter(function (p) { return !A.partnerOff(p.key); });
+      }
       if (key === 'n') each(rows, function (p) { out.push(p.n); });
       else if (key === 'a') each(rows, function (p) { out.push(p.a); });
       else if (key === 'own') each(rows, function (p) { out.push(p.own); });
