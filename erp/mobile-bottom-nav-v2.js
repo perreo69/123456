@@ -87,7 +87,147 @@ bar.addEventListener('pointermove',e=>{if(press&&press.id===e.pointerId&&Math.hy
 window.addEventListener('pointerup',cancelPress,true);window.addEventListener('pointercancel',cancelPress,true);bar.addEventListener('pointerleave',cancelPress);
 bar.addEventListener('contextmenu',e=>{const k=e.target.closest('button')?.dataset.bottomKey;if(!editable(k))return;e.preventDefault();cancelPress();suppress=Date.now()+1000;if(!editor.open)openMode('context',k)});
 bar.addEventListener('keydown',e=>{const k=e.target.closest('button')?.dataset.bottomKey;if(editable(k)&&(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))){e.preventDefault();openMode('context',k)}});
-bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();if(Date.now()<suppress){e.preventDefault();suppress=0;return}const k=b.dataset.bottomKey;if(k==='menu')document.getElementById('hamb').click();else execute(find(k))});
+bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();if(Date.now()<suppress){e.preventDefault();suppress=0;return}const k=b.dataset.bottomKey;if(k==='menu')openCardMenu(b);else execute(find(k))});
+/* The mobile menu replaces the side drawer, not the desktop navigation or routes. */
+const cardMenu=document.createElement('dialog');
+cardMenu.id='erpMobileCardMenu';
+cardMenu.setAttribute('aria-labelledby','erpMobileCardTitle');
+cardMenu.innerHTML='<div class="erp-card-menu-head"><span class="erp-card-grip" aria-hidden="true"></span><div><h2 id="erpMobileCardTitle">메뉴</h2><button class="erp-card-menu-close" type="button" data-sheet-close aria-label="메뉴 닫기" autofocus>'+I('x')+'</button></div></div><div class="erp-card-menu-body"></div>';
+document.body.append(cardMenu);
+const cardMenuStyle=document.createElement('style');
+cardMenuStyle.textContent=`
+#erpMobileCardMenu{display:none}
+@media(max-width:760px){
+html.erp-card-menu-enabled #sidebar,html.erp-card-menu-enabled #navscrim{display:none!important}
+html body #erpMobileCardMenu[open]{display:flex!important;flex-direction:column;position:fixed;inset:auto 0 0!important;width:100%;max-width:none;margin:0;padding:0;border:0;border-radius:23px 23px 0 0;overflow:hidden;min-height:0;max-height:min(86dvh,calc(100dvh - 30px));background:#fff;color:#152a45;box-shadow:0 -7px 34px #152a4535}
+#erpMobileCardMenu::backdrop{background:#132b496b}
+#erpMobileCardMenu .erp-card-menu-head{flex:none;padding:0 18px;background:#fff}
+#erpMobileCardMenu .erp-card-grip{display:block;width:36px;height:4px;border-radius:6px;margin:10px auto 0;background:#c2cfdd}
+#erpMobileCardMenu .erp-card-menu-head>div{display:flex;align-items:center;justify-content:space-between;min-height:63px;border-bottom:1px solid #dce6f0}
+#erpMobileCardMenu h2{margin:0;font-size:25px;line-height:1.15;letter-spacing:-.035em}
+#erpMobileCardMenu .erp-card-menu-close{display:grid;place-items:center;width:45px;min-width:45px;min-height:45px;padding:0;border:0;border-radius:50%;background:#edf2f8;color:#405b76;box-shadow:none}
+#erpMobileCardMenu .erp-card-menu-close .ico{width:21px;height:21px}
+#erpMobileCardMenu .erp-card-menu-body{overflow:auto;overscroll-behavior:contain;min-height:0;padding:12px 18px calc(13px + env(safe-area-inset-bottom,0px));scrollbar-width:thin}
+#erpMobileCardMenu .erp-card-list{display:grid;gap:9px}
+#erpMobileCardMenu .erp-mobile-card{display:grid;grid-template-columns:45px minmax(0,1fr) 16px;align-items:center;gap:12px;width:100%;min-height:72px;padding:9px 11px;text-align:left;border:1px solid #d7e3f0;border-radius:13px;background:#fff;color:#152a45;box-shadow:none;white-space:normal;touch-action:manipulation}
+#erpMobileCardMenu .erp-mobile-card:is(:active,[aria-current=page]){background:#f2f7ff;border-color:#9bb8df}
+#erpMobileCardMenu .erp-card-icon{display:grid;place-items:center;width:45px;height:45px;border-radius:11px;color:#245bac;background:#eaf2ff}
+#erpMobileCardMenu .erp-card-icon svg{width:23px;height:23px;margin:0}
+#erpMobileCardMenu .erp-mobile-card strong,#erpMobileCardMenu .erp-mobile-card small{display:block;line-height:1.32;overflow-wrap:anywhere}
+#erpMobileCardMenu .erp-mobile-card strong{font-size:18px;letter-spacing:-.025em}
+#erpMobileCardMenu .erp-mobile-card small{margin-top:4px;font-size:13px;color:#506680}
+#erpMobileCardMenu .erp-mobile-card>.ico{width:16px;height:16px;color:#587994}
+#erpMobileCardMenu .erp-menu-extra{margin-top:10px}
+#erpMobileCardMenu .erp-menu-extra summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;padding:3px 6px;cursor:pointer;color:#46627f;font-size:14px;font-weight:650;list-style:none}
+#erpMobileCardMenu .erp-menu-extra summary::-webkit-details-marker{display:none}
+#erpMobileCardMenu .erp-menu-extra[open]>summary .ico{transform:rotate(180deg)}
+#erpMobileCardMenu .erp-menu-extra h3{margin:8px 6px 2px;font-size:13px;color:#506680}
+#erpMobileCardMenu .erp-menu-extra button{min-height:44px;width:100%;justify-content:flex-start;margin:2px 0;padding:7px 10px;border:1px solid #e3ebf5;box-shadow:none;border-radius:8px;background:#fff;text-align:left;white-space:normal}
+#erpMobileCardMenu :is(button,summary):focus-visible{outline:2px solid #2867bd;outline-offset:-2px}
+@media(prefers-reduced-motion:no-preference){#erpMobileCardMenu[open]{animation:erp-card-menu-rise .2s cubic-bezier(.23,.76,.24,1)}@keyframes erp-card-menu-rise{from{transform:translateY(100%)}to{transform:translateY(0)}}}
+}
+@media print{#erpMobileCardMenu{display:none!important}}
+`;
+document.head.append(cardMenuStyle);
+const cardTrigger=document.getElementById('hamb');
+const cardArea=cardMenu.querySelector('.erp-card-menu-body');
+const extraGroups=()=>[
+ ['입출고·재고', [['입출고 입력','input',''],['입출고 내역','page','입출고내역'],['전체 재고','page','재고현황'],...categories().map(x=>[x.name,'stock',x.name])]],
+ ['기초정보·업무', [['브랜드','page','브랜드관리'],['품목분류','page','품목분류관리'],['일정관리','page','일정관리'],['업무전달','page','업무공유']]],
+ ['화면 설정', [['하단 메뉴 편집','edit','']]]
+];
+const cardItems=[
+ ['대시보드','입출고와 재고 알림','dashboard','대시보드'],
+ ['품목','품목과 분류 조회','tag','품목관리'],
+ ['거래처','등록 거래처 조회','partner','거래처관리'],
+ ['설정','화면과 계정','settings','환경설정']
+];
+const sheetIcons={
+ dashboard:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+ tag:'M3 3h9l9 9-9 9-9-9z M7.5 7.5h.01',
+ partner:'M3 9l9-6 9 6H3z M5 20h14 M7 11v7 M12 11v7 M17 11v7',
+ chevron:'M9 6l6 6-6 6'
+};
+const sheetIcon=k=>sheetIcons[k]?'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="'+sheetIcons[k]+'"/></svg>':I(k);
+let sheetClosing=false,sheetNext=null,sheetFrom=null,sheetTimer=0;
+function drawCardMenu(){
+ cardArea.innerHTML='<nav class="erp-card-list" aria-label="주 메뉴">'+cardItems.map(([label,note,ic,target])=>'<button type="button" class="erp-mobile-card" data-sheet-action="page" data-sheet-target="'+esc(target)+'"'+(target===page?' aria-current="page"':'')+'><span class="erp-card-icon">'+sheetIcon(ic)+'</span><span><strong>'+esc(label)+'</strong><small>'+esc(note)+'</small></span>'+sheetIcon('chevron')+'</button>').join('')+'</nav><details class="erp-menu-extra"><summary>다른 메뉴'+I('down')+'</summary>'+extraGroups().map(([label,items])=>'<h3>'+esc(label)+'</h3>'+items.map(([text,kind,target])=>'<button type="button" data-sheet-action="'+kind+'" data-sheet-target="'+esc(target)+'">'+esc(text)+'</button>').join('')).join('')+'</details>';
+ cardArea.scrollTop=0;
+}
+const menuHistoryKey='__mirstarCardMenu';
+function openCardMenu(from){
+ if(device()!=='mobile'||cardMenu.open||sheetClosing)return;
+ if(document.querySelector('dialog[open]:not(.tx-page)'))return;
+ closeNav();closeFilter();drawCardMenu();sheetFrom=from||cardTrigger;
+ cardMenu.showModal();cardTrigger.setAttribute('aria-expanded','true');
+ try{if(!history.state?.[menuHistoryKey])history.pushState({...history.state,[menuHistoryKey]:true},'')}catch{}
+}
+function finishCardMenu(){
+ if(!cardMenu.open)return;
+ clearTimeout(sheetTimer);
+ const next=sheetNext,from=sheetFrom;
+ sheetNext=null;sheetFrom=null;sheetClosing=false;cardMenu.close();
+ cardTrigger.setAttribute('aria-expanded','false');
+ if(next){
+  if(next.kind==='edit')openMode('manage');
+  else if(next.kind==='stock')go('재고현황',{category:next.target,warehouse:''});
+  else execute({action:next.kind,target:next.target});
+ }else if(device()==='mobile'&&from?.isConnected)from.focus({preventScroll:true});
+}
+function dismissCardMenu(next=null){
+ if(!cardMenu.open||sheetClosing)return;
+ sheetNext=next;
+ if(history.state?.[menuHistoryKey]){
+  sheetClosing=true;
+  sheetTimer=setTimeout(()=>{
+   if(!cardMenu.open||!sheetClosing)return;
+   try{const state={...history.state};delete state[menuHistoryKey];history.replaceState(state,'')}catch{}
+   finishCardMenu();
+  },550);
+  history.back();
+ }
+ else finishCardMenu();
+}
+function syncCardTrigger(){
+ const mobile=device()==='mobile';
+ document.documentElement.classList.toggle('erp-card-menu-enabled',mobile);
+ if(mobile){
+  cardTrigger.setAttribute('aria-haspopup','dialog');
+  cardTrigger.setAttribute('aria-controls',cardMenu.id);
+  cardTrigger.setAttribute('aria-expanded',String(cardMenu.open));
+ }else{
+  dismissCardMenu();
+  for(const key of ['aria-haspopup','aria-controls','aria-expanded'])cardTrigger.removeAttribute(key);
+ }
+}
+cardTrigger.addEventListener('click',e=>{
+ if(device()!=='mobile')return;
+ e.stopImmediatePropagation();
+ openCardMenu(cardTrigger);
+});
+cardMenu.addEventListener('cancel',e=>{e.preventDefault();dismissCardMenu()});
+cardMenu.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(b?.hasAttribute('data-sheet-close')){dismissCardMenu();return}
+ if(b?.dataset.sheetAction){
+  const kind=b.dataset.sheetAction,target=b.dataset.sheetTarget;
+  if(kind!=='input'&&kind!=='edit'&&typeof txLeave==='function'&&!txLeave())return;
+  dismissCardMenu({kind,target});return;
+ }
+ if(e.target===cardMenu){
+  const r=cardMenu.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismissCardMenu();
+ }
+});
+window.addEventListener('popstate',()=>{
+ if(cardMenu.open&&!history.state?.[menuHistoryKey])finishCardMenu();
+ else if(!cardMenu.open&&history.state?.[menuHistoryKey]&&device()==='mobile')openCardMenu(cardTrigger);
+});
+if(history.state?.[menuHistoryKey]){
+ const state={...history.state};delete state[menuHistoryKey];history.replaceState(state,'');
+}
+window.addEventListener('resize',syncCardTrigger);
+syncCardTrigger();
 const observer=new MutationObserver(drawBar);observer.observe(document.getElementById('main'),{childList:true});observer.observe(document.getElementById('sidebar'),{childList:true});
 window.addEventListener('resize',()=>{if(device()!=='mobile'){cancelPress();if(editor.open)editor.close();if(input.open)input.close()}drawBar()});
 const keyboard=()=>{const v=window.visualViewport;document.body.classList.toggle('erp-bottom-keyboard',!!v&&innerHeight-v.height>130)};window.visualViewport?.addEventListener('resize',keyboard);drawBar();
