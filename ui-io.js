@@ -791,6 +791,7 @@
     var sh = A.openSheet({
       title: '입고 등록', sub: '사는 물건 → 창고', size: 'wide', body: body,
       footer: '<span class="tiny muted" id="inSum"></span><div class="spacer"></div>' +
+        (A.isMobile() ? '<label class="cont-chk"><input type="checkbox" id="inGo"><span>저장 후 계속</span></label>' : '') +
         '<button class="btn ghost" data-x="cancel">취소</button><button class="btn primary" data-x="save">저장</button>',
       mount: function (box, sh) {
         function refresh() {
@@ -844,6 +845,13 @@
           });
           if (show) refresh();
         }
+        /* 저장 후 계속 입력 — 품목 종류 · 업체 · 보관은 남기고 줄만 비운다 */
+        sh.contin = function () {
+          var last = IND.rows[IND.rows.length - 1] || {};
+          IND.rows = [newInRow({ kind: last.kind, vendor: last.vendor, wh: last.wh, meat: last.meat })];
+          var host = box.querySelector('#inRows'); if (host) host.innerHTML = '';
+          refresh();
+        };
         box.querySelector('[data-x="today"]').onclick = function () { box.querySelector('#inDate').value = A.today(); box.querySelector('#inDate').blur(); };
         box.querySelector('[data-x="add"]').onclick = function () { readIn(); IND.rows.push(newInRow()); refresh(); };
         box.querySelector('[data-x="excel"]').onclick = function () { IND = null; sh.close(); A.go('excel'); };
@@ -855,7 +863,8 @@
           if (!date) { A.toast('입고 날짜를 확인해 주세요.', 'err'); return; }
           var rows = IND.rows.filter(function (r) { return r.name && Number(r.kg) > 0; });
           if (!rows.length) { A.toast('품명과 중량을 적은 줄이 없습니다.', 'err'); return; }
-          saveIn(sh, date, rows);
+          var cont = !!(box.querySelector('#inGo') && box.querySelector('#inGo').checked);
+          saveIn(sh, date, rows, cont);
         };
         refresh();
         setTimeout(function () { var n = box.querySelector('[data-f="name"]'); if (n && A.isMobile()) n.focus(); }, 120);
@@ -890,7 +899,7 @@
       '</div>';
   }
   var KIND_CAT = { fg: '완제품', mat: '부재료', sub: '부자재' };
-  function saveIn(sh, date, rows) {
+  function saveIn(sh, date, rows, cont) {
     sh.el.querySelector('[data-x="save"]').disabled = true;
     var done = 0, fails = [], i = 0;
     function next() {
@@ -922,9 +931,16 @@
       }).then(null, function (e) { fails.push(r.name + ' — ' + ((e && e.message) || '저장 실패')); return next(); });
     }
     next().then(function () {
-      sh.close(); IND = null;
-      if (fails.length) A.toast(done + '건 저장 · ' + fails.length + '건 실패: ' + fails[0], 'err', 7000);
-      else A.toast(done + '건 입고 완료', 'ok', 4000);
+      if (fails.length || !cont || !sh.contin) {
+        sh.close(); IND = null;
+        if (fails.length) A.toast(done + '건 저장 · ' + fails.length + '건 실패: ' + fails[0], 'err', 7000);
+        else A.toast(done + '건 입고 완료', 'ok', 4000);
+        A.load({ force: true });
+        return;
+      }
+      sh.contin();
+      var sb = sh.el.querySelector('[data-x="save"]'); if (sb) sb.disabled = false;
+      A.toast(done + '건 입고 완료 · 이어서 입력하세요', 'ok', 3000);
       A.load({ force: true });
     });
   }
@@ -956,7 +972,9 @@
       '<p class="hint" style="margin:8px 0 0">해동 메모는 화면에 그대로 보이고, 완제품 입고 때 투입 원료육을 고르면 추적에 함께 나옵니다.</p>';
     A.openSheet({
       title: '해동 · 이동', sub: l.n, body: body,
-      footer: '<button class="btn ghost" data-x="cancel">취소</button><div class="spacer"></div><button class="btn primary" data-x="save">저장</button>',
+      footer: '<button class="btn ghost" data-x="cancel">취소</button><div class="spacer"></div>' +
+        (A.isMobile() ? '<label class="cont-chk"><input type="checkbox" id="thGo"><span>저장 후 계속</span></label>' : '') +
+        '<button class="btn primary" data-x="save">저장</button>',
       mount: function (box, sh) {
         var d = dir;
         box.querySelectorAll('#thawDir button').forEach(function (b) {
@@ -975,7 +993,10 @@
           var memo = box.querySelector('#thMemo').value.trim();
           SB.db.apply({ date: date, type: d, lot_id: l.dbid, kg: k, wh: d === 'thaw' ? 'F' : 'C', note: memo })
             .then(function () {
-              sh.close(); A.toast(d === 'thaw' ? '해동 ' + kgv(k) + ' 저장' : '재냉동 ' + kgv(k) + ' 저장', 'ok');
+              var cont = !!(box.querySelector('#thGo') && box.querySelector('#thGo').checked);
+              if (!cont) sh.close();
+              A.toast(d === 'thaw' ? '해동 ' + kgv(k) + ' 저장' : '재냉동 ' + kgv(k) + ' 저장', 'ok');
+              if (cont) box.querySelector('#thKg').value = '';
               A.load({ force: true });
             }, function (e) { A.toast((e && e.message) || '저장하지 못했습니다.', 'err', 5000); });
         };
@@ -1018,6 +1039,7 @@
     A.openSheet({
       title: '출고 등록', sub: '재고에서 빠지는 수량만 적으면 됩니다', body: body,
       footer: '<span class="tiny muted" id="outSum"></span><div class="spacer"></div>' +
+        (A.isMobile() ? '<label class="cont-chk"><input type="checkbox" id="outGo"><span>저장 후 계속</span></label>' : '') +
         '<button class="btn ghost" data-x="cancel">취소</button><button class="btn primary" data-x="save">저장</button>',
       mount: function (box, sh) {
         function refreshInfo() {
@@ -1090,6 +1112,15 @@
         };
         partnerCombo(box.querySelector('#outPartner'), function (it) { box.querySelector('#outPartner').value = it.value; });
         box.querySelector('#outQty').addEventListener('input', refreshInfo);
+        /* 저장 후 계속 입력 — 거래처 · 날짜 · 나가는 곳은 남기고 로트·수량만 비운다 */
+        sh.contin = function () {
+          d.lotId = null; d.qty = '';
+          box.querySelector('#outQty').value = '';
+          box.querySelector('#outNote').value = '';
+          var t = box.querySelector('#outLotTxt');
+          if (t) { t.textContent = '로트를 고르세요'; t.className = 'ph'; }
+          refreshInfo();
+        };
         box.querySelector('[data-x="cancel"]').onclick = sh.close;
         box.querySelector('[data-x="save"]').onclick = function () {
           if (!d.lotId) { A.toast('로트를 고르세요.', 'err'); return; }
@@ -1117,8 +1148,10 @@
             });
           }
           job.then(function () {
-            sh.close();
-            A.toast((site ? '현장투입 ' : '출고 ') + qty(k, d.kind === 'raw' ? 'kg' : '') + ' 저장', 'ok', 4000);
+            var cont = !!(box.querySelector('#outGo') && box.querySelector('#outGo').checked) && sh.contin;
+            if (!cont) sh.close();
+            A.toast((site ? '현장투입 ' : '출고 ') + qty(k, d.kind === 'raw' ? 'kg' : '') + ' 저장' + (cont ? ' · 이어서 입력하세요' : ''), 'ok', 4000);
+            if (cont) sh.contin();
             A.load({ force: true });
           }, function (e) { A.toast((e && e.message) || '출고하지 못했습니다.', 'err', 6000); });
         };

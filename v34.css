@@ -916,3 +916,202 @@ textarea.inp{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-h
   .kpis{grid-template-columns:1fr 1fr}
   .kpi .k-val{font-size:18px}
 }
+
+/* ============================================================================
+   v3.4.1 (2026-12-04) — PC 통일 + 폰 전면 개편
+   · 작업 버튼은 전 화면 같은 부품: [+ 입고][+ 해동·이동][+ 출고] (32px · + 아이콘)
+   · 분류 탭은 전 화면 같은 부품: 전체 · 원료육 · 완제품 · 부재료 · 부자재
+   · 폰: 헤더 1줄 · 메뉴 한 벌 · 오늘 현황 중복 제거 · 입출고 필터 접기 · FIFO 위로
+   ========================================================================== */
+
+/* ---------------- 공통 액션 버튼 ---------------- */
+.iogroup{display:inline-flex;align-items:center;gap:6px}
+.io-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;
+  border-radius:8px;border:1px solid var(--line-2);background:#fff;color:#2B3A51;font-size:12px;font-weight:700;
+  white-space:nowrap;letter-spacing:-.02em;box-shadow:0 1px 1px rgba(12,24,41,.05);
+  transition:background .12s,border-color .12s}
+.io-btn .i-ic{width:13px;height:13px;color:#54647D;flex:0 0 auto}
+.io-btn:hover{background:var(--surface-2);border-color:#C3CFDF}
+.io-btn.primary{background:linear-gradient(180deg,#3B82F6,#2563EB);border-color:var(--blue-ink);color:#fff;
+  box-shadow:0 1px 2px rgba(37,99,235,.35),inset 0 1px 0 rgba(255,255,255,.2)}
+.io-btn.primary .i-ic{color:#fff}
+.io-btn.primary:hover{background:linear-gradient(180deg,#4A8DF8,#2F6BEE)}
+.io-btn[disabled]{opacity:.4;background:#F6F8FB;border-color:var(--line);box-shadow:none}
+
+/* ---------------- 공통 분류 탭 ---------------- */
+.cattabs{display:inline-flex;align-items:center;gap:2px;height:32px;padding:3px;border-radius:9px;
+  background:#E9EEF6;box-shadow:inset 0 1px 2px rgba(16,32,58,.045);border:0}
+.cattabs .cat{height:26px;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 12px;
+  border-radius:7px;font-size:11.5px;font-weight:600;color:#61718A;white-space:nowrap;letter-spacing:-.02em;
+  background:none;border:0}
+.cattabs .cat:hover{color:var(--ink)}
+.cattabs .cat.on{background:#fff;color:var(--ink);font-weight:800;
+  box-shadow:0 1px 2px rgba(12,24,41,.14),0 0 0 .5px rgba(12,24,41,.05)}
+.cattabs .cat b{font-size:10px;font-weight:800;color:#93A1B5;font-variant-numeric:tabular-nums}
+.cattabs .cat.on b{color:var(--blue-ink)}
+
+/* ---------------- 재고 인덱스 — 분류 탭 + 검색·필터 한 줄 ---------------- */
+.ws .idx .cattabs{display:flex;width:100%;height:32px}
+.ws .idx .cattabs .cat{flex:1;padding:0;font-size:11px}
+.ws .idx .idxq{display:flex;align-items:center;gap:6px;margin-top:9px}
+.ws .idx .idxq .search{flex:1;min-width:0;width:auto}
+.ws .idx .idxq .fbtn{height:32px;padding:0 10px}
+.ws .idx .qf{margin-top:9px}
+.ws .idx .qf .qfc:last-child{margin-right:0}
+
+/* ---------------- 상세 헤더 액션 ---------------- */
+.doc .acts .iogroup{gap:7px}
+.doc .acts .io-btn{height:32px;font-size:12px}
+
+/* ---------------- 폰: 먼저 출고할 로트 위로 + 로트 카드 액션 ---------------- */
+.fifo-top{display:none}
+.lc-a{display:flex;gap:6px;margin-top:9px}
+.lc-a .btn{height:32px;font-size:12px;flex:1;border-radius:7px}
+
+/* ---------------- 오늘 현황 (중복 카드 제거한 새 구성) ---------------- */
+.dact{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.dlink{font-size:11.5px;font-weight:800;color:var(--blue-ink);background:none;border:0;padding:0;letter-spacing:-.02em}
+.dlink:hover{text-decoration:underline}
+.dlink.sm{font-size:10.5px;color:var(--mute-2)}
+.dcat{display:flex;align-items:center;gap:10px;margin:0 0 14px;flex-wrap:wrap}
+.dct{font-size:11px;font-weight:800;color:#8A98AD;letter-spacing:-.01em}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.dcard{background:#fff;border:1px solid var(--line);border-radius:11px;box-shadow:var(--shadow-1);overflow:hidden}
+.dcard header{display:flex;align-items:center;gap:8px;height:42px;padding:0 14px;border-bottom:1px solid var(--line)}
+.dcard h2{margin:0;font-size:12.5px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}
+.dcard header b{font-size:10.5px;font-weight:800;color:var(--blue-ink);background:var(--blue-soft);border-radius:5px;padding:1px 6px}
+.dcard header .dlink{margin-left:auto}
+.dfeed{display:flex;flex-direction:column}
+.df{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 14px;
+  border-bottom:1px solid var(--line-3);font-size:12px;background:none;border-left:0;border-right:0;border-top:0}
+.df:last-child{border-bottom:0}
+.df:hover{background:var(--surface-2)}
+.df .dt{font-size:10.5px;font-weight:700;color:#8A98AD;min-width:48px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.df .dt .hot{color:var(--red);font-weight:800}
+.df .dn{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:#16233A;letter-spacing:-.02em}
+.df .dq{font-variant-numeric:tabular-nums;font-weight:700;color:#2B3A51;white-space:nowrap}
+.dempty{padding:22px 14px;font-size:11.5px;color:var(--mute-2);text-align:center}
+
+/* ---------------- 메뉴 (≡ 시트 = 아래 더보기, 한 벌) ---------------- */
+.menupage{padding:2px 0 12px}
+.menut{font-size:10.5px;font-weight:800;letter-spacing:.05em;color:var(--mute-2);margin:14px 2px 7px}
+.menut:first-child{margin-top:0}
+.menulist{display:flex;flex-direction:column;gap:2px}
+.menurow{display:flex;align-items:center;gap:11px;width:100%;padding:10px;border-radius:9px;text-align:left;
+  background:#fff;border:1px solid var(--line)}
+.menurow:hover{background:var(--surface-2);border-color:#C3CFDF}
+.menurow .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--blue-soft);color:var(--blue);flex:0 0 auto}
+.menurow .ic svg{width:16px;height:16px}
+.menurow .ic.nv{background:#EEF3FA;color:#54647D}
+.menurow .tx{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.menurow .tx b{font-size:13px;font-weight:700;color:#16233A;letter-spacing:-.02em}
+.menurow .tx span{font-size:10.5px;color:var(--mute-2)}
+.menurow .go{margin-left:auto;color:#B6C1D1;font-size:16px;font-weight:700}
+.menufoot{margin:16px 2px 0;font-size:10.5px;color:var(--mute-2)}
+
+/* ---------------- 입출고 필터 시트 ---------------- */
+.hfs{margin-bottom:2px}
+.hfs-t{font-size:11px;font-weight:800;color:#8A98AD;margin:12px 0 6px;letter-spacing:-.01em}
+.hfs-t:first-child{margin-top:0}
+.hfchips{display:flex;gap:5px;flex-wrap:wrap}
+.hfs-d{display:flex;align-items:center;gap:6px;margin-top:8px}
+.hfs-d .inp{flex:1;min-width:0}
+.hfs .cattabs{display:flex;width:100%}
+.hfs .cattabs .cat{flex:1;padding:0;font-size:11.5px}
+
+/* ---------------- 저장 후 계속 입력 ---------------- */
+.cont-chk{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:#54647D;white-space:nowrap}
+.cont-chk input{width:16px;height:16px;margin:0;accent-color:#2563EB}
+
+/* ---------------- PC: 상단 네이비 바의 빠른 입고/출고는 화면 액션과 겹치므로 숨긴다 ---------------- */
+@media (min-width:901px){
+  .appbar .ab-cta{display:none}
+}
+
+/* ================================ 폰 ================================ */
+@media (max-width:900px){
+  /* 헤더 — 로고 + 이름 1줄 */
+  .appbar{padding:0 10px 0 6px;gap:6px}
+  .ab-brand{flex-direction:row;align-items:center;gap:7px;min-width:0}
+  .appbar .ab-mark{display:grid;width:26px;height:26px;border-radius:7px;flex:0 0 auto}
+  .ab-name{flex-direction:row;align-items:baseline;gap:0;min-width:0;line-height:1}
+  .ab-name b{font-size:13.5px;line-height:1;white-space:nowrap}
+  .ab-name .ab-sub{display:none}
+  .ab-right{gap:5px}
+
+  /* 입출고는 화면 안 액션 줄이 제목을 대신한다 — 제목 바까지 겹쳐 쌓지 않는다 */
+  body[data-view="history"] .topbar{display:none}
+
+  /* 화면 안에 액션이 이미 있는 곳에서는 상단 + 를 숨긴다 (같은 일을 두 버튼이 하지 않게) */
+  body[data-view="history"] .appbar .ab-cta,
+  body.stk-doc .appbar .ab-cta{display:none}
+
+  /* 액션 · 분류 탭 — 폰 규격 */
+  .iogroup{gap:5px}
+  .io-btn{height:36px;padding:0 10px;font-size:12.5px;border-radius:8px;flex:0 0 auto}
+  .io-btn .i-ic{width:12px;height:12px}
+  .cattabs{height:34px;width:100%;display:flex}
+  .cattabs .cat{flex:1;padding:0;font-size:11.5px;height:28px}
+  .cattabs .cat b{display:none}
+
+  /* 오늘 현황 */
+  .dact{gap:6px;margin:2px 0 10px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .dact::-webkit-scrollbar{display:none}
+  .dact .dlink{display:none}
+  .dcat{gap:8px;margin:0 0 12px}
+  .dcat .dct{display:none}
+  .dgrid{grid-template-columns:minmax(0,1fr);gap:10px}
+  .dcard header{height:40px;padding:0 12px}
+  .df{padding:9px 12px}
+
+  /* 입출고 머리 — 액션 + 필터 1줄, 검색 1줄 */
+  .page>.toolbar.iohead{margin:-10px -14px 8px;padding:8px 14px;min-height:0;background:#fff;
+    border-bottom:1px solid var(--line);flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none}
+  .page>.toolbar.iohead::-webkit-scrollbar{display:none}
+  .iohead .hcount{display:none}
+  .iohead .btn.ghost{height:36px;padding:0 10px;font-size:12.5px;flex:0 0 auto}
+  .iohead .fbtn{height:36px;flex:0 0 auto;margin-left:auto}
+  .page>.toolbar.iohead+.toolbar,
+  .page>.toolbar.ioq,
+  .page>.toolbar.iochips{margin:0 0 8px;padding:0;min-height:0;background:none;border:0;overflow:visible}
+  .ioq .search{flex:1 1 auto;min-width:0}
+  .iochips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .iochips::-webkit-scrollbar{display:none}
+  .iochips .fchips{flex-wrap:nowrap}
+  .iohead .iogroup{flex:0 0 auto}
+
+  /* 재고 목록 — 분류 탭 아래 검색·필터 */
+  .ws .idx .cattabs .cat{font-size:11px}
+  .ws .idx .idxq .search input{height:34px}
+  .ws .idx .idxq .fbtn{height:34px}
+
+  /* 재고 상세 — 액션 3개가 한 줄에 꽉 차게 */
+  .doc .acts{margin-top:8px}
+  .doc .acts .iogroup{display:flex;width:100%;gap:6px}
+  .doc .acts .io-btn{flex:1;height:36px;font-size:12.5px;padding:0 6px}
+  .fifo-top{display:block;margin-top:14px}
+  .fifo-top .sec{margin-bottom:6px}
+  .fifo-side .fifo{display:none}
+  .lc-a .btn{height:34px;font-size:12.5px}
+  .lotc{padding-bottom:11px}
+
+  /* 메뉴 화면 · 시트 */
+  .menupage{margin:0 -2px}
+  .menurow{padding:12px 10px}
+  .menurow .tx b{font-size:13.5px}
+  .sheet .menulist .menurow{padding:11px 9px}
+  .sheet .menut{margin:12px 2px 6px}
+
+  /* 필터 시트 */
+  .hfs .cattabs .cat{font-size:11.5px}
+  .hfs-d .inp{height:42px}
+
+  /* 시트 아래 — 계속 입력 체크박스가 버튼과 한 줄에 */
+  .sheet-f #inSum,.sheet-f #outSum{display:none}
+  .sheet-f .cont-chk{font-size:11px;flex:0 0 auto;gap:4px}
+  .sheet-f .cont-chk input{width:15px;height:15px}
+}
+
+/* 보관 칩이 열 폭을 넘치지 않게 줄바꿈 */
+.doc td.whc .wchs{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+.doc td.whc .wch{margin:0}

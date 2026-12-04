@@ -13,7 +13,7 @@
   var A = App, S = A.S;
   var esc = A.esc, nf = A.nf, kgv = A.kg, qty = A.qty, $ = A.$;
 
-  var GRP = { raw: '원료육', fg: '완제품', mat: '부재료', sub: '부자재·기타' };
+  var GRP = { raw: '원료육', fg: '완제품', mat: '부재료', sub: '부자재' };
   var GRP_SHORT = { raw: '원료육', fg: '완제품', mat: '부재료', sub: '부자재' };
   var MEAT_CLS = { '돈육': 'pork', '우육': 'beef', '계육': 'chick', '양육': 'lamb' };
   var MEAT_CH = { '돈육': '돈', '우육': '우', '계육': '계', '양육': '양' };
@@ -30,6 +30,13 @@
   }
   function dd(e) { return e ? A.daysBetween(e, A.today()) : null; }
   function dShortDot(d) { return d ? String(d).slice(2).replace(/-/g, '.') : '-'; }
+  /* 입출고 시각 — 'HH:MM' 이든 ISO 전체든 시:분만 */
+  function atTime(a) {
+    var s = String(a == null ? '' : a).trim();
+    if (!s) return '—';
+    var m = s.match(/(\d{2}):(\d{2})/);
+    return m ? m[1] + ':' + m[2] : s.slice(0, 5);
+  }
   function lotNo(l) {
     if (l.lot) return l.lot;
     return l.dbid ? 'L-' + String(l.dbid) : '—';
@@ -138,6 +145,8 @@
     var f = F();
     var tab = ['all', 'raw', 'fg', 'mat', 'sub'].indexOf(q) >= 0 ? q : 'raw';
     if (f.tab !== tab) { f.tab = tab; f.sel = ''; f.mdet = false; f.limit = 120; f.quick = ''; }
+    /* 폰에서 상세가 열려 있으면 상단 + 는 숨긴다 — 화면 안 액션과 겹치지 않게 */
+    try { document.body.classList.toggle('stk-doc', !!(f.mdet && A.isMobile())); } catch (e) { }
 
     var all = buildItems();
     var inTab = all.filter(function (x) { return tab === 'all' || x.grp === tab; });
@@ -191,7 +200,6 @@
     var totKg = 0, totLot = 0;
     inTab.forEach(function (x) { if (x.kind === 'raw') totKg += x.qty; totLot += x.lots.length; });
 
-    var SEG = [['all', '전체'], ['raw', '원료육'], ['fg', '완제품'], ['mat', '부재료'], ['sub', '부자재']];
     var msLabel = { q: '중량순', n: '이름순', e: '소비기한순', i: '최근입고순' };
 
     /* 목록이 아주 길면(전체 탭) 한 번에 다 그리지 않는다 — 120줄씩 */
@@ -205,9 +213,7 @@
 
     /* ---------------- 좌 : 품목 인덱스 ---------------- */
     h += '<aside class="idx">';
-    h += '<div class="seg" role="tablist">' + SEG.map(function (s) {
-      return '<button class="pill' + (tab === s[0] ? ' on' : '') + '" type="button" data-go="stock" data-arg="' + s[0] + '">' + s[1] + '</button>';
-    }).join('') + '</div>';
+    h += A.catTabs(tab, function (v) { return 'data-go="stock" data-arg="' + v + '"'; }, null, 'idx-cats');
 
     var qbtns = '';
     if (tab === 'fg') {
@@ -219,18 +225,15 @@
     }
     h += '<div class="qf">' + qbtns +
       '<button class="qfc ex' + (f.quick === 'exp' ? ' on' : '') + '" type="button" data-act="stkQuick" data-v="exp"><span class="d ex"></span>만료·임박<b>' + nf(cntE) + '</b></button>' +
-      '<span style="flex:1"></span><button class="qfbtn" type="button" data-act="fOpen" data-v="stock">' +
-      '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.8 2.6h8.4M3.4 6h5.2M4.9 9.4h2.2"/></svg>필터</button>' +
       '</div>';
 
-    /* 검색 · 적용된 필터 칩 — 좁은 인덱스 안에서 한 줄 */
-    h += '<div class="search" style="margin-top:9px;min-width:0;flex:0 0 auto;width:100%">' +
+    /* 검색 + [필터] — 입출고 화면과 같은 박스형 버튼 하나 */
+    h += '<div class="idxq"><div class="search">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>' +
-      '<input type="text" id="stkQ" value="' + esc(f.q || '') + '" placeholder="품목 · 업체 · 브랜드 검색"></div>';
-    var fchips = A.fBar('stock');
-    /* fBar 는 [필터] 버튼까지 포함한다 — 위 퀵필터 줄에 이미 버튼이 있으니 칩만 쓴다 */
-    fchips = String(fchips).replace(/^<button[\s\S]*?<\/button>/, '');
-    if (fchips) h += '<div class="fchips" style="margin-top:6px">' + fchips + '</div>';
+      '<input type="text" id="stkQ" value="' + esc(f.q || '') + '" placeholder="품목 · 업체 · 브랜드"></div>' +
+      A.fBarBtn('stock') + '</div>';
+    var fchips = A.fBarChips('stock');
+    if (fchips) h += '<div class="idxfc" style="margin-top:6px">' + fchips + '</div>';
 
     h += '<div class="idxm"><b>' + nf(list.length) + '</b>개 품목<span class="d"></span>' +
       (tab === 'raw' || tab === 'all' ? nf(totKg, 2) + ' kg' : nf(totLot) + '로트') +
@@ -311,11 +314,11 @@
     h += '<h1>' + esc(x.name) + '</h1>';
     if (x.code) h += '<span class="code">' + esc(x.code) + '</span>';
     h += '<span class="cat">' + esc(GRP[x.grp] || '원료육') + (x.active === false ? ' · 미사용' : '') + '</span>';
-    h += '<div class="acts">';
-    h += '<button class="btn" type="button" data-act="docOut"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5V6.2M5.2 8.9 8 6.1l2.8 2.8"/><path d="M2.8 11.5v1.2h10.4v-1.2"/></svg>출고</button>';
-    if (x.grp === 'raw') h += '<button class="btn" type="button" data-act="docThaw"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.4 3.2v6.1a2.4 2.4 0 1 0 3.2 0V3.2a1.6 1.6 0 0 0-3.2 0z"/><path d="M11.9 5.4h2.3M11.9 8h2.3"/></svg>해동·이동</button>';
-    h += '<button class="btn pri primary" type="button" data-act="docIn"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.6v6.3M5.2 6.2 8 9l2.8-2.8"/><path d="M2.8 11.5v1.2h10.4v-1.2"/></svg>입고</button>';
-    h += '</div></div>';
+    h += '<div class="acts">' + A.ioActions([
+      ['docIn', '', '입고', 1],
+      ['docThaw', '', '해동·이동', 0, x.grp !== 'raw'],
+      ['docOut', '', '출고', 0]
+    ]) + '</div></div>';
 
     h += '<div class="kpi2"><div class="big">' + nf(x.qty, x.unit === 'kg' ? 2 : 0) + '<span class="u">' + esc(x.unit) + '</span><span class="of">총 보유</span></div>' +
       '<div class="stats">' +
@@ -332,6 +335,9 @@
         '<span class="sp"></span>냉장 해동중 <b>' + nf(x.chilled, 2) + ' kg</b><i>' + cp + '%</i></div>' +
         '<div class="trk"><span class="f" style="width:' + fp + '%"></span><span class="c" style="width:' + cp + '%"></span></div></div>';
     }
+
+    /* 폰 — 먼저 출고할 로트를 맨 위(요약 바로 아래)로 올린다. PC 에서는 숨긴다 */
+    h += '<div class="fifo-top">' + fifoHTML(x, fifo) + '</div>';
 
     /* 보유 로트 표 */
     h += '<section class="lots"><div class="sec"><h2>보유 로트</h2><span class="cnt">' + x.lots.length + '</span>' +
@@ -362,13 +368,24 @@
           (L.kind === 'raw' ? 'data-act="lotSheet" data-v="' + L.dbid + '"' : (L.id ? 'data-act="fpSheet" data-v="' + L.id + '"' : 'disabled')) +
           '>···</button>';
       };
+      /* 로트 카드에서 바로 출고 · 해동 — 상세를 오가며 로트를 다시 고르지 않게 */
+      var lotActs = function (L) {
+        var b = '';
+        if (L.kind === 'raw') {
+          if (L.qty > 0.004) b += '<button class="btn sm" type="button" data-act="outSheet" data-v="' + L.dbid + '">출고</button>';
+          if (L.fq > 0.004) b += '<button class="btn sm ghost" type="button" data-act="thawSheet" data-v="' + L.dbid + '">해동·이동</button>';
+        } else if (L.id && L.qty > 0.0005) {
+          b += '<button class="btn sm" type="button" data-act="outSheet" data-v="fp:' + L.id + '">출고</button>';
+        }
+        return b ? '<div class="lc-a">' + b + '</div>' : '';
+      };
 
       /* PC — 표 */
       h += '<div class="lt-pc"><table class="lt"><colgroup><col style="width:172px"><col style="width:auto"><col style="width:112px">' +
         '<col style="width:92px"><col style="width:152px"><col style="width:132px"><col style="width:34px"></colgroup>' +
         '<thead><tr><th>보관</th><th>브랜드 / 원산지 · 업체</th><th>로트</th><th>입고일</th><th>소비기한</th><th class="r">잔여</th><th></th></tr></thead><tbody>';
       lots.forEach(function (L) {
-        h += '<tr><td class="whc">' + whTag(L) + '</td>' +
+        h += '<tr><td class="whc"><span class="wchs">' + whTag(L) + '</span></td>' +
           '<td class="br"><div class="brw"><span class="bt">' + esc(String(brandOf(L)).slice(0, 1)) + '</span><div class="btx">' +
           '<b>' + esc(brandOf(L)) + '</b><em>' + esc(subOf(L)) + '</em></div></div></td>' +
           '<td class="lot">' + esc(lotNo(L)) + '</td>' +
@@ -389,6 +406,7 @@
           '<span>' + (L.inD ? '입고 ' + String(L.inD).replace(/-/g, '.') : '입고 —') + '</span>' +
           '<span>' + (L.exp ? String(L.exp).replace(/-/g, '.') : '기한 미등록') + (L.exp ? ' ' : '') + (L.exp ? ddday(L.exp) : '') + '</span></div>' +
           (L.kind === 'raw' && L.fq > 0.004 && L.cq > 0.004 ? '<div class="lc-s">냉동 ' + nf(L.fq, 2) + ' · 냉장 ' + nf(L.cq, 2) + '</div>' : '') +
+          lotActs(L) +
           '</div>';
       });
       h += '</div>';
@@ -396,7 +414,7 @@
     h += '</section>';
 
     /* 하단 — 타임라인 + FIFO */
-    h += '<section class="bot"><div class="evs">' + timelineHTML(x) + '</div><div>';
+    h += '<section class="bot"><div class="evs">' + timelineHTML(x) + '</div><div class="fifo-side">';
     h += fifoHTML(x, fifo);
     h += locsHTML(x);
     h += '</div></section>';
@@ -602,7 +620,7 @@
   /* ==========================================================================
      ③ 오늘 현황 — 히어로(전체 창고 요약 · 냉동/냉장 비중) + 기존 대시보드
      ========================================================================== */
-  var baseDash = A.VIEWS.dash;
+  var baseDash = A.VIEWS.dash;   /* v3.3 대시보드 — 더 이상 쓰지 않는다(중복 카드 제거) */
   function heroHTML() {
     var t = A.today();
     var rawQ = 0, rawF = 0, rawC = 0, rawLots = 0, fgItems = 0;
@@ -631,7 +649,7 @@
     h += '<div class="hsub">전체 창고 ' + nf(rawLots) + '로트 · 재고 있는 품목 ' + nf(liveItems) + '개를 한 화면에</div>';
     h += '</div><div class="hright">';
     h += '<div class="hstat"><em>원료육 재고</em><b>' + nf(rawQ, 2) + '<small>kg</small></b><i>' + nf(rawLots) + '로트</i></div>';
-    h += '<div class="hstat"><em>완제품·부자재</em><b>' + nf(fgItems) + '<small>개</small></b><i>등록 ' + nf(S.FP.fps.length) + '개</i></div>';
+    h += '<div class="hstat"><em>완제품·부재료·부자재</em><b>' + nf(fgItems) + '<small>개</small></b><i>등록 ' + nf(S.FP.fps.length) + '개</i></div>';
     h += '<div class="hstat"><em>오늘 입출고</em><b>' + nf(cin + cout) + '<small>건</small></b><i>입고 ' + cin + ' · 출고 ' + cout + '</i></div>';
     h += '<div class="hstat"><em>소비기한 경보</em><b>' + nf(over + d7) + '<small>로트</small></b><i>' + (over ? '경과 ' + over + ' · ' : '') + 'D-7 ' + d7 + '</i></div>';
     h += '</div>';
@@ -643,10 +661,60 @@
     h += '</div>';
     return h;
   }
-  A.VIEWS.dash = function (q) {
-    var body = '';
-    try { body = baseDash ? baseDash(q) : ''; } catch (e) { console.error(e); }
-    return heroHTML() + body;
+  A.VIEWS.dash = function () {
+    var h = heroHTML();
+    var t = A.today();
+
+    /* 오늘 입출고 — 진짜 기록만. 히어로에 이미 숫자가 있으니 여기서는 줄만 짧게 */
+    var rows = [];
+    S.ST.logs.forEach(function (e) {
+      if (e.d !== t) return;
+      var kd = e.t === 'in' ? '입고' : (e.t === 'out' ? '출고' : (e.t === 're' ? '재냉동' : '해동'));
+      rows.push({ at: e.at || '', kd: kd, n: e.n, q: kgv(e.k), cls: e.t === 'in' ? 'blue' : (e.t === 'out' ? 'green' : 'orange') });
+    });
+    S.FP.fpLogs.forEach(function (g) {
+      if (g.d !== t || g.undone) return;
+      rows.push({ at: g.at || '', kd: g.t === 'IN' ? '입고' : '출고', n: g.n, q: qty(g.q, g.unit), cls: g.t === 'IN' ? 'blue' : 'green' });
+    });
+    rows.sort(function (a, b) { return (b.at || '') > (a.at || '') ? 1 : -1; });
+    var feed = '';
+    if (!rows.length) feed = '<div class="dempty">오늘 등록된 입고 · 출고가 아직 없습니다.</div>';
+    else feed = '<div class="dfeed">' + rows.slice(0, 6).map(function (r) {
+      return '<button class="df" type="button" data-go="history">' +
+        '<span class="dt">' + esc(atTime(r.at)) + '</span>' +
+        '<span class="badge ' + r.cls + '">' + esc(r.kd) + '</span>' +
+        '<span class="dn">' + esc(r.n) + '</span><span class="dq">' + esc(r.q) + '</span></button>';
+    }).join('') + '</div>';
+
+    /* 소비기한 임박 — 경과 · D-30 상위 5 */
+    var al = [];
+    try { al = A.expiryAlerts() || []; } catch (e) { }
+    al = al.filter(function (a) { return a.d !== null && a.d <= 30; })
+      .sort(function (a, b) { return a.d - b.d; });
+    var ex = '';
+    if (!al.length) ex = '<div class="dempty">30일 안에 소비기한이 닥지는 로트가 없습니다.</div>';
+    else ex = '<div class="dfeed">' + al.slice(0, 5).map(function (a) {
+      return '<button class="df" type="button" data-act="goExpiry">' +
+        '<span class="dt">' + (a.d < 0 ? '<b class="hot">' + Math.abs(a.d) + '일 경과</b>' : 'D-' + a.d) + '</span>' +
+        '<span class="dn">' + esc(a.n) + '</span>' +
+        '<span class="dq">' + esc(a.unit === 'kg' ? kgv(a.q) : qty(a.q, a.unit)) + '</span></button>';
+    }).join('') + '</div>';
+
+    h += '<div class="dact">' + A.ioActions() +
+      '<span class="spacer"></span>' +
+      '<button class="dlink" type="button" data-go="history">입출고 전체 보기 →</button></div>';
+
+    /* 분류별 재고 — 숫자를 또 나열하지 않고, 같은 탭으로 재고 화면에 바로 들어간다 */
+    h += '<div class="dcat"><span class="dct">분류별 재고</span>' +
+      A.catTabs('', function (v) { return 'data-go="stock" data-arg="' + v + '"'; }) + '</div>';
+
+    h += '<div class="dgrid">' +
+      '<section class="dcard"><header><h2>오늘 입출고</h2><b>' + nf(rows.length) + '건</b>' +
+      '<button class="dlink sm" type="button" data-go="history">전체</button></header>' + feed + '</section>' +
+      '<section class="dcard"><header><h2>소비기한 임박</h2><b>' + nf(al.length) + '로트</b>' +
+      '<button class="dlink sm" type="button" data-act="goExpiry">전체</button></header>' + ex + '</section>' +
+      '</div>';
+    return h;
   };
 
   /* ==========================================================================
@@ -726,7 +794,12 @@
       }).join('') + '</div>' +
       '<div class="hp-sep"></div><button class="hp-r" type="button" data-act="goExpiry"><span class="ic nv">' + ic('arrow') + '</span>소비기한 임박 전체 보기</button>';
   }
-  A.act('goExpiry', function () { popClose(); A.go('expiry', 'all'); });
+  A.act('goExpiry', function () {
+    popClose();
+    var f = F();
+    f.quick = 'exp'; f.tab = 'all'; f.sel = ''; f.mdet = false; f.limit = 120;
+    A.go('stock', 'all');
+  });
 
   function userMenu() {
     return '<div class="hp-h">내 계정</div>' +
@@ -910,40 +983,142 @@
     }
   }
 
-  /* 폰 「더보기」 — 시트 */
+  /* ==========================================================================
+     메뉴 — v3.4 한 벌. ≡ 시트와 아래 「더보기」가 같은 목록을 쓴다 (v3.3.1 잔재 없음)
+     ========================================================================== */
+  var MENU = [
+    ['dash', '', '오늘 현황', '전체 창고 요약 · 오늘 입출고', 'grid'],
+    ['stock', 'raw', '재고', '품목 · 로트 · 선입선출', 'box'],
+    ['history', '', '입출고', '입고 · 해동·이동 · 출고 내역', 'in'],
+    ['manage', 'items', '품목', '품목 마스터 · 사용/미사용', 'tag'],
+    ['manage', 'partners', '거래처', '거래처 검색 · 최근 입출고', 'make'],
+    ['manage', 'audit', '변경이력', '누가 무엇을 바꿨나', 'trace'],
+    ['settings', '', '설정', '메뉴 · 화면 · 열 · 계정', 'gear']
+  ];
+  function menuRows(cls) {
+    return MENU.map(function (m) {
+      return '<button class="' + (cls || 'menurow') + '" type="button" data-act="menuGo" data-v="' + m[0] + '" data-arg="' + (m[1] || '') + '">' +
+        '<span class="ic">' + ic(m[4]) + '</span>' +
+        '<span class="tx"><b>' + m[2] + '</b><span>' + m[3] + '</span></span>' +
+        '<span class="go">›</span></button>';
+    }).join('');
+  }
+  function toolRows(cls) {
+    return '<button class="' + (cls || 'menurow') + '" type="button" data-act="goExcel"><span class="ic nv">' + ic('xls') + '</span>' +
+      '<span class="tx"><b>엑셀</b><span>일괄 입고 · 내보내기</span></span><span class="go">›</span></button>' +
+      '<button class="' + (cls || 'menurow') + '" type="button" data-act="reload"><span class="ic nv">' + ic('refresh') + '</span>' +
+      '<span class="tx"><b>서버에서 다시 불러오기</b></span><span class="go">›</span></button>' +
+      '<button class="' + (cls || 'menurow') + '" type="button" data-act="logout"><span class="ic nv">' + ic('out') + '</span>' +
+      '<span class="tx"><b>로그아웃</b></span><span class="go">›</span></button>';
+  }
+  A.act('menuGo', function (v, el) {
+    popClose();
+    A.go(v, (el && el.getAttribute('data-arg')) || '');
+  });
+  /* 아래 「더보기」 탭 화면 */
+  A.VIEWS.more = function () {
+    return '<div class="menupage"><div class="menut">메뉴</div>' + menuRows() +
+      '<div class="menut">도구</div>' + toolRows() +
+      '<p class="menufoot">미르스타푸드 ERP v3.4.1 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p></div>';
+  };
+
+  /* ≡ 햄버거 — 같은 목록을 시트로 */
   function moreSheet() {
-    var body = '';
-    [['manage', 'items', '품목·거래처', '마스터 · 변경이력', 'tag'],
-      ['settings', '', '설정 · 이력', '메뉴 · 화면 · 열 · 계정', 'gear'],
-      ['excel', 'import', '엑셀', '일괄 입고 · 내보내기', 'xls']].forEach(function (r) {
-      body += '<button class="hp-r" type="button" data-act="sheetGo" data-go="' + r[0] + '" data-arg="' + r[1] + '" style="padding:12px 6px">' +
-        '<span class="ic">' + ic(r[4]) + '</span><span class="tx" style="font-size:13.5px">' + r[2] + '<span>' + r[3] + '</span></span>' +
-        '<span class="r" style="font-size:15px">›</span></button>';
-    });
-    body += '<div class="hp-sep"></div>' +
-      '<button class="hp-r" type="button" data-act="reload" style="padding:12px 6px"><span class="ic nv">' + ic('refresh') + '</span><span class="tx" style="font-size:13.5px">서버에서 다시 불러오기</span></button>' +
-      '<button class="hp-r" type="button" data-act="logout" style="padding:12px 6px"><span class="ic nv">' + ic('out') + '</span><span class="tx" style="font-size:13.5px">로그아웃</span></button>' +
-      '<div style="padding:10px 8px 4px;font-size:10.5px;color:#93A1B5;line-height:1.5">미르스타푸드 ERP v3.4 · ' +
-      esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</div>';
+    var body = '<div class="menulist">' + menuRows() + '</div>' +
+      '<div class="menut">도구</div><div class="menulist">' + toolRows() + '</div>';
     A.openSheet({
-      title: '더보기', sub: '품목·거래처 · 설정 · 엑셀', body: body,
+      title: '메뉴', sub: 'v3.4.1 · 7개 화면', body: body,
       footer: '<button class="btn ghost" data-x="cancel">닫기</button>',
       mount: function (box, sh) {
         box.querySelector('[data-x="cancel"]').onclick = sh.close;
-        box.querySelectorAll('[data-go]').forEach(function (b) {
-          b.addEventListener('click', function () { sh.close(); });
-        });
         box.querySelectorAll('[data-act]').forEach(function (b) {
-          b.addEventListener('click', function () { sh.close(); });
+          b.addEventListener('click', function () { setTimeout(sh.close, 0); });
         });
       }
     });
   }
 
+  /* ==========================================================================
+     폰 입출고 — 유형 · 분류 · 기간을 [필터] 시트 하나에 접는다
+     ========================================================================== */
+  function p2d(n) { return (n < 10 ? '0' : '') + n; }
+  function ymd(dt) { return dt.getFullYear() + '-' + p2d(dt.getMonth() + 1) + '-' + p2d(dt.getDate()); }
+  function rangeOf(p) {
+    var t = new Date(), y = t.getFullYear(), m = t.getMonth(), d = t.getDate();
+    if (p === 'today') return [ymd(t), ymd(t)];
+    if (p === 'week') { var w = (t.getDay() + 6) % 7; return [ymd(new Date(y, m, d - w)), ymd(new Date(y, m, d - w + 6))]; }
+    if (p === 'month') return [ymd(new Date(y, m, 1)), ymd(new Date(y, m + 1, 0))];
+    return ['', ''];
+  }
+  function histFilter() {
+    var F = S.hist || (S.hist = { kind: 'all', cat: 'all', q: '', from: '', to: '' });
+    var d = { kind: F.kind || 'all', cat: F.cat || 'all', from: F.from || '', to: F.to || '', preset: F.preset || '' };
+    var K = [['all', '전체'], ['in', '입고'], ['out', '출고'], ['thaw', '해동·이동']];
+    var P = [['today', '오늘'], ['week', '이번주'], ['month', '이번달'], ['all', '전체']];
+
+    function paint(host) {
+      var f = host.querySelector('#hfFrom'), t = host.querySelector('#hfTo');
+      if (f) d.from = A.parseSmartDate(f.value.trim()) || '';
+      if (t) d.to = A.parseSmartDate(t.value.trim()) || '';
+      host.innerHTML =
+        '<div class="hfs-t">유형</div><div class="chips hfchips">' + K.map(function (k) {
+          return '<button class="chip soft' + (d.kind === k[0] ? ' on' : '') + '" type="button" data-hfk="' + k[0] + '">' + k[1] + '</button>';
+        }).join('') + '</div>' +
+        '<div class="hfs-t">분류</div>' + A.catTabs(d.cat, function (v) { return 'data-hfc="' + v + '"'; }) +
+        '<div class="hfs-t">기간</div><div class="chips hfchips">' + P.map(function (p) {
+          var on = d.preset ? d.preset === p[0] : (p[0] === 'all' && !d.from && !d.to);
+          return '<button class="chip soft' + (on ? ' on' : '') + '" type="button" data-hfp="' + p[0] + '">' + p[1] + '</button>';
+        }).join('') + '</div>' +
+        '<div class="hfs-d">' + A.dateInput(d.from, 'hfFrom', '시작일') + '<span class="periodsep">~</span>' + A.dateInput(d.to, 'hfTo', '끝일') + '</div>';
+      A.bindDates(host);
+      host.querySelectorAll('[data-hfk]').forEach(function (b) {
+        b.onclick = function () { d.kind = b.getAttribute('data-hfk'); paint(host); };
+      });
+      host.querySelectorAll('[data-hfc]').forEach(function (b) {
+        b.onclick = function () { d.cat = b.getAttribute('data-hfc'); paint(host); };
+      });
+      host.querySelectorAll('[data-hfp]').forEach(function (b) {
+        b.onclick = function () {
+          var p = b.getAttribute('data-hfp'), r = rangeOf(p);
+          d.from = r[0]; d.to = r[1]; d.preset = (p === 'all' ? '' : p);
+          paint(host);
+        };
+      });
+    }
+
+    A.fOpenSheet('history', {
+      title: '필터', hint: '유형 · 분류 · 기간을 고르고, 필요하면 아래에 검색 조건을 더하세요.',
+      before: '<div class="hfs" id="hfBox"></div>',
+      mount: function (box) {
+        var host = box.querySelector('#hfBox');
+        paint(host);
+        var reset = box.querySelector('[data-x="reset"]');
+        if (reset) reset.addEventListener('click', function () {
+          d.kind = 'all'; d.cat = 'all'; d.from = ''; d.to = ''; d.preset = ''; paint(host);
+        });
+      },
+      apply: function () {
+        F.kind = d.kind || 'all'; F.cat = d.cat || 'all';
+        F.from = d.from || ''; F.to = d.to || ''; F.preset = d.preset || '';
+        if (F.cat !== 'raw' && F.kind === 'thaw') F.kind = 'all';
+      }
+    });
+  }
+  var baseFOpen = A.ACTS.fOpen;
+  A.act('fOpen', function (v) {
+    if (v === 'history' && A.isMobile()) { histFilter(); return; }
+    if (baseFOpen) baseFOpen(v);
+  });
+
   /* 위 탭 활성 · 본문 화면 표시 */
   function updateTop() {
     var v = S.view, q = S.q[v] || '';
     document.body.setAttribute('data-view', v);
+    /* 재고 상세(폰)일 때만 상단 + 를 숨긴다 — 다른 화면으로 가면 곧바로 해제 */
+    try {
+      document.body.classList.toggle('stk-doc',
+        v === 'stock' && A.isMobile() && !!(S.stk && S.stk.mdet));
+    } catch (e) { }
     var on = v === 'dash' ? 'dash' : ((v === 'stock' || v === 'expiry') ? 'stock' :
       (v === 'history' ? 'history' : ((v === 'manage' || v === 'settings' || v === 'excel' || v === 'more' || v === 'input') ? 'manage' : '')));
     var nav = $('topNav');

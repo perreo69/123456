@@ -712,7 +712,7 @@
   function itemsBody() {
     var F = S.if_ = S.if_ || { q: '', cat: 'all', zero: false };
     var all = itemRows();
-    var cnt = { all: all.length, fg: 0, mat: 0, sub: 0 };
+    var cnt = { all: all.length, raw: 0, fg: 0, mat: 0, sub: 0 };
     all.forEach(function (x) { if (cnt[x.grp] !== undefined) cnt[x.grp]++; });
     var list = all.filter(function (p) {
       if (F.cat !== 'all' && p.grp !== F.cat) return false;
@@ -723,10 +723,9 @@
       return true;
     }).sort(function (a, b) { return String(a.n).localeCompare(String(b.n), 'ko'); });
     var h = '<div class="toolbar"><div class="search"><input type="text" id="itQ" value="' + esc(F.q) + '" placeholder="품명 · 코드"></div>' +
-      A.fBar('items') +
-      '<div class="chips">' + ITEM_CATS.map(function (c) {
-        return '<button class="chip soft' + (F.cat === c[0] ? ' on' : '') + '" data-act="itCat" data-v="' + c[0] + '">' + c[1] + ' ' + (cnt[c[0]] || 0) + '</button>';
-      }).join('') + '</div><div class="spacer"></div>' +
+      A.fBarBtn('items') +
+      (A.catTabs ? A.catTabs(F.cat, function (v) { return 'data-act="itCat" data-v="' + v + '"'; }) : '') +
+      '<div class="spacer"></div>' +
       '<button class="chip soft' + (F.zero ? ' on' : '') + '" data-act="itZero" data-v="1">미사용 포함</button>' +
       '<button class="btn sm" data-act="productNew">＋ 새 품목</button></div>';
     if (A.isMobile()) {

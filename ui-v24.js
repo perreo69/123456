@@ -16,8 +16,43 @@
   var KINDS = [
     ['all', '전체'], ['in', '입고'], ['out', '출고'], ['thaw', '해동 · 이동']
   ];
-  var CATS = [['all', '전체'], ['raw', '원료육'], ['fg', '완제품'], ['mat', '부재료'], ['sub', '부자재·기타']];
-  var CATNAME = { raw: '원료육', fg: '완제품', mat: '부재료', sub: '부자재·기타' };
+  var KINDNAME = { all: '전체', in: '입고', out: '출고', thaw: '해동·이동' };
+  var CATNAME = { all: '전체', raw: '원료육', fg: '완제품', mat: '부재료', sub: '부자재' };
+
+  /* ---------------------- 공통 부품 — 전 화면이 같은 규격으로 쓴다 ----------------------
+     작업 흐름 순서는 언제나 [입고] → [해동·이동] → [출고]이고, 아이콘은 + 하나로 통일한다. */
+  var PLUS = '<svg class="i-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" ' +
+    'stroke-linecap="round" aria-hidden="true"><path d="M8 3.3v9.4M3.3 8h9.4"/></svg>';
+  A.ioBtn = function (act, v, label, primary, dis) {
+    return '<button class="io-btn' + (primary ? ' primary' : '') + '" type="button" data-act="' + act + '"' +
+      (v != null && v !== '' ? ' data-v="' + v + '"' : '') + (dis ? ' disabled aria-disabled="true" title="원료육에서만 쓰는 작업입니다"' : '') +
+      '>' + PLUS + '<span>' + label + '</span></button>';
+  };
+  A.ioActions = function (acts) {
+    acts = acts || [['io', 'in', '입고', 1], ['io', 'thaw', '해동·이동', 0], ['io', 'out', '출고', 0]];
+    return '<div class="iogroup" role="group" aria-label="입출고 작업">' +
+      acts.map(function (a) { return A.ioBtn(a[0], a[1], a[2], a[3], a[4]); }).join('') + '</div>';
+  };
+  /* 4대 분류 탭 — 재고 · 입출고 · 품목 · 오늘 현황이 모두 이 부품 하나를 쓴다 */
+  var CATS5 = [['all', '전체'], ['raw', '원료육'], ['fg', '완제품'], ['mat', '부재료'], ['sub', '부자재']];
+  A.CATS5 = CATS5;
+  A.catTabs = function (cur, attrFn, counts, cls) {
+    cur = cur || 'all';
+    return '<div class="cattabs' + (cls ? ' ' + cls : '') + '" role="tablist" aria-label="분류">' +
+      CATS5.map(function (c) {
+        var on = cur === c[0], n = counts ? counts[c[0]] : null;
+        return '<button class="cat' + (on ? ' on' : '') + '" type="button" role="tab" aria-selected="' + on + '" ' +
+          (attrFn ? attrFn(c[0]) : '') + '>' + c[1] + (n != null && n !== '' ? '<b>' + n + '</b>' : '') + '</button>';
+      }).join('') + '</div>';
+  };
+  function periodLabel(F) {
+    if (F.preset) return { today: '오늘', week: '이번주', month: '이번달' }[F.preset] || '기간';
+    var f = F.from ? A.dShort2(F.from) : '', t = F.to ? A.dShort2(F.to) : '';
+    if (f && t) return f + '~' + t;
+    if (f) return f + '~';
+    if (t) return '~' + t;
+    return '';
+  }
   /* 기간 프리셋 — 시작일·끝일과 같은 값만 본다 */
   var PRESETS = [['today', '오늘'], ['week', '이번주'], ['month', '이번달'], ['all', '전체']];
   function p2(n) { return (n < 10 ? '0' : '') + n; }
@@ -86,42 +121,51 @@
       return true;
     });
 
-    var h = '<div class="toolbar">' +
-      '<button class="btn sm primary" type="button" data-act="io" data-v="in">＋ 입고</button>' +
-      /* v3.4 — 분류와 상관없이 네 버튼을 늘 보이게. 해동·이동은 냉동 원료육 로트만 고르게 된다 */
-      '<button class="btn sm" type="button" data-act="io" data-v="thaw">＋ 해동 · 이동</button>' +
-      '<button class="btn sm" type="button" data-act="io" data-v="out">＋ 출고</button>' +
+    var applied = '';
+    if (F.kind !== 'all') applied += '<button class="fchip" type="button" data-act="histKind" data-v="all">유형: <b>' + esc(KINDNAME[F.kind] || F.kind) + '</b><span class="fx">×</span></button>';
+    if (F.cat !== 'all') applied += '<button class="fchip" type="button" data-act="histCat" data-v="all">분류: <b>' + esc(CATNAME[F.cat] || F.cat) + '</b><span class="fx">×</span></button>';
+    var pl = periodLabel(F);
+    if (pl) applied += '<button class="fchip" type="button" data-act="histPreset" data-v="all">기간: <b>' + esc(pl) + '</b><span class="fx">×</span></button>';
+    var fchips = A.fBarChips('history');
+    var countTxt = nf(list.length) + ' / ' + nf(all) + '건';
+    var searchBox = '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>' +
+      '<input type="text" id="histQ" value="' + esc(F.q) + '" placeholder="품목 · 거래처 · 로트 · 작업자">';
+    if (F.q) searchBox += '<button class="x" type="button" data-act="histClearQ" aria-label="검색어 지우기">×</button>';
+    searchBox += '</div>';
+
+    /* 머리 — 액션(입고 → 해동·이동 → 출고) · 엑셀 · 필터. 모든 화면이 같은 규격 */
+    var h = '<div class="toolbar iohead">' + A.ioActions() +
       '<button class="btn sm ghost" type="button" data-go="excel">엑셀</button>' +
-      '<div class="spacer"></div>' +
-      '<span class="tiny muted">' + esc(F.cat === 'all' ? '전체 창고' : CATNAME[F.cat]) + '</span>' +
-      '</div>' +
-      /* 필터 줄 — 검색창이 맨 왼쪽 */
-      '<div class="toolbar filterbar">' +
-      '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>' +
-      '<input type="text" id="histQ" value="' + esc(F.q) + '" placeholder="품목 · 거래처 · 로트 · 작업자"></div>' +
-      A.fBar('history') +
-      '<span class="tiny muted">유형</span><div class="chips">' + KINDS.map(function (x) {
-        if (x[0] === 'thaw' && F.cat !== 'raw') return '';
-        return '<button class="chip soft' + (F.kind === x[0] ? ' on' : '') + '" data-act="histKind" data-v="' + x[0] + '">' + x[1] + '</button>';
-      }).join('') + '</div>' +
-      '<span class="tiny muted">분류</span><div class="chips">' + CATS.map(function (x) {
-        return '<button class="chip soft' + (F.cat === x[0] ? ' on' : '') + '" data-act="histCat" data-v="' + x[0] + '">' + x[1] + '</button>';
-      }).join('') + '</div>' +
-      '<div class="spacer"></div>' +
-      (A.isMobile() ? '' : A.colBtn('history')) +
-      '</div>' +
-      /* 기간 줄 — 오늘 · 이번주 · 이번달 · 전체 + 시작일 ~ 끝일 */
-      '<div class="toolbar periodbar">' +
-      '<span class="tiny muted">기간</span><div class="chips">' + PRESETS.map(function (x) {
-        return '<button class="chip period' + (presetOn(F, x[0]) ? ' on' : '') + '" data-act="histPreset" data-v="' + x[0] + '">' + x[1] + '</button>';
-      }).join('') + '</div>' +
-      A.dateInput(F.from, 'histFrom', '시작일') +
-      '<span class="periodsep">~</span>' +
-      A.dateInput(F.to, 'histTo', '끝일') +
-      (F.from || F.to ? '<button class="btn sm ghost" data-act="histClear" type="button">기간 해제</button>' : '') +
-      '<div class="spacer"></div>' +
-      '<span class="tiny muted">' + nf(list.length) + ' / ' + nf(all) + '건</span>' +
-      '</div>';
+      '<div class="spacer"></div>' + A.fBarBtn('history') +
+      '<span class="tiny muted hcount">' + countTxt + '</span></div>';
+
+    if (A.isMobile()) {
+      /* 폰 — 검색창 한 줄 + 적용된 조건 칩 한 줄. 유형·분류·기간은 [필터] 시트로 접는다 */
+      h += '<div class="toolbar ioq">' + searchBox + '</div>';
+      if (applied || fchips) h += '<div class="toolbar iochips"><span class="fchips">' + applied + '</span>' + fchips + '</div>';
+    } else {
+      h += '<div class="toolbar filterbar">' + searchBox +
+        '<span class="tiny muted">유형</span><div class="chips">' + KINDS.map(function (x) {
+          if (x[0] === 'thaw' && F.cat !== 'raw') return '';
+          return '<button class="chip soft' + (F.kind === x[0] ? ' on' : '') + '" data-act="histKind" data-v="' + x[0] + '">' + x[1] + '</button>';
+        }).join('') + '</div>' +
+        '<span class="tiny muted">분류</span>' +
+        A.catTabs(F.cat, function (v) { return 'data-act="histCat" data-v="' + v + '"'; }) +
+        '<div class="spacer"></div>' +
+        A.colBtn('history') +
+        '</div>' +
+        '<div class="toolbar periodbar">' +
+        '<span class="tiny muted">기간</span><div class="chips">' + PRESETS.map(function (x) {
+          return '<button class="chip period' + (presetOn(F, x[0]) ? ' on' : '') + '" data-act="histPreset" data-v="' + x[0] + '">' + x[1] + '</button>';
+        }).join('') + '</div>' +
+        A.dateInput(F.from, 'histFrom', '시작일') +
+        '<span class="periodsep">~</span>' +
+        A.dateInput(F.to, 'histTo', '끝일') +
+        (F.from || F.to ? '<button class="btn sm ghost" data-act="histClear" type="button">기간 해제</button>' : '') +
+        '<div class="spacer"></div>' +
+        '<span class="tiny muted">' + countTxt + '</span>' +
+        '</div>';
+    }
 
     /* 폰 — 표 대신 카드 목록 */
     if (A.isMobile()) {
@@ -265,6 +309,7 @@
     if (t) t.addEventListener('change', function () { filt().to = A.parseSmartDate(t.value) || ''; filt().preset = ''; A.render(); });
   };
   A.act('histKind', function (v) { filt().kind = v || 'all'; A.render(); });
+  A.act('histClearQ', function () { filt().q = ''; A.render(); });
   /* 분류·기간은 주소에도 남겨 사이드바 모듈 표시와 맞춘다 */
   A.act('histCat', function (v) {
     var F = filt(); F.cat = v || 'all';

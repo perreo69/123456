@@ -218,12 +218,17 @@
     '<path d="M4 7h8"/><circle cx="15" cy="7" r="2.2"/><path d="M18 7h2"/>' +
     '<path d="M4 17h3"/><circle cx="10" cy="17" r="2.2"/><path d="M13 17h7"/></svg>';
 
-  A.fBar = function (scope) {
-    var rows = A.fList(scope), n = A.fActive(scope), i;
-    var h = '<button type="button" class="btn sm fbtn' + (n ? ' on' : '') + '" data-act="fOpen" data-v="' + scope + '" aria-haspopup="dialog" title="검색 조건">' +
+  /* [필터] 버튼 — 재고 · 입출고 · 품목 · 거래처 어디서나 같은 규격 */
+  A.fBarBtn = function (scope) {
+    var n = A.fActive(scope);
+    return '<button type="button" class="btn sm fbtn' + (n ? ' on' : '') + '" data-act="fOpen" data-v="' + scope + '" aria-haspopup="dialog" title="검색 조건">' +
       ICON + '<span>필터</span>' + (n ? '<b class="fnum">' + n + '</b>' : '') + '</button>';
-    if (!n) return h;
-    h += '<span class="fchips">';
+  };
+  /* 적용된 조건 칩 + 초기화 */
+  A.fBarChips = function (scope) {
+    var rows = A.fList(scope), n = A.fActive(scope), i;
+    if (!n) return '';
+    var h = '<span class="fchips">';
     for (i = 0; i < rows.length; i++) {
       var r = rows[i];
       var v = String(r && r.v != null ? r.v : '').trim();
@@ -235,6 +240,7 @@
     h += '</span><button type="button" class="btn sm ghost fclear" data-act="fClear" data-v="' + scope + '">초기화</button>';
     return h;
   };
+  A.fBar = function (scope) { return A.fBarBtn(scope) + A.fBarChips(scope); };
 
   /* ------------------------------ 「검색 조건」 팝업 ------------------------------ */
   function dlHTML(scope, key) {
@@ -255,10 +261,14 @@
       '<button type="button" class="fdel" aria-label="조건 삭제">×</button>';
   }
 
-  function openFilter(scope) {
+  /* extra — 화면 고유의 빠른 필터(유형·분류·기간)를 같은 창 위쪽에 얹는다 */
+  function openFilter(scope, extra) {
+    extra = extra || {};
     var defs = DEFS[scope] || [];
     var cur = A.fList(scope).map(function (r) { return { f: r.f, v: r.v }; });
-    var body = '<p class="fhint">필요한 조건만 추가해서 사용하세요.</p>' +
+    var body = '<p class="fhint">' + (extra.hint || '필요한 조건만 추가해서 사용하세요.') + '</p>' +
+      (extra.before || '') +
+      (extra.before ? '<div class="fsec">검색 조건 더하기</div>' : '') +
       '<div class="frows" id="fRows"></div>' +
       '<p class="fempty" id="fEmpty" hidden>조건이 없습니다. 아래 <b>＋ 조건 추가</b>나 <b>추가할 검색 조건</b>에서 담으세요.</p>' +
       '<button type="button" class="fadd" id="fAdd">＋ 조건 추가</button>' +
@@ -269,7 +279,7 @@
       defs.map(function (x) { return dlHTML(scope, x.k); }).join('');
 
     A.openSheet({
-      title: '검색 조건', size: 'narrow', body: body,
+      title: extra.title || '검색 조건', size: extra.size || 'narrow', body: body,
       footer: '<button class="btn ghost" data-x="reset" type="button">초기화</button>' +
         '<button class="btn ghost fdef" data-x="saveDef" type="button" title="지금 이 구성으로 다음에도 열리게 저장">기본값으로 저장</button>' +
         '<div class="spacer"></div>' +
@@ -374,14 +384,17 @@
         box.querySelector('[data-x="apply"]').onclick = function () {
           var out = readRows(true);
           A.fSet(scope, out);
+          if (extra.apply) extra.apply(box);
           sh.close();
           A.render();
         };
+        if (extra.mount) try { extra.mount(box, sh); } catch (e) { console.error(e); }
       }
     });
   }
 
   /* ------------------------------ 동작 ------------------------------ */
+  A.fOpenSheet = openFilter;
   A.act('fOpen', function (v) { openFilter(v || 'stock'); });
   A.act('fClear', function (v) {
     A.fSet(v, []);
