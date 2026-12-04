@@ -180,14 +180,19 @@
     });
 
     var ms = f.msort || 'q';
+    var mdir = msDirOf(ms, f.mdir);          /* v3.5.6 — −1 내림 · 1 오름 */
     list.sort(function (a, b) {
-      if (ms === 'n') return String(a.name).localeCompare(String(b.name), 'ko');
-      if (ms === 'e') {
+      var r = 0;
+      if (ms === 'n') r = String(a.name).localeCompare(String(b.name), 'ko');
+      else if (ms === 'e') {
         var ae = a.minExp || '9999-99-99', be = b.minExp || '9999-99-99';
-        return ae < be ? -1 : (ae > be ? 1 : b.qty - a.qty);
-      }
-      if (ms === 'i') return (a.lastIn || '') > (b.lastIn || '') ? -1 : 1;
-      return b.qty - a.qty;
+        r = ae < be ? -1 : (ae > be ? 1 : 0);
+        if (!r) return b.qty - a.qty;        /* 같은 기한이면 무거운 것부터 */
+      } else if (ms === 'i') {
+        var ai = a.lastIn || '', bi = b.lastIn || '';
+        r = ai < bi ? -1 : (ai > bi ? 1 : 0);
+      } else r = a.qty - b.qty;
+      return r * mdir;
     });
 
     /* 선택 품목 — 없으면 목록 첫 줄 */
@@ -200,7 +205,6 @@
     var totKg = 0, totLot = 0;
     inTab.forEach(function (x) { if (x.kind === 'raw') totKg += x.qty; totLot += x.lots.length; });
 
-    var msLabel = { q: '중량순', n: '이름순', e: '소비기한순', i: '최근입고순' };
 
     /* 목록이 아주 길면(전체 탭) 한 번에 다 그리지 않는다 — 120줄씩 */
     var limit = f.limit || 120;
@@ -237,8 +241,10 @@
 
     h += '<div class="idxm"><b>' + nf(list.length) + '</b>개 품목<span class="d"></span>' +
       (tab === 'raw' || tab === 'all' ? nf(totKg, 2) + ' kg' : nf(totLot) + '로트') +
-      '<div class="sortwrap"><button class="sortbtn" type="button" data-act="stkMsort" data-v="next">' +
-      msLabel[ms] + ' <svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.6 6 7.8l3.2-3.2"/></svg></button></div></div>';
+      '<div class="sortwrap"><button class="sortbtn" type="button" data-act="stkMsort" data-v="next" aria-label="정렬 기준 — ' +
+      msName(ms) + ' ' + (mdir === 1 ? '오름차순' : '내림차순') + '">' +
+      msName(ms) + '<span class="ar">' + msArrow(mdir) + '</span>' +
+      ' <svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.6 6 7.8l3.2-3.2"/></svg></button></div></div>';
 
     h += '<ul class="ilist">';
     var mob = A.isMobile();
@@ -525,7 +531,52 @@
   }
 
   /* ----- 재고 화면 동작 ----- */
-  var MSORT = { q: 'n', n: 'e', e: 'i', i: 'q' };
+  /* 정렬 — v3.5.6: 버튼을 누르면 선택 시트, 같은 항목을 다시 누르면 ↑/↓ 반전 */
+  var MSORTS = [['q', '중량순'], ['n', '이름순'], ['e', '소비기한순'], ['i', '최근입고순']];
+  var MSORT_DEF = { q: -1, n: 1, e: 1, i: -1 };   /* 그 항목의 기본 방향 — −1 내림 · 1 오름 */
+  var MSWORDS = {
+    q: { '-1': '많은 순', '1': '적은 순' },
+    n: { '1': '가나다순', '-1': '역순' },
+    e: { '1': '임박한 순', '-1': '여유 많은 순' },
+    i: { '-1': '최신순', '1': '오래된 순' }
+  };
+  function msDirOf(ms, dir) { return (dir === 1 || dir === -1) ? dir : (MSORT_DEF[ms] || 1); }
+  function msName(ms) {
+    for (var i = 0; i < MSORTS.length; i++) if (MSORTS[i][0] === ms) return MSORTS[i][1];
+    return MSORTS[0][1];
+  }
+  function msArrow(dir) { return dir === 1 ? '↑' : '↓'; }
+  function msSortSheet() {
+    var f = F();
+    var ms = f.msort || 'q', mdir = msDirOf(ms, f.mdir);
+    var chk = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+    var rows = MSORTS.map(function (it) {
+      var k = it[0], on = k === ms;
+      var d = on ? mdir : MSORT_DEF[k];      /* 안 고른 항목은 그 항목의 기본 방향을 보여준다 */
+      return '<button class="msort-row' + (on ? ' on' : '') + '" type="button" data-ms="' + k + '"' +
+        ' aria-pressed="' + on + '">' +
+        '<span class="msort-nm">' + it[1] + '</span>' +
+        '<span class="msort-dir"><i>' + msArrow(d) + '</i>' + MSWORDS[k][String(d)] + '</span>' +
+        '<span class="msort-ck">' + (on ? chk : '') + '</span></button>';
+    }).join('');
+    A.openSheet({
+      title: '정렬 기준', sub: msName(ms) + ' ' + msArrow(mdir), size: 'narrow',
+      body: '<div class="msort-list">' + rows + '</div>' +
+        '<p class="msort-hint">같은 항목을 다시 누르면 ↑ · ↓ 가 바뀝니다.</p>',
+      mount: function (box, sh) {
+        box.querySelectorAll('[data-ms]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var k = b.getAttribute('data-ms');
+            var g = F();
+            if ((g.msort || 'q') === k) g.mdir = -msDirOf(k, g.mdir);   /* 같은 항목 — 방향 반전 */
+            else { g.msort = k; g.mdir = MSORT_DEF[k]; }                /* 다른 항목 — 기본 방향 */
+            sh.close();
+            A.render();
+          });
+        });
+      }
+    });
+  }
   A.act('stkPick', function (v) {
     var f = F();
     var el = document.querySelector('.ws .ilist');
@@ -546,10 +597,13 @@
     A.render();
   });
   A.act('stkMore', function () { var f = F(); f.limit = (f.limit || 120) + 200; A.render(); });
-  A.act('stkMsort', function () {
+  A.act('stkMsort', function (v) {
     var f = F();
-    f.msort = MSORT[f.msort || 'q'] || 'q';
-    A.render();
+    /* 구버전 화면이 data-v 로 특정 기준을 직접 넘기면 그 기준으로 바로 (충돌 없게) */
+    if (v === 'q' || v === 'n' || v === 'e' || v === 'i') {
+      f.msort = v; f.mdir = MSORT_DEF[v]; A.render(); return;
+    }
+    msSortSheet();
   });
   A.act('stkWh', function (v) { var f = F(); f.wh = v; A.render(); });
   A.act('stkZero', function (v) { var f = F(); f.zero = !f.zero; A.render(); });
@@ -1024,7 +1078,7 @@
   A.VIEWS.more = function () {
     return '<div class="menupage"><div class="menut">메뉴</div>' + menuRows() +
       '<div class="menut">도구</div>' + toolRows() +
-      '<p class="menufoot">미르스타푸드 ERP v3.5.5 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p></div>';
+      '<p class="menufoot">미르스타푸드 ERP v3.5.6 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p></div>';
   };
 
   /* ≡ 햄버거 — 같은 목록을 시트로 */
@@ -1032,7 +1086,7 @@
     var body = '<div class="menulist">' + menuRows() + '</div>' +
       '<div class="menut">도구</div><div class="menulist">' + toolRows() + '</div>';
     A.openSheet({
-      title: '메뉴', sub: 'v3.5.5 · 7개 화면', body: body,
+      title: '메뉴', sub: 'v3.5.6 · 7개 화면', body: body,
       footer: '<button class="btn ghost" data-x="cancel">닫기</button>',
       mount: function (box, sh) {
         box.querySelector('[data-x="cancel"]').onclick = sh.close;

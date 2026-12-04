@@ -1597,3 +1597,36 @@ textarea.inp{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-h
   .pt-row .pt-tg{position:absolute;right:12px;top:12px;height:30px;font-size:12px;padding:0 11px}
   .pt-row .pr-n .badge{height:19px;font-size:11px}
 }
+
+/* ============================================================================
+   v3.5.6 (2026-12-05) — 재고 정렬 선택 시트 · 같은 항목 다시 누르면 ↑/↓ 반전
+   ----------------------------------------------------------------------------
+   · `중량순 ⌄` 버튼 → 시트(4가지) — 고른 기준에 방향 화살표를 붙여 보여준다
+   · 지금 기준은 파란 바탕 + 체크, 안 고른 기준은 그 항목의 기본 방향을 흐리게
+   · 버튼 라벨도 `중량순 ↓` 처럼 방향을 함께 (v3.4 의 한 칸씩 순환은 없앴다)
+   ============================================================================ */
+.idxm .sortbtn .ar{font-weight:800;color:var(--blue);font-size:1.02em;line-height:1}
+.msort-list{display:flex;flex-direction:column;gap:2px}
+.msort-row{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:8px 10px;
+  border:1px solid transparent;border-radius:9px;background:#fff;text-align:left}
+.msort-row:hover{background:var(--surface-2);border-color:#E4EAF3}
+.msort-row.on{background:var(--blue-soft);border-color:#C7DCFB}
+.msort-nm{font-size:13.5px;font-weight:800;color:#16233A;letter-spacing:-.025em}
+.msort-dir{display:flex;align-items:center;gap:5px;margin-left:auto;font-size:11.5px;font-weight:600;
+  color:#6C7C93;white-space:nowrap}
+.msort-dir i{font-style:normal;font-weight:800;font-size:11.5px;color:#54647D;width:19px;height:19px;
+  border-radius:6px;background:#EEF3FA;display:grid;place-items:center;line-height:1}
+.msort-row.on .msort-dir{color:var(--blue-ink)}
+.msort-row.on .msort-dir i{background:#fff;color:var(--blue)}
+.msort-ck{width:17px;height:17px;flex:0 0 auto;color:var(--blue)}
+.msort-ck svg{width:17px;height:17px;display:block}
+.msort-hint{margin:11px 2px 0;font-size:11.5px;color:var(--mute-2);line-height:1.5}
+@media (max-width:900px){
+  .msort-row{min-height:54px;padding:9px 11px}
+  .msort-nm{font-size:14.5px}
+  .msort-dir{font-size:12px}
+  .msort-dir i{font-size:12px;width:20px;height:20px}
+  .msort-ck{width:19px;height:19px}
+  .msort-ck svg{width:19px;height:19px}
+  .msort-hint{font-size:12px}
+}
