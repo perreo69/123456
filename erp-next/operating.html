@@ -1142,6 +1142,20 @@ body dialog::backdrop{background:#1c314884}
  body.erp-bottom-keyboard #editor.tx-page[open] .dialogactions,html.erp-popup-keyboard #editor.tx-page[open] .dialogactions{position:static!important;padding:9px 0!important;border:0!important;background:transparent!important;box-shadow:none}
 }
 </style>
+<style id="erp-compact-navigation-20261204">
+:root{--side:148px}
+#sidebar{padding-inline:6px}
+#sidebar .navtop{gap:7px;padding-inline:7px}
+#sidebar .children{margin:3px 0 5px 8px;padding-left:4px}
+#sidebar .navsub{padding:5px 6px 5px 9px!important;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:760px){
+ :root{--side:clamp(164px,49vw,196px)}
+ #sidebar{width:var(--side);max-width:calc(100vw - 52px);padding-inline:6px;overscroll-behavior:contain}
+ #sidebar .navtop,#sidebar .navsub{min-height:44px}
+ #sidebar .children{margin:1px 0 4px 8px}
+ #sidebar .navtop:focus-visible,#sidebar .navsub:focus-visible{outline-offset:-2px}
+}
+</style>
 </head><body>
 <header><button class="hamb iconbtn" id="hamb" aria-label="메뉴 열기"></button><button type="button" class="brand" id="brandHome" aria-label="대시보드 홈으로 이동" title="홈으로 이동"><svg class="logo" viewBox="0 0 32 32" fill="currentColor"><path d="M15 28C4 25 1 15 2 5c9 1 14 6 14 15V28zM17 28C28 25 31 15 30 5c-9 1-13 6-13 15z"/></svg>미르스타푸드 ERP</button><div class="tagline">식품 제조·유통 ERP</div><div class="headright"><span class="preview">운영</span><button id="notice" class="iconbtn" aria-label="알림" hidden></button><button id="profile" class="iconbtn" aria-label="환경설정"></button></div></header>
 <div class="scrim" id="navscrim" hidden></div><aside id="sidebar" aria-label="주 메뉴"></aside><main id="main"></main><dialog id="menuEditor" aria-labelledby="menuEditTitle"><div class="dialoghead"><strong id="menuEditTitle">메뉴 편집</strong><button id="menuEditClose" type="button" class="iconbtn" aria-label="닫기">×</button></div><div class="menu-edit-intro"><strong id="menuDevice"></strong><small>+ / − 로 표시를 변경하세요. 순서는 손잡이를 끌거나 화살표로 변경합니다. 기본값 복원 시 개인 카테고리도 초기화됩니다.</small></div><div class="dialogbody" id="menuEditBody"></div><div class="dialogactions menu-edit-actions"><button type="button" id="menuEditReset">기본값 복원</button><button type="button" id="menuEditCancel">취소</button><button type="button" class="primary" id="menuEditSave">저장</button></div></dialog>
@@ -1660,6 +1674,7 @@ function changeStockScope(category,warehouse=''){stockScope={category,warehouse:
 /* Logistics workspace: reversible presentation mode; original groups, records and posting logic remain intact. */
 const logisticsOnly=true;
 let txCategory='';const txNavOpen=new Set(['입출고','재고']);let txEntryBaseline='';
+let txMobileGroup='',txMobilePageKey='';
 const txEntryPages=['입고입력','출고입력','이동입력'];
 const txEntryActive=()=>Boolean($('editor')?.open&&$('editor')?.classList.contains('tx-page'));
 function txSnapshot(){return JSON.stringify([...new FormData($('editorform')).entries()])}
@@ -1693,10 +1708,12 @@ const navFamilies={};
 function navChildren(g,visible,sub){const f=navFamilies[g];if(!f)return visible.map(sub).join('');const groups=f.map(([l,ps])=>[l,ps.filter(p=>visible.includes(p))]).filter(([,ps])=>ps.length);const seen=new Set(groups.flatMap(x=>x[1])),rest=visible.filter(p=>!seen.has(p));if(rest.length)groups.push(['기타',rest]);return groups.map(([l,ps])=>(groups.length>1?'<div class="nav-family">'+esc(l)+'</div>':'')+ps.map(sub).join('')).join('')}
 function nav(){
  if(logisticsOnly){
-  const entry=txEntryActive(),activeTx=logisticsTransactions.includes(page)||entry;
+  const entry=txEntryActive(),activeTx=logisticsTransactions.includes(page)||entry,phone=device()==='mobile';
+  if(phone){const k=entry?'입출고 입력창':page;if(k!==txMobilePageKey){txMobilePageKey=k;txMobileGroup=activeTx?'입출고':logisticsStock.includes(page)?'재고':logisticsMaster.includes(page)?'기초정보':logisticsWork.includes(page)?'업무':'';}}
+  const opened=label=>phone?txMobileGroup===label:txNavOpen.has(label);
   const top=(label,ic,attrs,active=false)=>'<button type="button" class="navtop '+(active?'current':'')+'" '+attrs+'>'+I(ic)+esc(label)+'</button>';
   const child=(label,attrs,active=false)=>'<button type="button" class="navsub '+(active?'active':'')+'" '+attrs+(active?' aria-current="page"':'')+'>'+esc(label)+'</button>';
-  const group=(label,ic,active,children)=>'<div class="group"><button type="button" class="navtop '+(active?'current ':'')+(txNavOpen.has(label)?'open':'')+'" data-tx-nav="'+esc(label)+'" aria-expanded="'+txNavOpen.has(label)+'">'+I(ic)+esc(label)+I('down','chev')+'</button><div class="children" '+(txNavOpen.has(label)?'':'hidden')+'>'+children+'</div></div>';
+  const group=(label,ic,active,children)=>'<div class="group"><button type="button" class="navtop '+(active?'current ':'')+(opened(label)?'open':'')+'" data-tx-nav="'+esc(label)+'" aria-expanded="'+opened(label)+'">'+I(ic)+esc(label)+I('down','chev')+'</button><div class="children" '+(opened(label)?'':'hidden')+'>'+children+'</div></div>';
   const tx=group('입출고','move',activeTx,child('입출고 입력','data-tx-input',entry)+child('입출고 내역','data-tx-history',!entry&&activeTx));
   const stock=group('재고','box',!entry&&logisticsStock.includes(page),child('전체 재고','data-stock=""',!entry&&page==='재고현황'&&!stockScope.category)+categories().map(x=>child(x.name,'data-stock="'+esc(x.name)+'"',!entry&&page==='재고현황'&&stockScope.category===x.name)).join(''));
   const master=group('기초정보','db',!entry&&logisticsMaster.includes(page),logisticsMaster.map(x=>child(pageLabel(x),'data-page="'+esc(x)+'"',!entry&&page===x)).join(''));
@@ -2727,7 +2744,7 @@ document.addEventListener('click',e=>{
  const stop=()=>{e.preventDefault();e.stopImmediatePropagation()};
  if(b.id==='uxHistoryColumns'){stop();uxHistoryFull=!uxHistoryFull;b.setAttribute('aria-pressed',String(uxHistoryFull));b.textContent=uxHistoryFull?'핵심 열 보기':'전체 열 보기';refresh();return}
  if(d.uxStockAction){stop();if(['out','move'].includes(d.uxStockAction))swaRun(d.uxStockKey,d.uxStockAction);return}
- if(d.txNav!==undefined){stop();if(txNavOpen.has(d.txNav))txNavOpen.delete(d.txNav);else txNavOpen.add(d.txNav);nav();return}
+ if(d.txNav!==undefined){stop();const label=d.txNav;if(device()==='mobile')txMobileGroup=txMobileGroup===label?'':label;else if(txNavOpen.has(label))txNavOpen.delete(label);else txNavOpen.add(label);nav();$('sidebar').querySelectorAll('[data-tx-nav]').forEach(e=>{if(e.dataset.txNav===label)e.focus({preventScroll:true})});return}
  if(d.txHistory!==undefined){stop();txHistory();return}
  if(d.txInput!==undefined){stop();if(txEntryActive()){closeNav();return}if(txHistory())openEditor('입고입력');return}
  if(b.closest('#sidebar')&&d.page&&logisticsAllowed(d.page)){stop();if(!txLeave())return;go(d.page);if(page!==d.page)go(d.page);closeNav();return}
