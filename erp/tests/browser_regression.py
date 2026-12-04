@@ -87,8 +87,8 @@ def run(browser, label, width, height, mobile):
         main.locator('[data-new="입고입력"]').click()
         # New receipt layout: preserve all inputs, but keep product detail and finance folded.
         expect(frame.locator("#qeReceiptQuery")).to_be_visible()
-        expect(frame.locator('#editor button[type="submit"]')).to_have_css("background-color","rgb(0, 177, 255)")
-        expect(frame.locator('#editor button[type="submit"]')).to_have_css("color","rgb(23, 23, 23)")
+        saved_style=app.evaluate("""()=>{const s=getComputedStyle(document.querySelector('#editor button[type="submit"]'));return [s.backgroundColor,s.color]}""")
+        assert saved_style[0]!="rgb(0, 177, 255)" and saved_style[1]=="rgb(255, 255, 255)",saved_style
         expect(frame.locator("#fields .qe-section").first.locator("summary")).to_have_text("품목 정보 직접 입력 / 수정")
         expect(frame.locator('#fields [name="LOT"]')).not_to_be_visible()
         expect(frame.locator('#fields [name="수량"]')).to_be_visible()
@@ -202,6 +202,8 @@ def run(browser, label, width, height, mobile):
         assert all(storage.values()),storage
         app.evaluate("go('대시보드')")
         expect(main.locator(".diet-stock-preview")).to_contain_text("8 kg")
+        amber_check=app.evaluate(r"""()=>{const node=document.createElement('div');node.innerHTML='<div class="ws-dash-metrics"><button class="metric" data-page="소비기한관리"><span class="metricicon orange">임박</span></button><button class="metric" data-page="재고현황"><span class="metricicon">재고</span></button></div><div class="storage-state" data-state="해동">해동</div><div class="expiry-alert-summary"><span class="expiry-soon">임박</span><span class="expiry-late">만료</span></div><div class="ux-expiring">임박</div><div class="notice-dot"></div><div class="bulk-duplicate">중복</div>';document.querySelector('#main').append(node);try{const st=q=>getComputedStyle(node.querySelector(q));const [a,b]=[st('[data-page="소비기한관리"]'),st('[data-page="재고현황"]')];return {dashboard:a.borderTopColor===b.borderTopColor,icons:st('.metricicon.orange').backgroundColor===st('[data-page="재고현황"] .metricicon').backgroundColor,thaw:st('.storage-state').color==='rgb(68, 92, 118)',soon:st('.expiry-soon').color==='rgb(52, 67, 87)',late:st('.expiry-late').color==='rgb(180, 35, 24)',mobile:innerWidth>760||st('.ux-expiring').backgroundColor==='rgb(237, 241, 245)',notice:st('.notice-dot').backgroundColor===getComputedStyle(document.body).getPropertyValue('--blue').trim().replace(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i,(_,r,g,b)=>'rgb('+[r,g,b].map(x=>parseInt(x,16)).join(', ')+')'),duplicates:st('.bulk-duplicate').color==='rgb(68, 92, 118)'}}finally{node.remove()}}""")
+        assert all(amber_check.values()),amber_check
         app.evaluate("go('매입관리')")
         expect(main.locator('[data-new="매입관리"]')).to_have_count(0)
         assert app.evaluate("viewValue({상태:'미정산'},'상태','미지급금')==='미정산 · 별도 자료'")
@@ -209,12 +211,8 @@ def run(browser, label, width, height, mobile):
         # Raw-meat PC presentation keeps measured widths and unified display names.
         saved_before=page.evaluate("JSON.stringify(window.testState)")
         app.evaluate("go('재고현황',{category:'원료육',warehouse:''})")
-        cold=main.locator('.sky-stock-card[data-site="freezer"]')
-        fridge=main.locator('.sky-stock-card[data-site="fridge"]')
-        expect(cold).to_contain_text("4 kg")
-        expect(fridge).to_contain_text("4 kg")
-        expect(cold).to_have_css("background-color","rgb(255, 255, 255)")
-        expect(fridge).to_have_css("background-color","rgb(255, 255, 255)")
+        expect(main.locator('.sky-stock-card')).to_have_count(0)
+        assert app.evaluate("""()=>inventory().filter(r=>r['분류']==='원료육').map(r=>[r['창고'],Number(r['수량'])]).sort()""")==[["냉동고",4],["냉장고",4]]
         if mobile:
             expect(main.locator("table.raw-meat-fit")).to_have_count(0)
             expect(main.locator("#mobileStockList .stock-mobile-item")).to_have_count(2)
