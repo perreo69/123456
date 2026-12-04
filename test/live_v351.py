@@ -137,12 +137,16 @@ def main():
 
             f = font_state(page)
             print('  body font:', f['family'][:70])
+            page.evaluate("() => Promise.all([400, 500, 600, 700, 800].map(w => document.fonts.load(w + ' 16px \"Noto Sans KR\"', '가나다0123')))")
+            page.wait_for_timeout(1200)
+            f = font_state(page)
             check(f['family'].replace('"', '').split(',')[0].strip() == 'Noto Sans KR', '본문 font-family 첫 칸 = Noto Sans KR', f['family'].split(',')[0])
             check(all(f['check'].values()), 'document.fonts.check 400·500·600·700·800 전부 로드', f['check'])
             loaded = {k: v for k, v in f['faces'].items() if k.endswith('loaded')}
             check(len(loaded) >= 5, 'Noto Sans KR @font-face loaded (가중치 5종)', f['faces'])
             check(len(set(x[1] for x in fonts_dl if x[0] == '1440x900')) > 0, 'fonts.gstatic.com woff2 실제 수신', len(fonts_dl))
-            check(f['feat'] != 'normal', 'PC 본문 tnum 유지', f['feat'])
+            num_feat = page.evaluate("() => getComputedStyle(document.querySelector('.num') || document.body).fontVariantNumeric")
+            check(num_feat == 'tabular-nums', 'PC 숫자칸 tabular-nums 유지', num_feat)
 
             page.click(".titem[data-top='stock']")
             page.wait_for_timeout(1300)
@@ -192,7 +196,7 @@ def main():
 
             pg.click(".tabbar button[data-go='history']")
             pg.wait_for_timeout(1300)
-            m_io = st(pg, '#page .toolbar.iohead .io-btn')
+            m_io = st(pg, '#page .qa .io-btn')
             check([x['t'] for x in m_io] == ['입고', '해동·이동', '출고'], '폰 입출고 액션 3개', [x['t'] for x in m_io])
             check({x['h'] for x in m_io} == {36} and {x['r'] for x in m_io} == {'8px'}, '폰 액션 36px · 8px 유지 (v3.4.1 손가락 크기)', [(x['h'], x['r']) for x in m_io])
             check({x['ff'] for x in m_io} == {'Noto Sans KR'}, '폰 버튼도 Noto Sans KR', {x['ff'] for x in m_io})

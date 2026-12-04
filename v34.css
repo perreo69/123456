@@ -29,7 +29,7 @@
   --shadow-2:0 6px 18px rgba(12,24,41,.10),0 1px 3px rgba(12,24,41,.06);
   --shadow-3:0 20px 48px rgba(10,21,38,.22),0 2px 8px rgba(12,24,41,.08);
   --side:0px; --app-h:52px; --top-h:38px;
-  --font:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font:"Noto Sans KR","Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,-apple-system,"Segoe UI",sans-serif;
   --num:var(--font);
 }
 body{background:var(--bg);color:var(--ink);letter-spacing:-.006em}
