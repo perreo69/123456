@@ -1168,6 +1168,57 @@ body dialog::backdrop{background:#1c314884}
  #main:has(.erp-item-mobile) .countrow .mobile-list-sort>#mobileSortDirection:disabled{display:none!important}
 }
 </style>
+<style id="erp-sabang-palette">
+/* Color roles from the official Sabangnet Fulfillment inventory screens.
+   Workflows, spacing, typography and print output stay as they were. */
+@media screen{
+:root{
+ --sb-charcoal:#2e2e2e;--sb-search:#4a4a4a;--sb-pane:#f6f6f7;
+ --sb-table:#eaebf0;--sb-rule:#d5d5db;--sb-stripe:#f8f8fa;
+ --sb-blue:#3d5ea3;--sb-blue-deep:#304b84;--sb-soft:#edf1fa;
+ --sb-green:#087b44;--sb-green-deep:#066535;--sb-total:#fbe9e9;
+ --ws-bg:var(--sb-pane);--ws-white:#fff;--ws-ink:#242429;--ws-muted:#54545e;
+ --ws-line:var(--sb-rule);--ws-brand:var(--sb-blue);--ws-dark:var(--sb-blue-deep);
+ --ws-soft:var(--sb-soft);--ws-shadow:0 2px 8px #2222280a;
+ --blue:var(--sb-blue);--bg:var(--sb-pane);--ink:var(--ws-ink);--muted:var(--ws-muted);--line:var(--sb-rule);
+}
+body>header{background:var(--sb-charcoal)!important;border-bottom-color:#3d3d3d!important}
+body>header :is(.brand,.logo,.hamb,#notice,#profile,.iconbtn){color:#fff}
+body>header .tagline{color:#dedee3}
+body>header .preview{background:var(--sb-blue);color:#fff}
+body>header .iconbtn:is(:hover,:focus-visible){background:#454545;color:#fff}
+body>header button:focus-visible{outline-color:#d8e4ff}
+body>header .notice-dot{background:#bad0ff}
+#sidebar{background:#f7f7f8!important}
+#sidebar .navtop.current[aria-expanded],#sidebar :is(.navtop:not(.current),.navsub:not(.active)):is(:hover,:focus-visible){background:var(--sb-soft);color:var(--sb-blue-deep)}
+#main :is(.erp-query-panel,.tx-filter-band,.stock-mobile-item[open]>summary){background:#f6f6f7}
+#main .erp-query-panel :is(select,.searchbox,.toolbar button),#editor.tx-page :is(input,select,textarea):not([type=checkbox]):not([type=radio]){border-color:#c9c9d0}
+#main .erp-data-table th,#main :is(.panelhead,.cathead){background:var(--sb-table);color:var(--ws-ink);border-color:var(--sb-rule)}
+#main .erp-data-table td{border-color:#e5e5e9}
+#main .erp-data-table tbody tr:nth-child(even) td{background:var(--sb-stripe)}
+#main .erp-data-table tbody tr:hover td:not(.emptycell){background:var(--sb-soft)}
+#main :is(.stock-inline-total,.diet-stock-total){background:var(--sb-total)!important;color:var(--ws-ink)}
+#main .stockmetrics .stockmetric,#main .ws-dash-metrics button.metric{border-top-color:#bfc1c9}
+#main .ws-dash-metrics button.metric:hover{background:var(--sb-stripe);border-color:#9495a1}
+#main .quick-link{background:var(--sb-stripe)}
+#main :is(#filterbtn,.erp-query-panel #filterbtn),#filterpanel button.primary{background:var(--sb-search)!important;color:#fff!important;border-color:var(--sb-search)!important}
+#main #filterbtn:is(:hover,:active),#filterpanel button.primary:is(:hover,:active){background:var(--sb-charcoal)!important}
+#main .erp-result-tools #csv,#bulkEditor #bulkTemplate{background:var(--sb-green)!important;color:#fff!important;border-color:var(--sb-green)!important}
+#main .erp-result-tools #csv:is(:hover,:active),#bulkEditor #bulkTemplate:is(:hover,:active){background:var(--sb-green-deep)!important;border-color:var(--sb-green-deep)!important}
+#main :is(.logistics-tabs button[aria-current=page],.tx-kind-desktop button[aria-current=page]){background:var(--sb-soft);border-color:#a3afd0;color:var(--sb-blue-deep)}
+#main .heading.logistics-transaction-heading .logistics-register-group,#editor.tx-page #txEntryControls{background:var(--sb-pane);border-color:var(--sb-rule)}
+#main :is(.ux-lot-actions,#uxHistoryColumns){background:var(--sb-pane);border-color:var(--sb-rule)}
+#erpBottomNav button{color:var(--ws-muted)}
+#erpBottomNav button[aria-current=page]{color:var(--sb-blue-deep)}
+body #erpMobileCardMenu .erp-card-menu-head{background:var(--sb-charcoal);color:#fff}
+body #erpMobileCardMenu .erp-card-menu-head>div{border-bottom-color:#454545}
+body #erpMobileCardMenu .erp-card-menu-close{background:#454545;color:#fff}
+body #erpMobileCardMenu .erp-mobile-card{border-color:var(--sb-rule);color:var(--ws-ink)}
+body #erpMobileCardMenu .erp-mobile-card:is(:active,[aria-current=page]){background:var(--sb-soft);border-color:#a3afd0}
+body #erpMobileCardMenu .erp-card-icon{background:var(--sb-soft);color:var(--sb-blue-deep)}
+body #erpMobileCardMenu .erp-mobile-card small{color:var(--ws-muted)}
+}
+</style>
 </head><body>
 <header><button class="hamb iconbtn" id="hamb" aria-label="메뉴 열기"></button><button type="button" class="brand" id="brandHome" aria-label="대시보드 홈으로 이동" title="홈으로 이동"><svg class="logo" viewBox="0 0 32 32" fill="currentColor"><path d="M15 28C4 25 1 15 2 5c9 1 14 6 14 15V28zM17 28C28 25 31 15 30 5c-9 1-13 6-13 15z"/></svg>미르스타푸드 ERP</button><div class="tagline">식품 제조·유통 ERP</div><div class="headright"><span class="preview">운영</span><button id="notice" class="iconbtn" aria-label="알림" hidden></button><button id="profile" class="iconbtn" aria-label="환경설정"></button></div></header>
 <div class="scrim" id="navscrim" hidden></div><aside id="sidebar" aria-label="주 메뉴"></aside><main id="main"></main><dialog id="menuEditor" aria-labelledby="menuEditTitle"><div class="dialoghead"><strong id="menuEditTitle">메뉴 편집</strong><button id="menuEditClose" type="button" class="iconbtn" aria-label="닫기">×</button></div><div class="menu-edit-intro"><strong id="menuDevice"></strong><small>+ / − 로 표시를 변경하세요. 순서는 손잡이를 끌거나 화살표로 변경합니다. 기본값 복원 시 개인 카테고리도 초기화됩니다.</small></div><div class="dialogbody" id="menuEditBody"></div><div class="dialogactions menu-edit-actions"><button type="button" id="menuEditReset">기본값 복원</button><button type="button" id="menuEditCancel">취소</button><button type="button" class="primary" id="menuEditSave">저장</button></div></dialog>
