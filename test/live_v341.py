@@ -143,7 +143,7 @@ def main():
                 var t = document.querySelector('#page .toolbar.iohead');
                 var bs = [...t.querySelectorAll('.io-btn')];
                 return { acts: bs.map(e => e.innerText.trim()), h: bs.map(e => Math.round(e.getBoundingClientRect().height)),
-                         fbtn: 'fbtn' in ((t.querySelector('.fbtn')||{}).classList || {}),
+                         fbtn: !!t.querySelector('.fbtn'),
                          rows: document.querySelectorAll('#page table.tbl tbody tr').length };
             }""")
             check(hb['acts'] == ['입고', '해동·이동', '출고'], '입출고 액션 순서 동일', hb['acts'])

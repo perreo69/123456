@@ -23,7 +23,7 @@ window.App = (function () {
   };
   var VIEWS = {};
   var TITLES = {
-    dash: ['대시보드', '오늘 입출고와 재고 경고'],
+    dash: ['오늘 현황', '오늘 입출고와 소비기한'],
     margin: ['마진 분석', '품목별 · 거래처별 매출원가와 남는 돈'],
     stock: ['재고', '원료육 · 완제품 · 부재료 · 부자재'],
     history: ['입출고', '입고 · 해동·이동 · 출고를 한 표에'],
@@ -1044,6 +1044,7 @@ window.App = (function () {
   function titleOf(view, q) {
     if (view === 'input') return INPUT_T[q || 'in'] || TITLES.input;
     if (view === 'settle') return PAGE_TITLES['settle/' + (q === 'pay' ? 'pay' : (q === 'voucher' ? 'voucher' : 'recv'))];
+    if (view === 'manage' && q === 'audit') return ['변경이력', '누가 무엇을 바꿨나'];
     if (view === 'manage' && q !== 'audit') return PAGE_TITLES['manage/' + (q === 'partners' ? 'partners' : 'items')];
     /* v3.2 — 사이드바 모듈에서 열면 그 분류 이름이 부제에 붙는다 */
     if (view === 'history') {
