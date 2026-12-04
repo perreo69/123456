@@ -155,14 +155,19 @@ def main():
                   '결과 행 탭 → 그 품목 재고 화면으로 이동', (after['view'], first))
             check(over(pg) == 0, '이동 뒤 390 넘침 0', over(pg))
 
-            # 메뉴 시트 버전 표기
+            # 메뉴 시트 · 더보기 화면 버전 표기
             pg.click('#mMenu')
             pg.wait_for_timeout(800)
-            ms = pg.evaluate("""() => ({ sub: (document.querySelector('.sheet .s-sub') || {}).innerText || '',
-                foot: (document.querySelector('.menufoot') || {}).innerText || '' })""")
-            check(ms['sub'] == 'v3.5.3 · 7개 화면' and 'v3.5.3' in ms['foot'], '메뉴 시트 v3.5.3 표기', (ms['sub'], ms['foot'][:40]))
+            ms = pg.evaluate("""() => ({ sub: (document.querySelector('.sheet .s-sub') || {}).innerText || '' })""")
+            check(ms['sub'] == 'v3.5.3 · 7개 화면', '메뉴 시트 v3.5.3 · 7개 화면', ms['sub'])
             pg.keyboard.press('Escape')
             pg.wait_for_timeout(500)
+            pg.click(".tabbar button[data-go='more']")
+            pg.wait_for_timeout(900)
+            foot = pg.evaluate("() => (document.querySelector('.menufoot') || {}).innerText || ''")
+            check('v3.5.3' in foot, '더보기 화면 아래 v3.5.3 표기', foot[:50])
+            pg.click(".tabbar button[data-go='stock']")
+            pg.wait_for_timeout(1200)
 
             pg.set_viewport_size({'width': 360, 'height': 780})
             pg.wait_for_timeout(800)
@@ -185,9 +190,9 @@ def main():
             pc.click('#abSearch')
             pc.wait_for_timeout(800)
             s3 = popq(pc)
-            check(s3['popOpen'] and s3['disp'] != 'none' and s3['w'] >= 280,
-                  'PC 팝업 입력칸도 가로 꽉 표시', (s3['disp'], s3['w']))
-            check(s3['boxH'] <= 40, 'PC 팝업 입력칸 높이 34px 규격', s3['boxH'])
+            check(s3['popOpen'] and s3['disp'] != 'none' and s3['boxW'] >= 300 and s3['w'] >= 220,
+                  'PC 팝업 입력칸도 가로 꽉 표시', (s3['disp'], s3['boxW'], s3['w']))
+            check(s3['boxH'] == 32, 'PC 팝업 입력칸 높이 32px — v3.5.2 외관 그대로', s3['boxH'])
             shot(pc, 'pc_01_상단검색')
             pc.keyboard.press('Escape')
             pc.wait_for_timeout(500)
