@@ -87,7 +87,7 @@
         d: e.d, at: e.at || '', n: e.n,
         lot: ERP.moveName(e) + (e.i ? ' · 입고 ' + A.dShort2(e.i) : ''),
         partner: e.t === 'in' ? e.v : (e.p || ''),
-        q: kgv(e.k), unit: 'kg', whName: e.w === 'C' ? '냉장' : '냉동',
+        q: kgv(e.k), qk: Number(e.k) || 0, unit: 'kg', whName: e.w === 'C' ? '냉장' : '냉동',
         note: A.cleanNote(e.note) || (e.t === 'in' ? (e.b || '') : ''),
         who: e.worker || '', lid: e.lid ? Number(e.lid) : null, fid: null, _cls: 'data'
       });
@@ -103,7 +103,7 @@
         d: g.d, at: g.at || '', n: g.n,
         lot: (g.lot || (g.cat || '')),
         partner: g.p || (g.t === 'OUT' && /현장/.test(g.p || '') ? g.p : ''),
-        q: qty(g.q, g.unit), unit: g.unit, whName: '',
+        q: qty(g.q, g.unit), qk: Number(g.q) || 0, unit: g.unit, whName: '',
         note: A.cleanNote(g.note), who: g.worker || '',
         lid: null, fid: g.lotId ? Number(g.lotId) : null, _cls: 'data'
       });
@@ -111,8 +111,8 @@
     rows.sort(function (a, b) { return (b.d + (b.at || '')) > (a.d + (a.at || '')) ? 1 : -1; });
 
     var all = rows.length;
-    var list = rows.filter(function (r) {
-      if (F.kind !== 'all' && r.kind !== F.kind) return false;
+    /* 유형(kind) 빼고 나머지 조건으로 먼저 거른다 — 폰 유형 칩의 숫자가 이 목록에서 나온다 */
+    var pre = rows.filter(function (r) {
       if (F.cat !== 'all' && r.cat !== F.cat) return false;
       if (F.from && r.d < F.from) return false;
       if (F.to && r.d > F.to) return false;
@@ -120,6 +120,7 @@
       if (!A.fMatch(F.fl, { n: r.n, cat: r.catn, kind: r.kd, wh: r.whName, partner: r.partner, who: r.who, note: r.note, lot: r.lot })) return false;
       return true;
     });
+    var list = pre.filter(function (r) { return F.kind === 'all' || r.kind === F.kind; });
 
     var applied = '';
     if (F.kind !== 'all') applied += '<button class="fchip" type="button" data-act="histKind" data-v="all">유형: <b>' + esc(KINDNAME[F.kind] || F.kind) + '</b><span class="fx">×</span></button>';
@@ -134,16 +135,55 @@
     searchBox += '</div>';
 
     /* 머리 — 액션(입고 → 해동·이동 → 출고) · 엑셀 · 필터. 모든 화면이 같은 규격 */
-    var h = '<div class="toolbar iohead">' + A.ioActions() +
-      '<button class="btn sm ghost" type="button" data-go="excel">엑셀</button>' +
-      '<div class="spacer"></div>' + A.fBarBtn('history') +
-      '<span class="tiny muted hcount">' + countTxt + '</span></div>';
+    var h = '';
 
     if (A.isMobile()) {
-      /* 폰 — 검색창 한 줄 + 적용된 조건 칩 한 줄. 유형·분류·기간은 [필터] 시트로 접는다 */
-      h += '<div class="toolbar ioq">' + searchBox + '</div>';
-      if (applied || fchips) h += '<div class="toolbar iochips"><span class="fchips">' + applied + '</span>' + fchips + '</div>';
+      /* 폰 (v3.5 시안 1번) — 제목 + [필터] / 38px 액션 3개 / 검색 / 유형 칩 / 중량 합계 띠 */
+      var per0 = periodLabel(F);
+      var msub = nf(list.length) + '건' + (per0 ? ' · ' + per0 : (F.from || F.to ? '' : ' · 전체 기간'));
+
+      /* 유형 칩 숫자 — 유형만 빼고 같은 조건의 목록에서 센다 */
+      var kc = { all: pre.length, in: 0, thaw: 0, out: 0 };
+      pre.forEach(function (r) { if (kc[r.kind] !== undefined) kc[r.kind]++; });
+      var kindsHTML = '';
+      [['all', '전체'], ['in', '입고'], ['thaw', '해동'], ['out', '출고']].forEach(function (x) {
+        if (x[0] === 'thaw' && F.cat !== 'raw' && F.cat !== 'all') return;
+        if (x[0] === 'thaw' && !kc.thaw && F.kind !== 'thaw') return;
+        kindsHTML += '<button class="kc' + (F.kind === x[0] ? ' on' : '') + '" type="button" data-act="histKind" data-v="' + x[0] + '">' +
+          x[1] + ' <b>' + nf(kc[x[0]] || 0) + '</b></button>';
+      });
+
+      /* 중량 합계 띠 — 지금 보이는 줄의 kg만 */
+      var bd = { in: 0, out: 0, thaw: 0 };
+      list.forEach(function (r) {
+        if (r.unit !== 'kg') return;
+        if (r.kind === 'in') bd.in += r.qk || 0;
+        else if (r.kind === 'thaw') bd.thaw += r.qk || 0;
+        else bd.out += r.qk || 0;
+      });
+      var bandHTML = '';
+      if (list.some(function (r) { return r.unit === 'kg'; })) {
+        bandHTML = '<div class="mband">' +
+          '<span class="bi"><em>입고</em><b>' + nf(bd.in, 2) + '</b><i>kg</i></span>' +
+          '<span class="bi"><em>출고</em><b>' + nf(bd.out, 2) + '</b><i>kg</i></span>' +
+          (bd.thaw || F.cat === 'raw' || F.cat === 'all'
+            ? '<span class="bi"><em>해동</em><b>' + nf(bd.thaw, 2) + '</b><i>kg</i></span>' : '') +
+          '</div>';
+      }
+
+      h = '<div class="mhist">' +
+        '<div class="mhead"><div class="mh-l"><h1>입출고</h1><p>' + esc(msub) + '</p></div>' +
+        A.fBarBtn('history') + '</div>' +
+        '<div class="qa">' + A.ioActions() + '</div>' +
+        '<div class="srow">' + searchBox + '</div>' +
+        '<div class="kinds">' + kindsHTML + '</div>' +
+        bandHTML;
+      if (applied || fchips) h += '<div class="mchiprow"><span class="fchips">' + applied + '</span>' + fchips + '</div>';
     } else {
+      h = '<div class="toolbar iohead">' + A.ioActions() +
+        '<button class="btn sm ghost" type="button" data-go="excel">엑셀</button>' +
+        '<div class="spacer"></div>' + A.fBarBtn('history') +
+        '<span class="tiny muted hcount">' + countTxt + '</span></div>';
       h += '<div class="toolbar filterbar">' + searchBox +
         '<span class="tiny muted">유형</span><div class="chips">' + KINDS.map(function (x) {
           if (x[0] === 'thaw' && F.cat !== 'raw') return '';
@@ -167,19 +207,21 @@
         '</div>';
     }
 
-    /* 폰 — 표 대신 카드 목록 */
+    /* 폰 — 시안 1번 그대로 2줄 헤어라인 (1줄: 품목명 + 수량 / 2줄: 날짜 · 구분 · 거래처) */
     if (A.isMobile()) {
-      var sm = '<div class="mlist" style="margin-top:4px">';
+      var sm = '<div class="mlist hlist">';
       if (!list.length) sm += '<div class="empty"><b>입출고 기록이 없습니다</b>입고를 등록하면 여기부터 쌓입니다.</div>';
       list.slice(0, 200).forEach(function (r) {
-        sm += '<div class="mcard" data-act="histOpen" data-v="' + r.src + ':' + r.rid + '">' +
-          '<div class="mc-h"><span class="mc-n">' + esc(r.n) + '</span><span class="mc-r">' + esc(r.q) + '</span></div>' +
-          '<div class="mc-m"><span>' + A.dShort2(r.d) + '</span>' + badge(r.kd, r.kc) + badge(r.catn, '') +
-          (r.partner ? '<span>' + esc(r.partner) + '</span>' : '') + '</div>' +
-          '<div class="mc-m"><span>' + esc(r.lot || '') + '</span>' + (r.who ? '<span>' + esc(r.who) + '</span>' : '') + '</div></div>';
+        sm += '<button class="mrow" type="button" data-act="histOpen" data-v="' + r.src + ':' + r.rid + '">' +
+          '<span class="l1"><b class="nm">' + esc(r.n) + '</b><span class="qty">' +
+          (r.unit === 'kg' ? '<b>' + nf(r.qk || 0, 2) + '</b><i>kg</i>' : '<b>' + esc(r.q) + '</b>') +
+          '</span></span>' +
+          '<span class="l2"><span class="dt">' + A.dShort2(r.d) + '</span>' +
+          '<span class="bd ' + esc(r.kind) + '">' + esc(r.kd) + '</span>' +
+          (r.partner ? '<span class="pt">' + esc(r.partner) + '</span>' : '') + '</span></button>';
       });
       if (list.length > 200) sm += '<p class="hint" style="margin:8px 2px">최근 200건만 보입니다 — 검색이나 기간으로 좁혀 보세요.</p>';
-      return h + sm + '</div>';
+      return h + sm + '</div></div>';
     }
 
     var cols = [
@@ -218,8 +260,25 @@
     if (r.src === 'fp') { A.toast('로트 연결이 없는 예전 기록입니다.', 'err'); }
   }
   A.act('histOpen', function (v) {
-    var p = String(v).split(':');
-    histOpen({ src: p[0], lid: p[0] === 'raw' ? Number(p[1]) : null, fid: p[0] === 'fp' ? Number(p[1]) : null });
+    var p = String(v).split(':'), id = Number(p[1]), i;
+    /* 폰 목록은 그 줄(log id)을 넘긴다 — 로그를 찾아 그 줄 상세·수줕 시트를 연다.
+       (예전에는 log id를 lot id로 착각해 아무것도 열리지 않았다) */
+    if (p[0] === 'raw') {
+      for (i = 0; i < S.ST.logs.length; i++) {
+        if (Number(S.ST.logs[i].dbid) === id) { A.ACTS.histEdit(id); return; }
+      }
+      return;
+    }
+    if (p[0] === 'fp') {
+      for (i = 0; i < S.FP.fpLogs.length; i++) {
+        if (Number(S.FP.fpLogs[i].id) === id) {
+          var g = S.FP.fpLogs[i];
+          if (g.lotId && A.fpLotById(Number(g.lotId))) { A.ACTS.fpSheet(Number(g.lotId)); return; }
+          A.toast('로트 연결이 없는 예전 기록입니다.', 'err');
+          return;
+        }
+      }
+    }
   });
 
   /* 원료육 입출고 줄 수정 — 날짜 · 중량 · 창고 · 출고처 · 비고 */
@@ -228,7 +287,9 @@
     for (i = 0; i < S.ST.logs.length; i++) if (Number(S.ST.logs[i].dbid) === id) { e = S.ST.logs[i]; break; }
     if (!e) { A.toast('그 줄을 찾지 못했습니다.', 'err'); return; }
     var isIn = e.t === 'in';
-    var body = '<div class="stat-line"><span>' + esc(e.n) + '</span><span>' + badge(isIn ? '입고' : (e.t === 'thaw' || e.t === 're' ? (e.t === 're' ? '재냉동' : '해동') : '출고'), isIn ? 'blue' : 'green') + '</span></div>' +
+    var body = '<div class="stat-line"><span>' + esc(e.n) + '</span><span>' + badge(isIn ? '입고' : (e.t === 'thaw' || e.t === 're' ? (e.t === 're' ? '재냉동' : '해동') : '출고'),
+        isIn ? 'blue' : 'green') + '</span>' +
+      (A.isMobile() && e.worker ? '<span>작업자 <b>' + esc(e.worker) + '</b></span>' : '') + '</div>' +
       '<div class="fgrid">' +
       '<label class="field"><span>날짜</span>' + A.dateInput(e.d, 'heDate') + '</label>' +
       '<label class="field"><span>중량(kg)</span><input class="inp r" id="heKg" inputmode="decimal" value="' + e.k + '"></label>' +

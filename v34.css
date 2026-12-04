@@ -1166,3 +1166,309 @@ textarea.inp{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-h
 /* 보관 칩이 열 폭을 넘치지 않게 줄바꿈 */
 .doc td.whc .wchs{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
 .doc td.whc .wch{margin:0}
+
+/* ============================================================================
+   v3.5 (2026-12-04) — 폰 390 전 화면 · 시안 1번(26_m_size_15_balanced) 기준
+   ----------------------------------------------------------------------------
+   하나의 글씨 기준만 쓴다 (시안 1번 그대로):
+     · 핵심 품목명 15.5px · 수치/중량 16px · 보조 정보(날짜·거래처·로트) 13px
+     · 액션 버튼 높이 38px · 상단 헤더 1줄 가로 정렬 유지
+   · 입출고 = 2줄 헤어라인 (1줄 품목+수량 / 2줄 날짜·구분·거래처)
+     창고·입고일·작업자·분류는 목록에서 덜고 행을 누른 상세/수정 시트에서 본다
+   · 재고 목록 = 같은 2줄 (품목명 + 중량 / 로트 수 · 냉장 보유)
+   · 재고 상세 · 오늘 현황 · 품목·거래처 = 같은 글씨 기준으로 키우고 정리
+   PC(1440)는 이 파일 위쪽 v3.4.2 규격 그대로 — 이 블록은 max-width:900px 전용
+   ========================================================================== */
+@media (max-width:900px){
+
+  /* ---------------- 상단 셸 — 1줄 가로 정렬 유지 ---------------- */
+  .appbar{padding:0 10px 0 8px;gap:7px}
+  .ab-name b{font-size:14.5px;letter-spacing:-.028em}
+  .ab-cta,.ab-search,.ab-icn{width:36px;height:36px}
+  .ab-user .ab-avatar{width:30px;height:30px;font-size:11px}
+  .tabbar button{font-size:10.5px;letter-spacing:-.02em}
+
+  /* ---------------- 공통 — 액션 38px · 분류 탭 · 칩 ---------------- */
+  .io-btn{height:38px;padding:0 11px;font-size:13.5px;border-radius:8px;gap:5px}
+  .io-btn .i-ic{width:13px;height:13px}
+  .iogroup{gap:6px}
+  .cattabs{height:36px;padding:2px;border-radius:8px}
+  .cattabs .cat{height:30px;font-size:12.5px;border-radius:6px}
+  .fbtn{height:38px;font-size:13px;border-radius:8px;padding:0 12px}
+  .fbtn svg{width:15px;height:15px}
+  .chip{height:32px;font-size:13px;border-radius:8px}
+  .btn.sm{height:36px;font-size:13px;border-radius:8px}
+  .badge{height:20px;font-size:11.5px;border-radius:5px}
+  .search input{height:38px;font-size:14px}
+
+  /* ============================ 입출고 (시안 1번 그대로) ============================ */
+  .mhist{margin:-10px -14px 0;background:#fff}
+  .mhist .mhead{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;
+    padding:10px 16px 11px;background:#fff}
+  .mhist .mh-l{min-width:0}
+  .mhist .mhead h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.045em;color:#0A1526;line-height:1.15}
+  .mhist .mhead p{margin:3px 0 0;font-size:12.5px;font-weight:600;color:#7B8798;letter-spacing:-.01em;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mhist .mhead .fbtn{height:32px;flex:0 0 auto;margin-bottom:2px;font-size:12.5px}
+
+  /* 액션 3개 — 38px 한 줄 */
+  .mhist .qa{display:flex;gap:7px;padding:0 16px 11px;background:#fff}
+  .mhist .qa .iogroup{display:flex;width:100%;gap:7px}
+  .mhist .qa .io-btn{flex:1;min-width:0;height:38px;font-size:13.5px;padding:0 6px;border-radius:8px;
+    box-shadow:0 1px 1px rgba(16,32,58,.04)}
+  .mhist .qa .io-btn.primary{box-shadow:0 1px 2px rgba(37,99,235,.3),inset 0 1px 0 rgba(255,255,255,.2)}
+
+  /* 검색 */
+  .mhist .srow{padding:0 16px 9px;background:#fff}
+  .mhist .srow .search{flex:1 1 auto;min-width:0;width:100%}
+  .mhist .srow .search svg{left:11px;width:15px;height:15px}
+  .mhist .srow .search input{height:38px;padding:0 30px 0 33px;border:0;border-radius:9px;
+    background:#F2F4F8;font-size:14px;font-weight:500;color:#25334A}
+  .mhist .srow .search input::placeholder{color:#93A0B2}
+
+  /* 유형 칩 */
+  .mhist .kinds{display:flex;gap:6px;padding:0 16px 9px;background:#fff;overflow-x:auto;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .mhist .kinds::-webkit-scrollbar{display:none}
+  .mhist .kc{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 12px;
+    border-radius:999px;background:#F2F4F8;color:#5A6679;font-size:13px;font-weight:600;letter-spacing:-.02em}
+  .mhist .kc b{font-size:12px;font-weight:700;color:#8B97A9;font-variant-numeric:tabular-nums}
+  .mhist .kc.on{background:#0A1526;color:#fff;font-weight:700}
+  .mhist .kc.on b{color:#9FB3D1}
+
+  /* 중량 합계 띠 */
+  .mhist .mband{display:flex;align-items:center;height:34px;margin:0;padding:0 14px;
+    border-top:1px solid #EDF0F4;border-bottom:1px solid #EDF0F4;background:#FAFBFD;color:#6B7789}
+  .mhist .mband .bi{flex:1;display:flex;align-items:baseline;gap:4px;min-width:0}
+  .mhist .mband .bi+.bi{border-left:1px solid #E7EBF1;padding-left:10px;margin-left:2px}
+  .mhist .mband .bi em{font-style:normal;font-size:12px;font-weight:600;color:#8B97A9;white-space:nowrap}
+  .mhist .mband .bi b{font-size:13.5px;font-weight:800;color:#0F1B2D;letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums}
+  .mhist .mband .bi i{font-style:normal;font-size:11.5px;font-weight:600;color:#9AA6B7}
+
+  /* 적용된 조건 칩 */
+  .mhist .mchiprow{display:flex;gap:6px;padding:8px 16px 0;background:#fff;overflow-x:auto;
+    scrollbar-width:none}
+  .mhist .mchiprow::-webkit-scrollbar{display:none}
+  .mhist .fchips{flex-wrap:nowrap}
+  .mhist .fchip{height:30px;font-size:12.5px}
+  .mhist .fclear{height:30px;font-size:12.5px}
+
+  /* 2줄 헤어라인 목록 */
+  .mhist .mlist{margin:0;border-top:0;background:#fff}
+  .mhist .mrow{display:flex;flex-direction:column;justify-content:center;gap:3px;width:100%;
+    height:60px;padding:0 16px;border-bottom:1px solid #EDF0F4;background:#fff;text-align:left;
+    border-radius:0}
+  .mhist .mrow:active{background:#F7FAFD}
+  .mhist .l1{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
+  .mhist .nm{min-width:0;font-size:15.5px;font-weight:700;color:#0F1B2D;letter-spacing:-.03em;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mhist .qty{flex:0 0 auto;font-size:16px;font-weight:800;color:#0A1526;letter-spacing:-.035em;
+    white-space:nowrap;font-variant-numeric:tabular-nums;display:inline-flex;align-items:baseline;gap:2px}
+  .mhist .qty b{font-weight:800;font-size:16px;letter-spacing:-.035em;color:#0A1526}
+  .mhist .qty i{font-style:normal;font-size:11.5px;font-weight:600;color:#8B97A9;letter-spacing:0}
+  .mhist .l2{display:flex;align-items:center;gap:7px;min-width:0}
+  .mhist .dt{font-size:13px;font-weight:600;color:#59677C;letter-spacing:-.005em;white-space:nowrap;
+    font-variant-numeric:tabular-nums}
+  .mhist .bd{display:inline-flex;align-items:center;justify-content:center;height:20px;padding:0 6px;
+    border-radius:5px;font-size:12px;font-weight:700;letter-spacing:-.02em;white-space:nowrap;flex:0 0 auto}
+  .mhist .bd.in{background:#EAF1FE;color:#1D4ED8}
+  .mhist .bd.out{background:#E7F7EF;color:#047857}
+  .mhist .bd.thaw{background:#FEF3E2;color:#B45309}
+  .mhist .pt{min-width:0;font-size:13px;font-weight:500;color:#7A8698;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .mhist .empty{padding:40px 20px;text-align:center;font-size:13px;color:#8B97A9;line-height:1.6}
+  .mhist .empty b{display:block;font-size:14px;color:#2B3A51;margin-bottom:4px}
+
+  /* ============================ 재고 목록 ============================ */
+  .ws .idx{padding:10px 0 0;background:#fff}
+  .ws .idx .cattabs{margin:0 12px;width:calc(100% - 24px)}
+  .ws .idx .qf{margin:10px 12px 0;height:auto;gap:6px}
+  .qfc{height:28px;padding:0 9px;font-size:12.5px;border-radius:7px;gap:5px}
+  .qfc b{font-size:12px}
+  .ws .idx .idxq{margin:10px 12px 0;gap:7px}
+  .ws .idx .idxq .search input{height:38px;font-size:14px}
+  .ws .idx .idxq .fbtn{height:38px;font-size:13px;padding:0 12px}
+  .ws .idx .idxm{margin:12px 12px 9px;font-size:12px;height:auto;gap:5px}
+  .ws .idx .idxm b{font-size:13.5px}
+  .idxm .sortbtn{height:24px;font-size:12px;padding:0 7px}
+  .ws .ilist{margin:0;border-top:1px solid #E9EEF6}
+  .ws .it{height:60px;padding:0 14px;gap:10px}
+  .ws .it .bd{width:28px;height:28px;border-radius:7px;font-size:12px}
+  .ws .it .nm b{font-size:15.5px;font-weight:700;letter-spacing:-.03em;line-height:1.3}
+  .ws .it .nm em{font-size:13px;font-weight:600;color:#7B8798;margin-top:3px;letter-spacing:-.01em}
+  .ws .it .kg{min-width:86px}
+  .ws .it .kg b{font-size:16px;letter-spacing:-.035em}
+  .ws .it .kg i{font-size:11.5px;margin-left:3px;color:#93A1B5}
+  .ws .it .expt{font-size:11px;line-height:15px;padding:0 4px;margin-left:5px;vertical-align:1px}
+  .ws .it.on{margin:0;padding:0 14px;border-radius:0;box-shadow:none;background:#F5F9FF;
+    border-bottom-color:#E9EEF6}
+  .ws .it.on:before{top:12px;bottom:12px}
+  .ws .it.on .nm b{color:#0F1B2D}
+  .ws .more{height:34px;font-size:13px}
+  .ws .asf{height:34px;font-size:11.5px;gap:7px}
+  .ws .asf .zt{height:24px;font-size:11.5px;padding:0 8px}
+
+  /* ============================ 재고 상세 ============================ */
+  .ws .doc{padding:0 16px 32px}
+  .doc .mback{height:34px;font-size:13px;margin:10px 0 6px;border-radius:8px}
+  .doc .tl{gap:8px}
+  .doc .tl h1{font-size:22px}
+  .doc .bdlg{height:24px;font-size:11.5px;padding:0 8px;border-radius:6px}
+  .doc .code{font-size:11.5px;padding:3px 7px}
+  .doc .cat{font-size:11.5px;padding:3px 8px}
+  .doc .acts .io-btn{height:38px;font-size:13.5px;border-radius:8px}
+  .doc .kpi2{margin-top:13px;gap:12px}
+  .doc .big{font-size:31px}
+  .doc .big .u{font-size:13px}
+  .doc .big .of{font-size:12px}
+  .doc .stats{border-radius:12px}
+  .doc .st{padding:10px 11px;gap:4px}
+  .doc .st em{font-size:11.5px}
+  .doc .st b{font-size:14.5px}
+  .doc .comp{margin-top:14px}
+  .doc .cleg{height:20px;font-size:12px;gap:7px}
+  .doc .cleg b{font-size:12.5px}
+  .doc .trk{height:9px;margin-top:7px}
+  .doc .lots{margin-top:18px;padding-top:14px}
+  .doc .sec{height:34px}
+  .doc .sec h2{font-size:14.5px}
+  .doc .sec .cnt{height:21px;font-size:11.5px;border-radius:6px}
+  .doc .sec .r{font-size:11.5px}
+  .doc .sorth{height:28px;font-size:12px;border-radius:7px}
+
+  /* 로트 카드 — 글씨 13px 이상 */
+  .lotc{padding:12px 13px 13px;border-radius:12px;margin-bottom:9px}
+  .lc-h{gap:7px}
+  .lc-kg{font-size:16px}
+  .lc-kg i{font-size:11.5px}
+  .doc .wch{height:24px;font-size:11.5px;padding:0 7px;border-radius:6px}
+  .doc .wch .tp{font-size:10px}
+  .lc-n{margin-top:10px;gap:9px}
+  .lc-n .bt{width:28px;height:28px;font-size:12px;border-radius:8px}
+  .lc-n b{font-size:14.5px}
+  .lc-n em{font-size:12.5px;margin-top:3px;color:#7B8798}
+  .lc-m{font-size:13px;gap:5px 12px;margin-top:9px;color:#5A6779}
+  .lc-m .lt2{color:#2B3A51}
+  .lc-s{font-size:12.5px;margin-top:7px}
+  .lc-a{margin-top:10px;gap:7px}
+  .lc-a .btn{height:38px;font-size:13.5px;border-radius:8px}
+  .doc .mg .dots{width:30px;height:30px;font-size:15px}
+
+  /* 먼저 출고할 로트(FIFO) — 위쪽 그대로, 글씨만 키운다 */
+  .fifo-top{margin-top:18px}
+  .doc .fifo{padding:13px 14px 14px;border-radius:12px}
+  .doc .fhd{height:22px;gap:7px}
+  .doc .fhd b{font-size:13px}
+  .doc .fhd .dday{font-size:11px;padding:2px 6px;border-radius:5px}
+  .doc .flot{font-size:16px;margin-top:8px}
+  .doc .fmeta{font-size:12.5px;line-height:1.45;margin-top:5px}
+  .doc .frow2{margin-top:10px;gap:6px}
+  .doc .frow2 em{font-size:12px}
+  .doc .frow2 b{font-size:20px}
+  .doc .frow2 i{font-size:12px}
+  .doc .fgo{height:40px;font-size:13.5px;border-radius:9px;margin-top:11px}
+  .doc .fnote{font-size:12px;line-height:1.5;margin-top:10px}
+
+  /* 최근 입출고 타임라인 */
+  .doc .bot{gap:18px;margin-top:18px}
+  .doc .ev{grid-template-columns:42px 14px minmax(0,1fr);min-height:58px}
+  .doc .ev .ed{font-size:12px}
+  .doc .e1{height:20px;gap:7px}
+  .doc .tg{height:19px;font-size:11px;padding:0 6px;border-radius:5px}
+  .doc .e1 b{font-size:14px}
+  .doc .e1 .kgm{font-size:12.5px}
+  .doc .e2{font-size:12.5px;margin-top:4px;white-space:normal;line-height:1.35}
+  .doc .evfoot{height:34px;font-size:12.5px}
+  .doc .loch{font-size:12.5px;height:24px}
+  .doc .loc{height:34px}
+  .doc .loc .nm{font-size:12.5px}
+  .doc .loc .tp{font-size:11px}
+  .doc .loc b{font-size:12.5px}
+  .doc .loc .lc{font-size:11px}
+  .doc .dempty{font-size:13px}
+  .doc .dempty b{font-size:14px}
+
+  /* ============================ 오늘 현황 ============================ */
+  .dh34{padding:2px 0 14px;gap:14px;margin-bottom:14px}
+  .dh34 .hd{font-size:12.5px;gap:7px}
+  .dh34 h1{font-size:22px;margin-top:7px}
+  .dh34 .hsub{font-size:12.5px;margin-top:6px;line-height:1.45}
+  .dh34 .hright{border-radius:12px}
+  .dh34 .hstat{padding:11px 12px;gap:3px}
+  .dh34 .hstat em{font-size:12.5px}
+  .dh34 .hstat b{font-size:17px}
+  .dh34 .hstat b small{font-size:12px}
+  .dh34 .hstat i{font-size:12px}
+  .dh34 .hbar{margin-top:12px}
+  .dh34 .hbar .lg{font-size:12px;gap:7px}
+  .dh34 .hbar .lg b{font-size:12.5px}
+  .dh34 .hbar .trk{height:9px;margin-top:7px}
+  .dact{margin:2px 0 12px;gap:7px}
+  .dact .io-btn{height:38px;font-size:13.5px;border-radius:8px}
+  .dcat{margin:0 0 12px}
+  .dcard{border-radius:12px}
+  .dcard header{height:46px;padding:0 14px;gap:8px}
+  .dcard h2{font-size:14.5px;letter-spacing:-.03em}
+  .dcard header b{font-size:11.5px;padding:2px 7px;border-radius:5px}
+  .dcard header .dlink{font-size:12.5px}
+  .df{padding:12px 14px;gap:9px;font-size:13.5px;min-height:52px}
+  .df .dt{font-size:12.5px;min-width:52px}
+  .df .dn{font-size:14.5px}
+  .df .dq{font-size:14px;font-weight:800}
+  .df .badge{height:20px;font-size:11.5px}
+  .dempty{padding:26px 14px;font-size:13px;line-height:1.55}
+
+  /* ============================ 품목·거래처 ============================ */
+  .subtabs{margin:-10px -14px 12px;padding:6px 10px 0}
+  .subtabs .stab{height:44px;padding:0 11px;font-size:14px}
+  .mcard{padding:12px 14px;gap:4px}
+  .mcard .mc-h{gap:8px}
+  .mcard .mc-n{font-size:15.5px;letter-spacing:-.03em}
+  .mcard .mc-r{font-size:16px;letter-spacing:-.035em}
+  .mcard .mc-m{font-size:13px;gap:6px 10px;color:#7B8798}
+  .mcard .mc-m .mono{font-size:12.5px!important}
+  .mcard .mc-a{gap:6px;margin-top:8px}
+  .mcard .mc-a .btn{height:36px;font-size:13px;border-radius:8px}
+  .pt-row{padding:12px 14px;gap:3px}
+  .pt-row .pr-n{font-size:15px;font-weight:700;color:#0F1B2D;letter-spacing:-.02em}
+  .pt-row .pr-s{font-size:12.5px;color:#7B8798;line-height:1.4}
+  .pt-row .badge{height:19px;font-size:11px}
+  .hint{font-size:12.5px;line-height:1.55}
+
+  /* 시트 · 입력 — 목록에서 덜어낸 값이 여기서 보인다 */
+  .sheet-h h3{font-size:17px}
+  .sheet-b .stat-line{font-size:13px;gap:10px}
+  .sheet-b .stat-line b{font-size:14px}
+  .sheet .kv{font-size:13px;min-height:36px}
+  .sheet .kv b{font-size:13.5px}
+  .sheet .sec-t{font-size:12.5px}
+  .sheet .field>span{font-size:12.5px}
+  .sheet .lf{font-size:13px}
+}
+
+/* ---------------- v3.5 보완 — 합계 띠 넘침 0 · 품목·거래처 툴바 3줄 정리 ---------------- */
+@media (max-width:900px){
+  /* 중량 합계 띠 — 숫자가 길어도 칸을 밀어내며 잘리지 않게 (필요하면 띠만 옆으로) */
+  .mhist .mband{overflow-x:auto;scrollbar-width:none}
+  .mhist .mband::-webkit-scrollbar{display:none}
+  .mhist .mband .bi{flex:0 0 auto;padding-right:10px}
+  .mhist .mband .bi+.bi{padding-left:10px;margin-left:0}
+
+  /* 품목·거래처 — 검색 + [필터] 한 줄 · 분류 탭 한 줄 · 나머지 한 줄 */
+  body[data-view="manage"] #page>.toolbar{flex-wrap:wrap;gap:8px;margin:-10px -14px 10px;
+    padding:10px 14px;background:#fff;border-bottom:1px solid var(--line)}
+  body[data-view="manage"] #page>.toolbar .search{flex:1 1 0;min-width:0;width:auto}
+  body[data-view="manage"] #page>.toolbar .search input{height:38px;border:0;border-radius:9px;
+    background:#F2F4F8;font-size:14px;padding:0 12px}
+  body[data-view="manage"] #page>.toolbar .cattabs{flex:0 0 100%;width:100%}
+  body[data-view="manage"] #page>.toolbar .spacer{display:none}
+  body[data-view="manage"] #page>.toolbar .tiny{display:none}
+  body[data-view="manage"] #page>.toolbar>.chip{margin-left:auto}
+  body[data-view="manage"] #page>.toolbar>.btn.sm:last-child{margin-left:auto}
+  body[data-view="manage"] #page>.toolbar .chip{height:36px;font-size:13px}
+
+  /* 거래처 줄 — 이름 아래 정보는 왼쪽 정렬 */
+  .pt-row .pr-s{margin-left:0;width:100%;text-align:left;white-space:normal}
+  .pt-row .pr-n{width:100%}
+}

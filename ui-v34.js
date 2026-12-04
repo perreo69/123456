@@ -241,18 +241,21 @@
       msLabel[ms] + ' <svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 4.6 6 7.8l3.2-3.2"/></svg></button></div></div>';
 
     h += '<ul class="ilist">';
+    var mob = A.isMobile();
     shownList.forEach(function (x) {
       var cls = x.grp === 'raw' ? (MEAT_CLS[x.meat] || '') : (x.grp === 'fg' ? 'fg' : (x.grp === 'mat' ? 'mat' : 'sub'));
       var ch = x.grp === 'raw' ? (MEAT_CH[x.meat] || '육') : (x.grp === 'fg' ? '완' : (x.grp === 'mat' ? '재' : '자'));
       var d = dd(x.minExp);
       var expTxt = d === null ? '' : (d < 0 ? '<span class="expt">만료</span>' : (d <= 7 ? '<span class="expt">D-' + d + '</span>' : ''));
       var on = x.key === (sel ? sel.key : '') && (!A.isMobile() || f.mdet);
+      /* 폰 — 둘째 줄에 로트 수 · 냉장 보유 (시안 1번 15.5 / 16 / 13) */
+      var meta = (x.code && !mob ? esc(x.code) + ' · ' : '') + x.lots.length + '로트' +
+        (mob && x.chilled > 0.004 && x.kind === 'raw' ? ' · 냉장 ' + nf(x.chilled, 2) + 'kg' : '') + expTxt;
       h += '<li><button type="button" class="it' + (on ? ' on' : '') + '" data-act="stkPick" data-v="' + esc(x.key) + '">' +
         '<span class="bd ' + cls + '">' + ch + '</span>' +
-        '<span class="nm"><b>' + esc(x.name) + '</b><em>' +
-        (x.code ? esc(x.code) + ' · ' : '') + x.lots.length + '로트' + expTxt + '</em></span>' +
+        '<span class="nm"><b>' + esc(x.name) + '</b><em>' + meta + '</em></span>' +
         '<span class="kg"><b>' + nf(x.qty, x.unit === 'kg' ? 2 : 0) + '</b><i>' + esc(x.unit) + '</i>' +
-        (x.chilled > 0.004 && x.kind === 'raw' ? '<em><span class="cvd"></span>' + nf(x.chilled, 2) + '</em>' : '') +
+        (!mob && x.chilled > 0.004 && x.kind === 'raw' ? '<em><span class="cvd"></span>' + nf(x.chilled, 2) + '</em>' : '') +
         '</span></button></li>';
     });
     if (!list.length) {

@@ -456,6 +456,12 @@
     var body =
       '<div class="stat-line"><span>냉동 <b>' + kgv(l.fq) + '</b></span><span>냉장 <b>' + kgv(l.cq) + '</b></span>' +
       '<span>소비기한 <b>' + A.dShort(l.e) + '</b> ' + dday(l.e) + '</span></div>' +
+      /* 폰 — 목록에서 덜어낸 작업자·최근 입출고일을 여기서 본다 */
+      (A.isMobile() && hist.length
+        ? '<div class="stat-line"><span>작업자 <b>' + esc(hist[0].worker || '—') + '</b></span>' +
+          '<span>최근 <b>' + A.dShort2(hist[0].d) + '</b></span>' +
+          '<span>' + (A.dShort(hist[0].d) === A.dShort(l.i) ? '입고 로트' : '') + '</span></div>'
+        : '') +
       '<div class="fgrid">' +
       field('품목명', '<input class="inp" id="ltName" value="' + esc(l.n) + '">') +
       field('업체', '<input class="inp" id="ltVendor" value="' + esc(l.v) + '">') +
