@@ -42,7 +42,8 @@ class State:
         self.lock=threading.RLock()
         self.accounts={}
         self.tokens={}
-        self.company={}
+        # Current thawing requires a pre-registered finished-goods SKU.
+        self.company={"품목관리":[{"품목코드":"QA-FINISHED","품목명":"동시검증완제품","분류":"완제품","하위분류":"자체생산","단위":"kg"}]}
         self.revision=0
         self.personal={}
         self.audit=[]
@@ -190,7 +191,11 @@ async def run(browser):
         frames[i]=next(f for f in pg.frames if "/erp-next/operating.html" in f.url)
         assert await frames[i].evaluate("()=>host.actor().id")==f"test-user-{i+1:02}"
     async def sync(i):
-        await pages[i].evaluate("()=>sync()")
+        # Retain the in-flight promise inside the document while CDP awaits it.
+        await asyncio.wait_for(pages[i].evaluate("""async ()=>{
+            const pending=sync();window.__qaPendingSync=pending;
+            try{await pending}finally{if(window.__qaPendingSync===pending)delete window.__qaPendingSync}
+        }"""), timeout=20)
     async def sync_all():
         await asyncio.gather(*(sync(i) for i in range(10)))
     async def recover(i):
@@ -283,9 +288,14 @@ async def run(browser):
         finish={**BASE,"분류":"완제품","하위분류":"자체생산","품목명":"동시검증완제품","업체명":"","원산지":"","브랜드":"","보관상태":"냉장","창고":"냉장고","수량":3,"입고구분":"자체생산","_productionIssues":[issue_seq]}
         made=await race([2,7],receipt,finish);assert all(x["valid"] for x in made) and sum(x["saved"] for x in made)==1,made
         await recover_all()
-        assert not (await frames[8].evaluate(receipt,finish))["valid"]
+        # The operator-approved workflow preserves thaw lineage and a registered product
+        # memo, but finished-goods receipts are independent, not bound to an issue.
+        finished_rows=[r for r in state.company["입고입력"] if r["품목명"]==finish["품목명"]]
+        assert len(finished_rows)==1 and "_productionIssues" not in finished_rows[0]
         assert await frames[8].evaluate("(l)=>traceReceipt(l).LOT",thaw_lot)==lot2
-        print("Concurrent thaw and finished-goods use: one valid linkage; source trace and reused issue rejection passed",flush=True)
+        assert state.company["이동입력"][0]["생산품목"]==finish["품목명"]
+        assert await frames[8].evaluate("(l)=>inventory().find(x=>x.LOT===l)['수량']",thaw_lot)==2
+        print("Concurrent thaw and finished-goods receipt: single commit, source trace, product memo, and independent remaining weight passed",flush=True)
         # Finance-first registration, then split receipts competing for same remaining quantity.
         trade={"kind":"매입","날짜":DAY,"거래처":BASE["업체명"],"품목명":BASE["품목명"],"수량":10,"단위":"kg","단가":100,"세금구분":"면세","정산금액":0}
         create="(t)=>{const valid=createTrade(t);return {valid,saved:valid&&persist(),id:t.id}}"
