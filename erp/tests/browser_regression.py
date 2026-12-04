@@ -88,7 +88,7 @@ def run(browser, label, width, height, mobile):
         # New receipt layout: preserve all inputs, but keep product detail and finance folded.
         expect(frame.locator("#qeReceiptQuery")).to_be_visible()
         saved_style=app.evaluate("""()=>{const s=getComputedStyle(document.querySelector('#editor button[type="submit"]'));return [s.backgroundColor,s.color]}""")
-        assert saved_style[0]!="rgb(0, 177, 255)" and saved_style[1]=="rgb(255, 255, 255)",saved_style
+        assert saved_style==["rgb(61, 94, 163)","rgb(255, 255, 255)"],saved_style
         expect(frame.locator("#fields .qe-section").first.locator("summary")).to_have_text("품목 정보 직접 입력 / 수정")
         expect(frame.locator('#fields [name="LOT"]')).not_to_be_visible()
         expect(frame.locator('#fields [name="수량"]')).to_be_visible()
@@ -212,14 +212,20 @@ def run(browser, label, width, height, mobile):
         saved_before=page.evaluate("JSON.stringify(window.testState)")
         app.evaluate("go('재고현황',{category:'원료육',warehouse:''})")
         expect(main.locator('.sky-stock-card')).to_have_count(0)
+        expect(frame.locator("body>header")).to_have_css("background-color","rgb(46, 46, 46)")
+        expect(frame.locator("#brandHome")).to_have_css("color","rgb(255, 255, 255)")
+        expect(main.locator("#filterbtn")).to_have_css("background-color","rgb(74, 74, 74)")
+        expect(main.locator("#csv")).to_have_css("background-color","rgb(8, 123, 68)")
         assert app.evaluate("""()=>inventory().filter(r=>r['분류']==='원료육').map(r=>[r['창고'],Number(r['수량'])]).sort()""")==[["냉동고",4],["냉장고",4]]
         if mobile:
             expect(main.locator("table.raw-meat-fit")).to_have_count(0)
             expect(main.locator("#mobileStockList .stock-mobile-item")).to_have_count(2)
             expect(main.locator("#mobileStockList .diet-stock-total")).to_have_text("합계 8 kg")
+            expect(main.locator("#mobileStockList .diet-stock-total")).to_have_css("background-color","rgb(251, 233, 233)")
         else:
             meat_table=main.locator("table.raw-meat-fit")
             expect(meat_table).to_be_visible()
+            expect(meat_table.locator("thead th").first).to_have_css("background-color","rgb(234, 235, 240)")
             for key,label_text in [('하위분류','육류'),('품목명','품목명'),('수량','중량(kg)'),('업체명','거래처')]:
                 expect(meat_table.locator('th[data-sort="'+key+'"]')).to_have_text(label_text)
             measure_columns="()=>[...document.querySelectorAll('table.raw-meat-fit th')].map(e=>e.getBoundingClientRect().width)"
@@ -648,6 +654,7 @@ def run(browser, label, width, height, mobile):
             frame.locator('#hamb').click()
             menu=frame.locator('#erpMobileCardMenu')
             expect(menu).to_be_visible()
+            expect(menu.locator(".erp-card-menu-head")).to_have_css("background-color","rgb(46, 46, 46)")
             assert menu.locator('.erp-mobile-card strong').all_text_contents()[:3]==["입출고 입력","재고","입출고 내역"]
             menu.get_by_role("button",name=re.compile("입출고 내역")).click()
             expect(menu).not_to_be_visible()
