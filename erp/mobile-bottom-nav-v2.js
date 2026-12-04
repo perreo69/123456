@@ -130,11 +130,14 @@ document.head.append(cardMenuStyle);
 const cardTrigger=document.getElementById('hamb');
 const cardArea=cardMenu.querySelector('.erp-card-menu-body');
 const extraGroups=()=>[
- ['입출고·재고', [['입출고 입력','input',''],['입출고 내역','page','입출고내역'],['전체 재고','page','재고현황'],...categories().map(x=>[x.name,'stock',x.name])]],
+ ['재고 분류', categories().map(x=>[x.name,'stock',x.name])],
  ['기초정보·업무', [['브랜드','page','브랜드관리'],['품목분류','page','품목분류관리'],['일정관리','page','일정관리'],['업무전달','page','업무공유']]],
  ['화면 설정', [['하단 메뉴 편집','edit','']]]
 ];
 const cardItems=[
+ ['입출고 입력','입고·출고·이동 등록','plus','','input'],
+ ['재고','품목별 재고 확인','box','재고현황'],
+ ['입출고 내역','입고·출고·이동 기록','list','입출고내역'],
  ['대시보드','입출고와 재고 알림','dashboard','대시보드'],
  ['품목','품목과 분류 조회','tag','품목관리'],
  ['거래처','등록 거래처 조회','partner','거래처관리'],
@@ -149,7 +152,7 @@ const sheetIcons={
 const sheetIcon=k=>sheetIcons[k]?'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="'+sheetIcons[k]+'"/></svg>':I(k);
 let sheetClosing=false,sheetNext=null,sheetFrom=null,sheetTimer=0;
 function drawCardMenu(){
- cardArea.innerHTML='<nav class="erp-card-list" aria-label="주 메뉴">'+cardItems.map(([label,note,ic,target])=>'<button type="button" class="erp-mobile-card" data-sheet-action="page" data-sheet-target="'+esc(target)+'"'+(target===page?' aria-current="page"':'')+'><span class="erp-card-icon">'+sheetIcon(ic)+'</span><span><strong>'+esc(label)+'</strong><small>'+esc(note)+'</small></span>'+sheetIcon('chevron')+'</button>').join('')+'</nav><details class="erp-menu-extra"><summary>다른 메뉴'+I('down')+'</summary>'+extraGroups().map(([label,items])=>'<h3>'+esc(label)+'</h3>'+items.map(([text,kind,target])=>'<button type="button" data-sheet-action="'+kind+'" data-sheet-target="'+esc(target)+'">'+esc(text)+'</button>').join('')).join('')+'</details>';
+ cardArea.innerHTML='<nav class="erp-card-list" aria-label="주 메뉴">'+cardItems.map(([label,note,ic,target,kind='page'])=>'<button type="button" class="erp-mobile-card" data-sheet-action="'+kind+'" data-sheet-target="'+esc(target)+'"'+((kind==='input'?typeof txEntryActive==='function'&&txEntryActive():target===page)?' aria-current="page"':'')+'><span class="erp-card-icon">'+sheetIcon(ic)+'</span><span><strong>'+esc(label)+'</strong><small>'+esc(note)+'</small></span>'+sheetIcon('chevron')+'</button>').join('')+'</nav><details class="erp-menu-extra"><summary>다른 메뉴'+I('down')+'</summary>'+extraGroups().map(([label,items])=>'<h3>'+esc(label)+'</h3>'+items.map(([text,kind,target])=>'<button type="button" data-sheet-action="'+kind+'" data-sheet-target="'+esc(target)+'">'+esc(text)+'</button>').join('')).join('')+'</details>';
  cardArea.scrollTop=0;
 }
 const menuHistoryKey='__mirstarCardMenu';
