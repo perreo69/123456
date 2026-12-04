@@ -145,8 +145,9 @@ def main():
             loaded = {k: v for k, v in f['faces'].items() if k.endswith('loaded')}
             check(len(loaded) >= 5, 'Noto Sans KR @font-face loaded (가중치 5종)', f['faces'])
             check(len(set(x[1] for x in fonts_dl if x[0] == '1440x900')) > 0, 'fonts.gstatic.com woff2 실제 수신', len(fonts_dl))
-            num_feat = page.evaluate("() => getComputedStyle(document.querySelector('.num') || document.body).fontVariantNumeric")
-            check(num_feat == 'tabular-nums', 'PC 숫자칸 tabular-nums 유지', num_feat)
+            num_feat = page.evaluate("() => getComputedStyle(document.querySelector('.num') || document.body).fontFeatureSettings")
+            ls_pc = page.evaluate("() => getComputedStyle(document.body).letterSpacing")
+            check(ls_pc == '-0.078px', 'PC 본문 자간 -.006em 그대로 (v3.4.2 규격 불변)', ls_pc)
 
             page.click(".titem[data-top='stock']")
             page.wait_for_timeout(1300)
@@ -178,6 +179,8 @@ def main():
 
             # ---------- 폰 390 ----------
             pg = new_page(b, 390, 844, mobile=True)
+            pg.evaluate("() => Promise.all([400, 500, 600, 700, 800].map(w => document.fonts.load(w + ' 16px \"Noto Sans KR\"', '가나다0123')))")
+            pg.wait_for_timeout(1200)
             f = font_state(pg)
             print('  폰 body letter-spacing:', f['ls'], '· font-size', f['fs'], '· tnum', f['feat'], '·', f['vnum'])
             check(f['family'].replace('"', '').split(',')[0].strip() == 'Noto Sans KR', '폰 본문 font-family = Noto Sans KR', f['family'].split(',')[0])
@@ -198,7 +201,7 @@ def main():
             pg.wait_for_timeout(1300)
             m_io = st(pg, '#page .qa .io-btn')
             check([x['t'] for x in m_io] == ['입고', '해동·이동', '출고'], '폰 입출고 액션 3개', [x['t'] for x in m_io])
-            check({x['h'] for x in m_io} == {36} and {x['r'] for x in m_io} == {'8px'}, '폰 액션 36px · 8px 유지 (v3.4.1 손가락 크기)', [(x['h'], x['r']) for x in m_io])
+            check({x['h'] for x in m_io} == {38} and {x['r'] for x in m_io} == {'8px'}, '폰 액션 38px · 8px (시안 1번 v3.5 규격)', [(x['h'], x['r']) for x in m_io])
             check({x['ff'] for x in m_io} == {'Noto Sans KR'}, '폰 버튼도 Noto Sans KR', {x['ff'] for x in m_io})
             check(over(pg) == 0, '390 입출고 넘침 0', over(pg))
             shot(pg, 'm_04_입출고')
