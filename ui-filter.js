@@ -262,7 +262,7 @@
   }
 
   /* extra — 화면 고유의 빠른 필터(유형·분류·기간)를 같은 창 위쪽에 얹는다 */
-  function openFilter(scope, extra) {
+  function openFilterA(scope, extra) {
     extra = extra || {};
     var defs = DEFS[scope] || [];
     var cur = A.fList(scope).map(function (r) { return { f: r.f, v: r.v }; });
@@ -391,6 +391,255 @@
         if (extra.mount) try { extra.mount(box, sh); } catch (e) { console.error(e); }
       }
     });
+  }
+
+  /* ==========================================================================
+     B안 — 폰 「검색 조건」 (v3.5.2)
+     --------------------------------------------------------------------------
+     · 안내 박스 없이 상단 손잡이 + 슬림 헤더(제목 · ×)
+     · 적용된 조건은 위쪽 칩으로. 지우기는 칩의 ×, 고치기는 칩 글씨를 누른다
+     · [항목 ▾][값 입력][＋] 한 줄 바로 아래에 추천 후보(일치 항목 · 최근/자주 쓴 항목)
+       를 붙여 두어 후보를 한 번 탭하면 칩이 담긴다
+     · 초기화 · 기본값으로 저장 · 적용(N) 은 시트 바닥 고정 바
+     · 처음 열 때 자동 포커스 없음 — 입력칸을 누르기 전에는 키보드가 마음대로 올라오지 않는다
+     PC 는 v3.5.1 그대로인 openFilterA 를 쓴다
+     ========================================================================== */
+  function fselKey(scope) {
+    var em = (S.user && S.user.email) ? String(S.user.email).trim().toLowerCase() : 'guest';
+    return 'mirs.v352.fsel.' + (em || 'guest') + '.' + scope;
+  }
+  function freqKey(scope) {
+    var em = (S.user && S.user.email) ? String(S.user.email).trim().toLowerCase() : 'guest';
+    return 'mirs.v352.frec.' + (em || 'guest') + '.' + scope;
+  }
+  /* 최근·자주 담은 값 — { '필드\u0001값': 횟수 } */
+  function freqGet(scope) {
+    var raw, o;
+    try { raw = localStorage.getItem(freqKey(scope)); } catch (e) { return {}; }
+    if (!raw) return {};
+    try { o = JSON.parse(raw); } catch (e) { return {}; }
+    return (o && typeof o === 'object') ? o : {};
+  }
+  function freqBump(scope, rows) {
+    var o = freqGet(scope), i, keys;
+    for (i = 0; i < (rows || []).length; i++) {
+      var r = rows[i];
+      if (!r || !r.f) continue;
+      var v = String(r.v == null ? '' : r.v).trim();
+      if (!v) continue;
+      var k = r.f + '\u0001' + v.toLowerCase();
+      o[k] = (Number(o[k]) || 0) + 1;
+    }
+    keys = Object.keys(o);
+    if (keys.length > 240) {
+      keys.sort(function (a, b) { return (Number(o[b]) || 0) - (Number(o[a]) || 0); });
+      var keep = {};
+      keys.slice(0, 160).forEach(function (k) { keep[k] = o[k]; });
+      o = keep;
+    }
+    try { localStorage.setItem(freqKey(scope), JSON.stringify(o)); } catch (e) { }
+  }
+  /* 그 항목의 값 후보 — 타이핑한 글자에 맞는 것 + 최근·자주 담은 것이 위로 */
+  function candList(scope, key, typed, cap) {
+    var pool = vals(scope, key) || [];
+    var freq = freqGet(scope), pre = String(key || '') + '\u0001';
+    var q = lc(String(typed == null ? '' : typed).trim());
+    var seen = {}, out = [], i, v;
+    function add(val, cnt) {
+      var k = lc(val);
+      if (!k || seen[k]) return;
+      seen[k] = 1;
+      out.push({ v: val, n: Number(cnt) || 0, pre: q ? (k.indexOf(q) === 0 ? 0 : 1) : 0 });
+    }
+    for (i = 0; i < pool.length; i++) {
+      v = String(pool[i] == null ? '' : pool[i]).trim();
+      if (!v) continue;
+      if (q && lc(v).indexOf(q) < 0) continue;
+      add(v, freq[pre + lc(v)]);
+    }
+    /* 지금 목록에는 없어도 전에 담았던 값은 최근 후보로 남긴다 */
+    Object.keys(freq).forEach(function (k) {
+      if (k.indexOf(pre) !== 0) return;
+      var val = k.slice(pre.length);
+      if (!val || seen[val]) return;
+      if (q && val.indexOf(q) < 0) return;
+      add(val, freq[k]);
+    });
+    out.sort(function (a, b) {
+      if (a.pre !== b.pre) return a.pre - b.pre;
+      if (a.n !== b.n) return b.n - a.n;
+      return a.v.localeCompare(b.v, 'ko');
+    });
+    return out.slice(0, cap || (q ? 24 : 12));
+  }
+
+  function openFilterB(scope, extra) {
+    extra = extra || {};
+    var defs = DEFS[scope] || [];
+    function copy(r) { return { f: r.f, v: String(r.v == null ? '' : r.v) }; }
+    function real(rows) {
+      return (rows || []).filter(function (r) {
+        return r && r.f && fDef(scope, r.f) && String(r.v == null ? '' : r.v).trim();
+      }).map(copy);
+    }
+
+    /* 지금 적용 중인 조건 → 없으면 저장한 기본값 */
+    var applied = real(A.fList(scope));
+    var state = applied.length ? applied : real(fdefGet(scope));
+
+    var lastF = '';
+    try { lastF = localStorage.getItem(fselKey(scope)) || ''; } catch (e) { }
+    if (!fDef(scope, lastF)) lastF = fDef(scope, 'n') ? 'n' : ((defs[0] && defs[0].k) || '');
+
+    var opts = '<option value="">항목 선택</option>' + defs.map(function (x) {
+      return '<option value="' + x.k + '"' + (x.k === lastF ? ' selected' : '') + '>' + esc(x.t) + '</option>';
+    }).join('');
+
+    var body =
+      (extra.hint ? '<p class="fbhint">' + esc(extra.hint) + '</p>' : '') +
+      (extra.before || '') +
+      '<div class="fbchips" id="fChips"></div>' +
+      '<p class="fbempty" id="fChipsEmpty">조건이 없습니다.</p>' +
+      '<div class="fedit">' +
+      '<select class="inp fsel" id="fSel" aria-label="검색 항목">' + opts + '</select>' +
+      '<input class="inp fval" id="fVal" type="text" autocomplete="off" enterkeyhint="done" placeholder="검색값" aria-label="검색값">' +
+      '<button class="fadbtn" id="fAdd" type="button" aria-label="조건 담기" title="조건 담기">＋</button>' +
+      '</div>' +
+      '<div class="frecs" id="fRecs"></div>';
+
+    A.openSheet({
+      title: extra.title || '검색 조건', size: extra.size || 'narrow', body: body, noFocus: true,
+      footer: '<button class="btn ghost" data-x="reset" type="button">초기화</button>' +
+        '<button class="btn ghost fdef" data-x="saveDef" type="button" title="지금 이 구성으로 다음에도 열리게 저장">기본값으로 저장</button>' +
+        '<div class="spacer"></div>' +
+        '<button class="btn primary fapply" data-x="apply" type="button">적용<b class="fbN" hidden>0</b></button>',
+      mount: function (box, sh) {
+        box.classList.add('fbt');
+        var chipsEl = box.querySelector('#fChips');
+        var emptyEl = box.querySelector('#fChipsEmpty');
+        var selEl = box.querySelector('#fSel');
+        var valEl = box.querySelector('#fVal');
+        var recEl = box.querySelector('#fRecs');
+        var nEl = box.querySelector('.fapply .fbN');
+
+        function lab(f) { var d = fDef(scope, f); return d ? d.t : f; }
+        function paintChips() {
+          chipsEl.innerHTML = state.map(function (r, i) {
+            return '<span class="fbchip">' +
+              '<button type="button" class="fbct" data-i="' + i + '" title="눌러서 고치기">' + esc(lab(r.f)) + ': <b>' + esc(r.v) + '</b></button>' +
+              '<button type="button" class="fbx" data-i="' + i + '" aria-label="' + esc(lab(r.f) + ' ' + r.v + ' 조건 빼기') + '">×</button></span>';
+          }).join('');
+          emptyEl.hidden = state.length > 0;
+          chipsEl.hidden = !state.length;
+        }
+        function paintN() {
+          if (!nEl) return;
+          nEl.hidden = !state.length;
+          nEl.textContent = '(' + state.length + ')';
+        }
+        function paintRecs() {
+          var f = selEl.value;
+          if (!f) { recEl.innerHTML = '<p class="fbnote">항목을 고르면 그 항목의 값 후보가 나옵니다.</p>'; return; }
+          var typed = valEl.value.trim();
+          var pool = vals(scope, f) || [];
+          var list = candList(scope, f, typed, typed ? 24 : 12);
+          var head = typed ? '일치 ' + list.length + '건' : '추천 후보';
+          if (!typed) {
+            /* 값이 너무 많으면 전에 담았던 값만 (알파벳 무더기는 소음) */
+            if (pool.length > 14) { list = list.filter(function (c) { return c.n > 0; }); head = '최근·자주 쓴 값'; }
+            else head = '후보 ' + list.length + '개';
+          }
+          var h = '';
+          if (!list.length) {
+            h += '<p class="fbnote">' + (typed
+              ? '일치하는 값이 없습니다. 입력한 값을 그대로 ＋로 담거나, 다른 글자를 입력하세요.'
+              : '값을 입력하고 ＋를 누르면 조건으로 담깁니다.') + '</p>';
+          } else {
+            h += '<div class="frech">' + head + '</div>';
+            h += '<div class="frecl">' + list.map(function (c) {
+              return '<button class="frec' + (c.n ? ' hot' : '') + '" type="button" data-v="' + esc(c.v) + '">' +
+                '<span class="frv">' + esc(c.v) + '</span>' +
+                (c.n ? '<span class="frn">최근</span>' : '') +
+                '<span class="fra">추가</span></button>';
+            }).join('') + '</div>';
+          }
+          recEl.innerHTML = h;
+        }
+        function commit(v) {
+          var f = selEl.value, val = String(v == null ? valEl.value : v).trim();
+          if (!f) { A.toast('항목을 먼저 고르세요.', 'err'); try { selEl.focus(); } catch (e) { } return; }
+          if (!val) { A.toast('검색값을 입력하세요.', 'err'); try { valEl.focus(); } catch (e) { } return; }
+          var dup = -1;
+          state.forEach(function (r, i) { if (r.f === f && lc(r.v) === lc(val)) dup = i; });
+          if (dup >= 0) { A.toast('이미 담은 조건입니다.', 'err'); return; }
+          state.push({ f: f, v: val });
+          valEl.value = '';
+          paintChips(); paintN(); paintRecs();
+          try { valEl.focus(); } catch (e) { }
+        }
+
+        selEl.addEventListener('change', function () {
+          try { localStorage.setItem(fselKey(scope), selEl.value || ''); } catch (e) { }
+          paintRecs();
+          if (!valEl.value) { try { valEl.focus(); } catch (e) { } }
+        });
+        valEl.addEventListener('input', paintRecs);
+        valEl.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); commit(); }
+        });
+        box.querySelector('#fAdd').onclick = function () { commit(); };
+        recEl.addEventListener('click', function (e) {
+          var b = e.target.closest ? e.target.closest('.frec') : null;
+          if (b) commit(b.getAttribute('data-v'));
+        });
+        chipsEl.addEventListener('click', function (e) {
+          var x = e.target.closest ? e.target.closest('.fbx') : null;
+          if (x) {
+            state.splice(Number(x.getAttribute('data-i')), 1);
+            paintChips(); paintN(); paintRecs();
+            return;
+          }
+          var t = e.target.closest ? e.target.closest('.fbct') : null;
+          if (!t) return;
+          var i = Number(t.getAttribute('data-i')), r = state[i];
+          if (!r) return;
+          state.splice(i, 1);
+          selEl.value = r.f; valEl.value = r.v;
+          paintChips(); paintN(); paintRecs();
+          try { valEl.focus(); valEl.select(); } catch (e2) { }
+        });
+
+        /* 초기화 — 저장한 기본값이 있으면 그 구성으로, 없으면 비운다 */
+        box.querySelector('[data-x="reset"]').onclick = function () {
+          var d = fdefGet(scope);
+          state = real(d);
+          paintChips(); paintN(); paintRecs();
+          if (d && d.length) A.toast('저장한 기본값으로 되돌렸습니다. (' + state.length + '개)', 'ok');
+          else A.toast('검색 조건을 비웠습니다.', 'ok');
+        };
+        /* 기본값으로 저장 — 지금 칩 구성을 그대로 저장한다 (0개도 저장 · 닫지 않는다) */
+        box.querySelector('[data-x="saveDef"]').onclick = function () {
+          if (!fdefSet(scope, state.map(copy))) { A.toast('이 브라우저에서는 기본값을 저장할 수 없습니다.', 'err'); return; }
+          A.toast('기본 검색 조건을 저장했습니다. (' + state.length + '개)', 'ok');
+        };
+        box.querySelector('[data-x="apply"]').onclick = function () {
+          A.fSet(scope, state.map(copy));
+          freqBump(scope, state);
+          if (extra.apply) extra.apply(box);
+          sh.close();
+          A.render();
+        };
+
+        paintChips(); paintN(); paintRecs();
+        if (extra.mount) try { extra.mount(box, sh); } catch (e) { console.error(e); }
+      }
+    });
+  }
+
+  /* 폰은 B안, PC 는 v3.5.1 그대로 */
+  function openFilter(scope, extra) {
+    if (A.isMobile()) return openFilterB(scope, extra);
+    return openFilterA(scope, extra);
   }
 
   /* ------------------------------ 동작 ------------------------------ */

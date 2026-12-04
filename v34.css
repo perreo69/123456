@@ -1479,3 +1479,67 @@ textarea.inp{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-h
   .pt-row .pr-s{margin-left:0;width:100%;text-align:left;white-space:normal}
   .pt-row .pr-n{width:100%}
 }
+
+/* ============================================================================
+   v3.5.2 (2026-12-04) — 폰 「검색 조건」 B안 · 시트 손잡이로 닫기 · 키보드 밀착
+   ----------------------------------------------------------------------------
+   · 시트 헤더(손잡이)를 잡고 아래로 끌면 닫힌다 — 끄는 동안 translateY 실시간 반영
+   · 검색 조건: 안내 박스 없이 칩(적용된 조건) + [항목][값][＋] 한 줄 + 추천 후보
+   · 아래 바(초기화 · 기본값으로 저장 · 적용N)는 늘 시트 바닥
+   · PC 는 이 블록(폰 전용) 밖이라 아무것도 바뀌지 않는다
+   ========================================================================== */
+@media (max-width:900px){
+  /* 손잡이 · 헤더 — 세로 스크롤 대신 끌기 */
+  .sheet-h{touch-action:none;-webkit-user-select:none;user-select:none}
+  .veil.kb .sheet{padding-bottom:0}
+
+  .sheet.fbt{max-height:92%}
+  .sheet.fbt .sheet-h{padding:16px 15px 9px;gap:6px}
+  .sheet.fbt .sheet-b{padding:10px 15px 14px}
+  .sheet.fbt .sheet-f{padding:9px 15px calc(9px + env(safe-area-inset-bottom))}
+
+  .fbhint{margin:0 0 10px;font-size:12px;line-height:1.5;color:var(--mute)}
+
+  /* 적용된 조건 칩 */
+  .fbchips{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+  .fbchips[hidden]{display:none}
+  .fbchip{display:inline-flex;align-items:center;gap:1px;height:32px;padding:0 2px 0 10px;
+    border:1px solid #BBD3F7;border-radius:8px;background:var(--blue-soft);color:#1E40AF;
+    font-size:12.5px;font-weight:600;white-space:nowrap}
+  .fbct{height:32px;padding:0 5px;border:0;background:transparent;color:inherit;font:inherit;
+    font-size:12.5px;font-weight:600;white-space:nowrap}
+  .fbct b{font-weight:800}
+  .fbx{width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:#3E6FB8;
+    font-size:16px;line-height:1}
+  .fbx:active{background:#D6E4FB}
+  .fbempty{margin:6px 0 0;font-size:12.5px;color:var(--mute-2)}
+
+  /* 현재 입력 줄 — [항목 ▾] [값 입력] [＋] */
+  .fedit{display:grid;grid-template-columns:106px minmax(0,1fr) 44px;gap:6px;align-items:center;
+    margin-top:12px}
+  .fedit .fsel,.fedit .fval{height:44px;font-size:15px;padding:0 9px;min-width:0;width:100%}
+  .fadbtn{height:44px;border:0;border-radius:10px;background:var(--blue);color:#fff;
+    font-size:19px;font-weight:700;line-height:1;display:grid;place-items:center}
+  .fadbtn:active{filter:brightness(.93)}
+
+  /* 추천 후보 — 탭 한 번으로 칩 */
+  .frecs{margin-top:12px}
+  .frech{font-size:11.5px;font-weight:800;color:var(--mute-2);margin:0 0 2px}
+  .frecl{display:flex;flex-direction:column}
+  .frec{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:0 0 0 2px;
+    border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left}
+  .frec:last-child{border-bottom:0}
+  .frec:active{background:var(--surface-2)}
+  .frv{flex:1 1 auto;min-width:0;font-size:14.5px;color:var(--ink);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .frn{flex:0 0 auto;font-size:10.5px;font-weight:800;color:#5A6B7B;background:#EDF1F6;
+    border-radius:6px;padding:2px 5px}
+  .fra{flex:0 0 auto;display:inline-flex;align-items:center;height:30px;padding:0 11px;
+    border-radius:8px;background:var(--blue-pale);color:var(--blue-ink);font-size:12px;font-weight:800}
+  .fbnote{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:var(--mute-2)}
+
+  /* 아래 고정 바 */
+  .sheet-f .fapply{gap:4px}
+  .fapply .fbN{font-weight:800}
+  .fapply .fbN[hidden]{display:none}
+}

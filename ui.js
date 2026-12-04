@@ -158,6 +158,95 @@ window.App = (function () {
     toastTimer = setTimeout(function () { t.className = 'toast ' + (kind || ''); }, ms || 3200);
   }
   var sheetStack = [];
+
+  /* ---------------------- 폰 시트 — 키보드 밀착 · 손잡이로 닫기 ----------------------
+     visualViewport 는 안드로이드·iOS 모두 소프트 키보드가 올라오면 height 가 줄어든다.
+     시트를 그 높이 안에 맞추면 아래 고정 바가 늘 키보드 바로 위에 붙는다.
+     (PC 는 isMobile() 이 false 라 아무것도 바뀌지 않는다) */
+  function vvBox() {
+    var vv = window.visualViewport, ih = window.innerHeight || 0;
+    if (!vv || !vv.height) return { top: 0, height: ih, kb: 0 };
+    var top = Math.round(vv.offsetTop || 0), h = Math.round(vv.height);
+    return { top: top, height: h, kb: Math.max(0, ih - h - top) };
+  }
+  /* 폰 시트가 화면(또는 키보드 위)에 딱 맞는 높이를 읽는다 — 시험에서 갈아끼울 수 있게 App.vvBox */
+  function sheetBox() {
+    try { if (window.App && typeof window.App.vvBox === 'function') return window.App.vvBox(); } catch (e) { }
+    return vvBox();
+  }
+  function fitSheet(wrap, box) {
+    if (!isMobile()) return;
+    var b = sheetBox();
+    var h = Math.max(240, Math.min(b.height || window.innerHeight, window.innerHeight));
+    wrap.style.top = (b.top || 0) + 'px';
+    wrap.style.bottom = 'auto';
+    wrap.style.height = h + 'px';
+    box.style.maxHeight = '100%';
+    wrap.classList.toggle('kb', (b.kb || 0) > 80);
+  }
+  /* 손잡이(시트 헤더)를 아래로 끌어내리면 닫는다 — 70px 또는 빠른 스와이프 */
+  function bindSheetDrag(box, close) {
+    var hd = box.querySelector('.sheet-h');
+    if (!hd) return;
+    var on = false, y0 = 0, dy = 0, ly = 0, lt = 0, vy = 0, pid = null;
+    hd.style.touchAction = 'none';
+    hd.addEventListener('pointerdown', function (e) {
+      if (e.target.closest && e.target.closest('button, a, input, select, textarea')) return;
+      on = true; pid = e.pointerId; y0 = ly = e.clientY; dy = 0; vy = 0; lt = Date.now();
+      box.style.transition = 'none';
+      try { hd.setPointerCapture(e.pointerId); } catch (x) { }
+    });
+    hd.addEventListener('pointermove', function (e) {
+      if (!on || (pid !== null && e.pointerId !== pid)) return;
+      var d = e.clientY - y0;
+      dy = d < 0 ? d * 0.35 : d;
+      var now = Date.now(), dt = now - lt;
+      if (dt > 0) vy = (e.clientY - ly) / dt;
+      ly = e.clientY; lt = now;
+      box.style.transform = 'translateY(' + Math.round(dy) + 'px)';
+      if (d > 6 && e.cancelable) e.preventDefault();
+    });
+    function up() {
+      if (!on) return;
+      on = false;
+      if (dy > 70 || (dy > 22 && vy > 0.5)) {
+        box.style.transition = 'transform .19s ease-out';
+        box.style.transform = 'translateY(104%)';
+        setTimeout(function () { close(); }, 180);
+        return;
+      }
+      box.style.transition = 'transform .2s cubic-bezier(.2,.7,.2,1)';
+      box.style.transform = '';
+      setTimeout(function () { box.style.transition = ''; }, 230);
+    }
+    hd.addEventListener('pointerup', up);
+    hd.addEventListener('pointercancel', up);
+  }
+  /* 폰 시트 공통 — 키보드·화면 크기 변화에 맞추고, 뜨면 시트를 그 위에 붙인다 */
+  function mobileSheet(wrap, box, close) {
+    if (!isMobile()) return null;
+    fitSheet(wrap, box);
+    var vv = window.visualViewport;
+    function onVp() { fitSheet(wrap, box); }
+    if (vv) { vv.addEventListener('resize', onVp); vv.addEventListener('scroll', onVp); }
+    window.addEventListener('resize', onVp);
+    function onFocus(e) {
+      var t = e.target;
+      if (!t || !box.contains(t)) return;
+      setTimeout(function () {
+        onVp();
+        try { t.scrollIntoView({ block: 'nearest' }); } catch (x) { }
+      }, 140);
+    }
+    wrap.addEventListener('focusin', onFocus);
+    bindSheetDrag(box, close);
+    return function () {
+      if (vv) { vv.removeEventListener('resize', onVp); vv.removeEventListener('scroll', onVp); }
+      window.removeEventListener('resize', onVp);
+      wrap.removeEventListener('focusin', onFocus);
+    };
+  }
+
   function openSheet(opt) {
     opt = opt || {};
     var root = $('modalRoot');
@@ -206,6 +295,7 @@ window.App = (function () {
     }
     function close() {
       var i = sheetStack.indexOf(h); if (i >= 0) sheetStack.splice(i, 1);
+      if (h._clean) try { h._clean(); } catch (e) { }
       if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
       if (opt.onClose) try { opt.onClose(); } catch (e) { }
     }
@@ -217,6 +307,7 @@ window.App = (function () {
     var h = { el: box, wrap: wrap, close: close };
     sheetStack.push(h);
     if (opt.mount) try { opt.mount(box, h); } catch (e) { console.error(e); }
+    h._clean = mobileSheet(wrap, box, close);
     if (!opt.noFocus) {
       var f = box.querySelector('[autofocus]') || box.querySelector('.sheet-b input, .sheet-b textarea, .sheet-b button');
       if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) { } }, 40);
@@ -1892,7 +1983,7 @@ window.App = (function () {
     S: S, $: $, esc: esc, nf: nf, won: won, kg: kg, qty: qty, short: short,
     today: today, ymNow: ymNow, ymAdd: ymAdd, ymLabel: ymLabel, monthRange: monthRange,
     daysBetween: daysBetween, dShort: dShort, dShort2: dShort2, dKor: dKor, dFull: dFull,
-    isMobile: isMobile, parseSmartDate: parseSmartDate, bindDates: bindDates, dateInput: dateInput,
+    isMobile: isMobile, parseSmartDate: parseSmartDate, bindDates: bindDates, dateInput: dateInput, vvBox: vvBox,
     toast: toast, openSheet: openSheet, openPicker: openPicker, confirmBox: confirmBox, bindCombo: bindCombo,
     tableHTML: tableHTML, bindTable: bindTable, bindTables: bindTables, sortRows: sortRows, icon: icon,
     colBtn: colBtn, colSheet: colSheet, colPickSheet: colPickSheet, COLSPEC: COLSPEC,
