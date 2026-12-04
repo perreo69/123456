@@ -155,6 +155,21 @@ def main():
                   '결과 행 탭 → 그 품목 재고 화면으로 이동', (after['view'], first))
             check(over(pg) == 0, '이동 뒤 390 넘침 0', over(pg))
 
+            # 거래처 결과 행도 확인
+            pg.click('.appbar .ab-search')
+            pg.wait_for_timeout(700)
+            pg.type('#popQ', '참우', delay=80)
+            pg.wait_for_timeout(800)
+            pt = pg.evaluate("""() => [...document.querySelectorAll('#popRes .hp-it[data-act=popPartner] .nm b')].map(e => e.innerText)""")
+            check(len(pt) >= 1, '거래처 결과 행 표시', pt[:2])
+            pg.click("#popRes .hp-it[data-act='popPartner']")
+            pg.wait_for_timeout(1500)
+            pv = pg.evaluate("""() => ({ view: document.body.dataset.view,
+                head: (document.querySelector('.ttl h1') || {}).innerText,
+                hidden: document.querySelector('#popHost').hidden })""")
+            check(pv['view'] == 'manage' and pv['head'] == '거래처' and pv['hidden'],
+                  '거래처 결과 탭 → 거래처 화면 이동 + 팝업 닫힘', pv)
+
             # 메뉴 시트 · 더보기 화면 버전 표기
             pg.click('#mMenu')
             pg.wait_for_timeout(800)
