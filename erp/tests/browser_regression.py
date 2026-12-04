@@ -16,6 +16,7 @@ window.erpNextHost={ready:()=>true,initial:()=>structuredClone(window.testState)
 def run(browser, label, width, height, mobile):
     context = browser.new_context(viewport={"width":width,"height":height}, is_mobile=mobile, has_touch=mobile, device_scale_factor=1)
     page = context.new_page()
+    page.set_default_timeout(4500)
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
     # Serve only local synthetic content. Block all external network requests.
@@ -39,14 +40,42 @@ def run(browser, label, width, height, mobile):
         assert abs(dimensions["width"]-width)<=2 and dimensions["mobile"]==mobile, dimensions
         if mobile:
             expect(frame.locator("#hamb")).to_be_visible(timeout=5000)
-        def nav(group, target):
+        def confirm_discard(dialog):
+            if dialog.type=="confirm" and dialog.message=="저장하지 않고 나가시겠습니까?":
+                dialog.accept()
+            else:
+                errors.append("Unexpected dialog near editor exit: "+dialog.message)
+                dialog.dismiss()
+        def close_editor():
+            # The fixture intentionally changes the form. Use the same confirmation an operator sees.
+            page.on("dialog",confirm_discard)
+            try:
+                frame.locator("#closeEditor").click()
+                expect(frame.locator("#editor")).not_to_be_visible()
+            finally:
+                page.remove_listener("dialog",confirm_discard)
+        def nav(group,target):
             if mobile:
                 frame.locator("#hamb").click()
-            g = frame.locator('[data-group="'+group+'"]')
-            if g.get_attribute("aria-expanded") != "true":
-                g.click()
-            frame.locator('#sidebar [data-page="'+target+'"]').click()
-            expect(main.locator("h1")).to_have_text(app.evaluate("(p)=>pageLabel(p)", target))
+            if group=="재고관리" and target in {"입고입력","입출고내역","출고입력","이동입력"}:
+                toggle=frame.locator('[data-tx-nav="입출고"]')
+                if toggle.get_attribute("aria-expanded") != "true":toggle.click()
+                frame.locator("#sidebar [data-tx-history]").click()
+                expect(main.locator("h1")).to_have_text("입출고 내역")
+                if target!="입출고내역":
+                    if mobile:main.locator("#txHistoryKind").select_option(target)
+                    else:main.locator('.tx-kind-desktop [data-page="'+target+'"]').click()
+                assert app.evaluate("page")==target
+            elif group=="재고관리" and target=="재고현황":
+                toggle=frame.locator('[data-tx-nav="재고"]')
+                if toggle.get_attribute("aria-expanded") != "true":toggle.click()
+                frame.locator('#sidebar [data-stock=""]').click()
+                expect(main.locator("h1")).to_have_text("재고현황")
+            else:
+                # Dormant screens are not in the shipping menu; their saved-data readers and
+                # controls are still tested in the isolated browser without changing shipped flags.
+                app.evaluate("(p)=>{closeNav();page=p;query=from=to='';conditions=[];sortCol='';if(profitPages.has(p)){[from,to]=periodPreset('month');profitQuery='';profitSort='margin'}render()}",target)
+                expect(main.locator("h1")).to_be_visible()
         def layout(name):
             bounds = app.evaluate("""()=>{const d=document.documentElement;return {width:innerWidth,scroll:d.scrollWidth}}""")
             assert bounds["scroll"] <= bounds["width"] + 2, (name,bounds)
@@ -58,6 +87,8 @@ def run(browser, label, width, height, mobile):
         main.locator('[data-new="입고입력"]').click()
         # New receipt layout: preserve all inputs, but keep product detail and finance folded.
         expect(frame.locator("#qeReceiptQuery")).to_be_visible()
+        expect(frame.locator('#editor button[type="submit"]')).to_have_css("background-color","rgb(0, 177, 255)")
+        expect(frame.locator('#editor button[type="submit"]')).to_have_css("color","rgb(23, 23, 23)")
         expect(frame.locator("#fields .qe-section").first.locator("summary")).to_have_text("품목 정보 직접 입력 / 수정")
         expect(frame.locator('#fields [name="LOT"]')).not_to_be_visible()
         expect(frame.locator('#fields [name="수량"]')).to_be_visible()
@@ -65,7 +96,7 @@ def run(browser, label, width, height, mobile):
             expect(frame.locator('#fields [name="'+name+'"]')).to_have_count(0)
         expect(frame.locator('#fields [name="품목명"]')).not_to_be_visible()
         # Exercise search and selection with isolated master data, without persisting it.
-        frame.locator("#closeEditor").click()
+        close_editor()
         app.evaluate("""()=>{window.qeOldMaster=data['품목관리'];data['품목관리']=[{'품목코드':'QEA','품목명':'검증알전각','분류':'원료육','하위분류':'우육','원산지':'호주','브랜드':'AMH','단위':'kg'},{'품목코드':'QEB','품목명':'검증폭립','분류':'완제품','하위분류':'매입판매','단위':'팩'},{'품목코드':'QEC','품목명':'검증포장박스','분류':'부자재','하위분류':'박스','단위':'개'}];openEditor('입고입력')}""")
         q=frame.locator("#qeReceiptQuery")
         q.fill("AMH")
@@ -87,21 +118,22 @@ def run(browser, label, width, height, mobile):
         app.evaluate("""()=>{if(window.qeOldMaster===undefined)delete data['품목관리'];else data['품목관리']=window.qeOldMaster;delete window.qeOldMaster}""")
         assert frame.locator('#fields [name="품목명"]').count()==1
         assert frame.locator('#fields [name="단가"]').count()==1
-        frame.locator("#closeEditor").click()
+        close_editor()
         diet=app.evaluate("""()=>{const retired=['이력추적'],before=JSON.stringify(data);const checks={retired:retired.every(x=>!allPages().includes(x)&&!quickOptions.some(o=>o[1]===x)&&Object.hasOwn(cfg,x)),cards:['미처리 작업','월간 현황'].every(x=>!widgetOptions.includes(x)),finance:quickOptions.every(o=>!(linkedFinancePages.has(o[1])&&o[3]==='new')),range:JSON.stringify(priceRangeQuick())===JSON.stringify(listRangeQuick)};go('이력추적');checks.history=page==='입출고내역';go('재고조정');checks.adjust=page==='재고조정'&&!!document.querySelector('[data-stock-adjust]')&&allPages().includes('재고조정')&&quickOptions.some(o=>o[1]==='재고조정'&&o[3]==='page')&&!quickOptions.some(o=>o[1]==='재고조정'&&o[3]==='new');go('대시보드');checks.unchanged=before===JSON.stringify(data);return checks}""")
         assert all(diet.values()),diet
         layout("dashboard")
         nav("재고관리","입고입력")
         layout("inbound")
-        # Registration stays next to the heading on PC, at the lower reach area on mobile.
-        registration=main.locator('.erp-page-actions [data-new="입고입력"]')
+        # Register buttons are peer actions, one tap from the heading on all widths.
+        registration=main.locator('.logistics-register-group [data-new="입고입력"]')
         expect(registration).to_be_visible()
-        assert app.evaluate("""()=>{const h=document.querySelector("#main .erp-page-heading"),b=h.querySelector("[data-new]"),r=b.getBoundingClientRect(),t=h.querySelector("h1").getBoundingClientRect();return device()==='mobile'?getComputedStyle(b).position==='fixed'&&r.left>=0&&r.right<=innerWidth&&r.bottom>=innerHeight-90&&r.height>=44:r.left>=t.right-2&&r.left-t.right<=20&&Math.abs(r.top+r.height/2-(t.top+t.height/2))<=35}""")
+        expect(main.locator('.logistics-register-group [data-new]')).to_have_count(3)
+        assert app.evaluate("""()=>[...document.querySelectorAll('.logistics-register-group [data-new]')].every(e=>{const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.top<innerHeight&&r.height>=33})""")
         app.evaluate("""()=>{data['품목관리']=[...(data['품목관리']||[]),{'품목명':'자동검증꽃갈비','분류':'원료육','하위분류':'우육','원산지':'미국','브랜드':'TEST','단위':'kg','보관조건':'냉동'}]}""")
         expect(main.locator(".footerbar")).to_have_count(0)
         if not mobile:
             expect(main.locator("#searchsubmit")).not_to_be_visible()
-        main.locator('[data-period="custom"]').click()
+        main.locator('[data-period="custom"]:visible').first.click()
         expect(frame.locator("#rangeDialog")).to_be_visible()
         expect(frame.locator('[data-range-preset="all"]')).to_have_text("전체")
         frame.locator("#rangeCancel").click()
@@ -136,10 +168,9 @@ def run(browser, label, width, height, mobile):
                 else: el.fill(value)
         for k,v in {"날짜":"2026-11-20","품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"우육","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":"TEST-1","수량":"10","단위":"kg"}.items():
             setfield(k,v)
-        if field("거래유형").count():
-            setfield("거래유형","매입")
-            setfield("단가","0")
-            setfield("세금구분","면세")
+        # The shipping logistics form intentionally omits finance inputs.
+        expect(field("거래유형")).not_to_be_visible()
+        expect(field("단가")).not_to_be_visible()
         page.screenshot(path=str(ART/(label+"-editor.png")))
         box=frame.locator("#editor").bounding_box()
         assert box and box["x"]>=-2 and box["x"]+box["width"]<=width+2, box
@@ -157,7 +188,7 @@ def run(browser, label, width, height, mobile):
         expect(main.locator("#resultcount")).to_contain_text("1")
         main.locator("#reset").click()
         main.locator('[data-new="입고입력"]').click()
-        frame.locator("#closeEditor").click()
+        close_editor()
         expect(frame.locator("#editor")).not_to_be_visible()
         assert len(page.evaluate("window.testState")["입고입력"])==1
         # Exercise actual application inventory replay and sequence/identity logic with isolated state.
@@ -178,6 +209,12 @@ def run(browser, label, width, height, mobile):
         # Raw-meat PC presentation keeps measured widths and unified display names.
         saved_before=page.evaluate("JSON.stringify(window.testState)")
         app.evaluate("go('재고현황',{category:'원료육',warehouse:''})")
+        cold=main.locator('.sky-stock-card[data-site="freezer"]')
+        fridge=main.locator('.sky-stock-card[data-site="fridge"]')
+        expect(cold).to_contain_text("4 kg")
+        expect(fridge).to_contain_text("4 kg")
+        expect(cold).to_have_css("background-color","rgb(255, 255, 255)")
+        expect(fridge).to_have_css("background-color","rgb(255, 255, 255)")
         if mobile:
             expect(main.locator("table.raw-meat-fit")).to_have_count(0)
             expect(main.locator("#mobileStockList .stock-mobile-item")).to_have_count(2)
@@ -221,13 +258,13 @@ def run(browser, label, width, height, mobile):
         expect(frame.locator('#fields [name="수량"]')).to_have_value("")
         frame.locator(".qe-full").click()
         assert app.evaluate("(k)=>Number(qeField('수량').value)===Number(qtyOf(swaFind(inventory(),k)))",key)
-        frame.locator("#closeEditor").click()
+        close_editor()
         work.click()
         frame.locator('[data-swa-action="move"]').click()
         expect(frame.locator("#editor")).to_be_visible()
         expect(frame.locator('#fields [name="구분"]')).to_have_value("")
         assert app.evaluate("(k)=>swaKey(swaSourceRecord('이동입력',Object.fromEntries(new FormData($('editorform')))))===k",key)
-        frame.locator("#closeEditor").click()
+        close_editor()
         work.click()
         frame.locator('[data-swa-action="adjust"]').click()
         expect(frame.locator("#stockAdjustmentDialog")).to_be_visible()
@@ -241,7 +278,7 @@ def run(browser, label, width, height, mobile):
         assert page.evaluate("JSON.stringify(window.testState)")==saved_before
         nav("재고관리","입출고내역")
         if mobile:
-            expect(main.locator(".erp-record-meta").first).to_contain_text("테스트업체")
+            expect(main.locator(".mobile-record").first).to_contain_text("테스트업체")
             assert main.locator("#mobileSort option").count()<=7
         else:
             expect(main.locator('th[data-sort="단위"]')).to_have_count(0)
@@ -266,27 +303,34 @@ def run(browser, label, width, height, mobile):
         if app.evaluate("typeof parsePrice === 'function'"):
             price=app.evaluate("""()=>({missing:parsePrice('')===null,zero:parsePrice('0')===0,bad:Number.isNaN(parsePrice('-1')),free:priceAmount({'단가':0,'수량':3})===0,unknown:priceAmount({'단가':null,'수량':3})===null,vat:priceAmount({'단가':100,'수량':3,'세금구분':'과세(별도)'})===330})""")
             assert all(price.values()),price
-            # The purchase-only price screen no longer has the retired price-registration menu.
-            nav("재고관리","입고입력")
+            # Retained finance calculations are still tested using the real save path on
+            # the isolated host. The shipping form must not expose the hidden fields.
+            assert app.evaluate("!allPages().includes('단가관리')&&!allPages().includes('매입관리')")
             def receipt(day, lot, qty, price_value):
-                main.locator('[data-new="입고입력"]').click()
-                for k,v in {"날짜":day,"품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"우육","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":lot,"수량":qty,"단위":"kg","거래유형":"매입","세금구분":"면세","단가":price_value}.items():
-                    setfield(k,v)
-                form.locator('button[type="submit"]').click()
-                expect(frame.locator("#editor")).not_to_be_visible()
+                assert app.evaluate("""([day,lot,qty,value])=>{
+                    const exemplar=rows('입고입력')[0],r={...exemplar,'날짜':day,'LOT':'',
+                      '제조사 LOT':lot,'수량':Number(qty),'거래유형':'매입',
+                      '세금구분':'면세','단가':value===''?null:Number(value),
+                      '정산금액':null,_autoLot:true};
+                    delete r._tradeId;delete r._seq;
+                    return saveEvent('입고입력',r)&&persist()
+                }""",[day,lot,qty,price_value])
             receipt("2026-11-23","TEST-2","5","100")
             receipt("2026-11-24","TEST-3","2","")
             receipt("2026-11-25","TEST-4","2","0")
             actual=page.evaluate("window.testState['입고입력'].slice(-3).map(r=>r['단가'])")
             assert actual==[100,None,0],actual
             # Purchase price is intentionally hidden from the default navigation.
-            app.evaluate("go('단가관리')")
+            nav("보존 기능","단가관리")
             expect(main.locator("h1")).to_have_text("매입단가")
             if mobile:
                 expect(main.locator(".price-mobile-metrics").first).to_contain_text("최근 매입단가")
             else:
                 expect(main.locator('th[data-sort="최근 단가"]')).to_have_text("최근 매입단가")
-            main.locator('[data-price-detail]').first.click()
+            paid_key=app.evaluate("()=>priceGroups(filtered(),'item').find(g=>priceStats(g.rows).avg===100)?.key")
+            assert paid_key, "the positive-price fixture must be visible in its purchase group"
+            paid_button=next(el for el in main.locator('[data-price-detail]').all() if el.get_attribute('data-price-detail')==paid_key)
+            paid_button.click()
             expect(main.locator(".price-detail")).to_be_visible()
             expect(main.locator(".price-detail")).to_contain_text("가중평균 단가")
             main.locator(".price-weighted summary").click()
@@ -377,13 +421,14 @@ def run(browser, label, width, height, mobile):
             # Keep purchase accounting, snapshot and missing-price regression coverage.
             checks=app.evaluate("""()=>{const rr=priceHistory(),old=rows('입고입력').find(x=>x['제조사 LOT']==='TEST-2');const snapshot=old['단가']===100;old['정산금액']=200;const due=financeRows('미지급금');const row=due.find(r=>r['제조사 LOT']==='TEST-2');return {snapshot,partial:row?.['잔액']===300,unknown:due.some(r=>r['제조사 LOT']==='TEST-3'&&r['잔액']===null),freeExcluded:!due.some(r=>r['제조사 LOT']==='TEST-4'),weighted:priceStats(rr.filter(r=>r['거래유형']==='매입')).avg===100}}""")
             assert all(checks.values()),checks
-            # Real outbound editor: stock supplier stays unchanged; buyer is separately recorded.
-            nav("재고관리","출고입력")
-            main.locator('[data-new="출고입력"]').click()
-            for k,v in {"날짜":"2026-11-26","품목명":"자동검증꽃갈비","업체명":"테스트업체","분류":"원료육","하위분류":"우육","원산지":"미국","브랜드":"TEST","보관상태":"냉동","창고":"냉동고","LOT":app.evaluate("rows('입고입력').find(x=>x['제조사 LOT']==='TEST-2').LOT"),"수량":"1","단위":"kg","거래유형":"매출","판매처":"테스트판매처","단가":"200","세금구분":"면세","정산금액":"50"}.items():
-                setfield(k,v)
-            form.locator('button[type="submit"]').click()
-            expect(frame.locator("#editor")).not_to_be_visible()
+            # Retained finance rows: an outbound record does not replace the original supplier.
+            assert app.evaluate("""()=>{
+                 const src=inventory().find(x=>x.LOT===rows('입고입력').find(r=>r['제조사 LOT']==='TEST-2').LOT);
+                 const r={...src,'날짜':'2026-11-26','구분':'출고','수량':1,'거래유형':'매출',
+                    '판매처':'테스트판매처','단가':200,'세금구분':'면세','정산금액':50};
+                 delete r._tradeId;delete r._seq;
+                 return saveEvent('출고입력',r)&&persist()
+            }""")
             sales=app.evaluate("""()=>({sales:financeRows('매출관리').filter(x=>x._pricePage).map(x=>[x['업체명'],x['금액']]),receivable:financeRows('미수금').find(x=>x._pricePage)?.['잔액'],supplier:rows('출고입력').at(-1)['업체명'],stock:inventory().find(x=>x['제조사 LOT']==='TEST-2')?.['수량']})""")
             assert sales=={"sales":[["테스트판매처",200]],"receivable":150,"supplier":"테스트업체","stock":4},sales
             nav("회계관리","미지급금")
@@ -433,8 +478,8 @@ def run(browser, label, width, height, mobile):
         }finally{data=original;if(JSON.stringify(data)!==copy)throw Error('core fixture changed original state')}}""")
         assert all(core.values()),core
         # Check finance registration dialog in each viewport without persisting test edits.
-        app.evaluate("go('매입관리')")
-        main.locator('[data-core-trade-new="매입"]').click()
+        assert app.evaluate("!allPages().includes('매입관리')")
+        app.evaluate("openCoreTrade('매입')")
         expect(frame.locator("#coreTradeDialog")).to_be_visible()
         assert app.evaluate("()=>{const r=$('coreTradeDialog').getBoundingClientRect();return r.left>=-2&&r.right<=innerWidth+2&&r.top>=-2&&r.bottom<=innerHeight+2}")
         frame.locator("#coreTradeDialog .iconbtn").click()
@@ -451,7 +496,9 @@ def run(browser, label, width, height, mobile):
         expect(frame.locator('#thawProductField')).to_be_visible()
         expect(frame.locator('#thawProduct')).to_have_attribute('required','')
         frame.locator('#closeThaw').click()
-        main.locator('[data-thaw="생산 투입"]').click()
+        issue_action=main.locator('[data-thaw="생산 투입"]')
+        if not issue_action.is_visible():main.locator('.erp-more summary').click()
+        issue_action.click()
         expect(frame.locator('#thawProductField')).not_to_be_visible()
         frame.locator('#closeThaw').click()
         app.evaluate("go('입고입력')")
@@ -459,8 +506,8 @@ def run(browser, label, width, height, mobile):
         expect(frame.locator('#coreIssues')).to_have_count(0)
         expect(frame.locator('#coreNoRaw')).to_have_count(0)
         frame.locator('#closeEditor').click()
-        app.evaluate("go('미지급금')")
-        main.locator('[data-core-settle]').click()
+        assert app.evaluate("!allPages().includes('미지급금')")
+        app.evaluate("openCoreSettlement('매입')")
         expect(frame.locator("#coreSettlementDialog")).to_be_visible()
         frame.locator("#coreSettlementDialog .iconbtn").click()
         app.evaluate("go('재고조정')")
@@ -500,7 +547,7 @@ def run(browser, label, width, height, mobile):
         }finally{data=original;if(JSON.stringify(data)!==before)throw Error('profit fixture changed original')}}""")
         assert all(original_profit.values()),original_profit
         for p in ("수익성","재료비 현황"):
-            app.evaluate("(p)=>go(p)",p)
+            nav("보존 기능",p)
             expect(main.locator("h1")).to_have_text(p)
             expect(main.locator(".profit-note").first).to_be_visible()
             expect(main.locator("[data-period='month']")).to_have_attribute("aria-pressed","true")
@@ -511,16 +558,18 @@ def run(browser, label, width, height, mobile):
         # QC uses its own authenticated mock store, not the company snapshot.
         original_qc_state=page.evaluate("JSON.stringify(window.testState)")
         original_qc_calc=app.evaluate("()=>JSON.stringify([inventory(),financeRows('매입관리'),financeRows('매출관리'),profitSnapshot('2026-11-01','2026-11-30')])")
-        app.evaluate("go('품질현황')")
+        app.evaluate("()=>{page='품질현황';[from,to]=periodPreset('today');qcRender();return qcLoad()}")
         expect(main.locator(".qc-metrics")).to_be_visible()
         expect(main.locator(".qc-metrics")).to_contain_text("기준·기록 확인 필요")
         expect(main.locator(".qc-alerts")).to_contain_text("관리기준 미설정")
         layout("qc-dashboard")
         qc_logic=app.evaluate("""()=>{const t=qcTransport('2026-11-29 23:55, -20.5\\n2026-11-30 00:05, -17.1','2026-11-30'),bad=qcTransport('09:30, -20\\n08:30, -18\\nbad','2026-11-30');const p={date:'2026-11-30',time:'08:00',value:'-18',unit:'℃',rule:{payload:{active:true,lower:'',upper:'-18',unit:'℃'}}};return {points:t.points.length===2&&t.min===-20.5&&t.max===-17.1,errors:bad.errors.length===2,unknown:!qcAssessment({},'temperature').pass,within:qcAssessment(p,'temperature').pass,exceeded:qcAssessment({...p,value:'-17.9'},'temperature').state==='한계기준 이탈',unit:!qcAssessment({...p,unit:'kg'},'temperature').pass,untimed:!qcAssessment({...p,time:''},'temperature').pass}}""")
         assert all(qc_logic.values()),qc_logic
-        app.evaluate("go('온도관리')")
+        app.evaluate("()=>{page='온도관리';[from,to]=periodPreset('month');qcRender();return qcLoad()}")
         expect(main.locator("#qcList")).to_be_visible()
-        main.locator('[data-qc="rules"]').click()
+        qc_rules=main.locator('[data-qc="rules"]')
+        if not qc_rules.is_visible():main.locator('.erp-more summary').click()
+        qc_rules.click()
         frame.locator('#qcRuleDialog [data-qc="ruleNew"]').click()
         editor=frame.locator("#qcEditor")
         expect(editor).to_be_visible()
@@ -553,7 +602,7 @@ def run(browser, label, width, height, mobile):
         expect(frame.locator("#qcDetail #qcHistory")).to_contain_text("최초 등록")
         expect(frame.locator("#qcDetail #qcHistory")).to_contain_text("담당자 확인")
         frame.locator("#qcDetail [data-qc-close]").click()
-        app.evaluate("go('입고검수')")
+        app.evaluate("()=>{page='입고검수';[from,to]=periodPreset('month');qcRender();return qcLoad()}")
         expect(main.locator("#qcList")).to_be_visible()
         main.locator('[data-period="all"]').click()
         expect(main.locator(".qc-pending-row").first).to_be_visible()
@@ -594,11 +643,18 @@ def run(browser, label, width, height, mobile):
         if mobile:
             expect(frame.locator("#erpBottomNav")).to_be_visible()
             app.evaluate("go('재고현황')")
+            app.evaluate("""()=>{query='';render()}""")
             expect(main.locator("#mobileStockList .erp-stock-compact-item").first).to_be_visible()
             expect(main.locator("#mobileStockList .diet-stock-total").first).to_be_visible()
-            # Check bottom nav and fixed registration coexist with the real mobile helper.
-            app.evaluate("go('입고입력')")
-            assert app.evaluate("""()=>{const b=document.querySelector('.erp-page-actions>[data-new]').getBoundingClientRect(),n=document.getElementById('erpBottomNav').getBoundingClientRect();return b.bottom<=n.top&&n.top-b.bottom<=20&&b.height>=44}""")
+            # The current mobile layout has three top actions and a separate bottom menu.
+            frame.locator('#hamb').click()
+            menu=frame.locator('#erpMobileCardMenu')
+            expect(menu).to_be_visible()
+            assert menu.locator('.erp-mobile-card strong').all_text_contents()[:3]==["입출고 입력","재고","입출고 내역"]
+            menu.get_by_role("button",name=re.compile("입출고 내역")).click()
+            expect(menu).not_to_be_visible()
+            expect(main.locator("h1")).to_have_text("입출고 내역")
+            assert app.evaluate("""()=>{const n=document.getElementById('erpBottomNav').getBoundingClientRect();const buttons=[...document.querySelectorAll('.logistics-register-group [data-new]')];return buttons.length===3&&buttons.every(e=>{const b=e.getBoundingClientRect();return b.bottom<=n.top&&b.top>=0&&b.height>=36})}""")
             app.evaluate("go('재고현황')")
             expect(main.locator("#erpStockSortField option")).to_have_count(6)
             expect(main.locator('#erpStockSortField option[value="업체명"]')).to_have_text("거래처")
@@ -614,8 +670,16 @@ def run(browser, label, width, height, mobile):
                 main.locator('[data-new]').first.click()
                 expect(frame.locator("#editor")).to_be_visible()
                 b=frame.locator("#editor").bounding_box()
-                assert b and b["x"]>=-2 and b["x"]+b["width"]<=width+2 and b["y"]>=-2 and b["y"]+b["height"]<=height+2,(label,target,b)
-                frame.locator("#closeEditor").click()
+                assert b and b["x"]>=-2 and b["x"]+b["width"]<=width+2 and b["y"]>=-2 and b["y"]<height,(label,target,b)
+                if app.evaluate("txEntryActive()"):
+                    # A full-page editor can scroll vertically. Verify that the real
+                    # save control is reachable rather than treating it as a short modal.
+                    save=frame.locator('#editorform button[type="submit"]')
+                    save.scroll_into_view_if_needed()
+                    assert app.evaluate("""()=>{const e=$('editorform').querySelector('button[type=submit]'),r=e.getBoundingClientRect();return r.top>=-1&&r.bottom<=innerHeight+1&&r.height>=32}"""),(label,target)
+                else:
+                    assert b["y"]+b["height"]<=height+2,(label,target,b)
+                close_editor()
                 expect(frame.locator("#editor")).not_to_be_visible()
         assert page.evaluate("JSON.stringify(window.testState)")==persisted,"Layout audit changed stored fixture"
         print(label+": all "+str(len(audited))+" active screens passed viewport and popup checks with operating modules",flush=True)
