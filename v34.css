@@ -767,7 +767,7 @@ textarea.inp{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-h
   .ab-cta .ctlbl{display:none}
   .ab-cta svg{width:15px;height:15px}
   /* 상단 바 돋보기 = 아이콘만. 팝업 입력칸(.pop-search)은 이 규칙을 받지 않는다. */
-  .appbar .ab-search{width:34px;height:34px;padding:0;justify-content:center;background:rgba(255,255,255,.07)}
+  .appbar .ab-search{width:36px;height:36px;padding:0;justify-content:center;background:rgba(255,255,255,.07)}
   .appbar .ab-search input{display:none}
   .appbar .ab-search kbd{display:none}
   .appbar .ab-search svg{width:15px;height:15px}
