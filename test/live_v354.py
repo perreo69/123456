@@ -190,23 +190,12 @@ def main():
             check(sub['t'] == '거래처' and sub['s'] == PARTNER_DESC, 'PC 거래처 화면 부제 = ' + PARTNER_DESC, sub)
             shot(pc, 'pc_01_거래처')
 
-            # PC 메뉴 시트도 같은 아이콘·설명
-            pc.click('#mMenu')
-            pc.wait_for_timeout(900)
-            pcm = pc.evaluate("""() => { const sh = document.querySelector('.sheet');
-                const rows = [...sh.querySelectorAll('.menurow')].map(b => ({
-                    t: (b.querySelector('.tx b') || {}).innerText || '',
-                    d: (b.querySelector('.tx span') || {}).innerText || '',
-                    icon: (b.querySelector('.ic svg') || {}).outerHTML || '' }));
-                return { sub: (sh.querySelector('.s-sub') || {}).innerText || '', rows: rows }; }""")
-            by = {r['t']: r for r in pcm['rows']}
-            check(pcm['sub'] == 'v3.5.4 · 7개 화면', 'PC 메뉴 시트 sub = v3.5.4 · 7개 화면', pcm['sub'])
-            check(by.get('품목', {}).get('d') == ITEM_DESC and by.get('거래처', {}).get('d') == PARTNER_DESC,
-                  'PC 메뉴 시트 설명도 통일', (by.get('품목', {}).get('d'), by.get('거래처', {}).get('d')))
-            check(all(any(x in d for d in icon_of(by.get('입출고', {}).get('icon', ''))) for x in IO_PATHS),
-                  'PC 메뉴 「입출고」 양방향 아이콘', icon_of(by.get('입출고', {}).get('icon', '')))
-            pc.keyboard.press('Escape')
-            pc.wait_for_timeout(500)
+            # PC 는 상단 글자 탭(.titem)만 쓰고 아이콘 메뉴 시트가 없다 — 아이콘 이중 표기 0
+            pcnav = pc.evaluate("""() => ({ text: [...document.querySelectorAll('.titem')].map(e => e.textContent.trim()),
+                menuBtn: !!document.querySelector('#mMenu') && document.querySelector('#mMenu').offsetParent !== null,
+                icons: document.querySelectorAll('.tabbar svg').length })""")
+            check(pcnav['text'] == ['오늘 현황', '재고', '입출고', '품목·거래처'], 'PC 상단 탭 글자 4개 그대로', pcnav['text'])
+            check(not pcnav['menuBtn'], 'PC 에는 아이콘 메뉴 시트 없음(1336 이상)', pcnav['menuBtn'])
             check(over(pc) == 0, '1440 넘침 0', over(pc))
 
             pc.set_viewport_size({'width': 1280, 'height': 800})
