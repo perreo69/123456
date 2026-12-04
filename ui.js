@@ -771,6 +771,8 @@ window.App = (function () {
     layers: '<path d="m12 3.5 8.5 4.6L12 12.7 3.5 8.1z"/><path d="m3.5 12.6 8.5 4.6 8.5-4.6"/><path d="m3.5 16.8 8.5 4.6 8.5-4.6"/>',
     'in': '<path d="M12 3.5v11M7.5 10 12 14.5 16.5 10"/><path d="M4.5 20.5h15"/>',
     out: '<path d="M12 20.5v-11M7.5 14 12 9.5 16.5 14"/><path d="M4.5 3.5h15"/>',
+    /* 입출고 — 들어옴과 나감을 한 아이콘에. 메뉴 시트와 아래 탭 바가 같은 것을 쓴다 (v3.5.4) */
+    io: '<path d="M8.2 20.2V3.8M4.6 7.4 8.2 3.8l3.6 3.6"/><path d="M15.8 3.8v16.4M12.2 16.6l3.6 3.6 3.6-3.6"/>',
     thermo: '<path d="M10 13.5V5.5a2 2 0 1 1 4 0v8a4 4 0 1 1-4 0z"/><path d="M12 9v6.5"/>',
     make: '<path d="M4 19.5V9l5 3.5V9l5 3.5V6h6v13.5z"/>',
     doc: '<path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 16h6"/>',
@@ -1129,8 +1131,8 @@ window.App = (function () {
   }
   /* 줄마다 제목이 다른 화면 — 위 탭 없이 사이드바가 나누는 곳 */
   var PAGE_TITLES = {
-    'manage/items': ['품목', '원료육 · 완제품 · 부재료 · 부자재 · 사용/미사용'],
-    'manage/partners': ['거래처', '거래처 검색 · 최근 입출고']
+    'manage/items': ['품목', '품목 등록 · 수정 · 사용/미사용'],
+    'manage/partners': ['거래처', '거래처 등록 · 수정 · 조회']
   };
   function titleOf(view, q) {
     if (view === 'input') return INPUT_T[q || 'in'] || TITLES.input;
@@ -1906,7 +1908,7 @@ window.App = (function () {
   /* ------------------------------ 화면: 더보기(폰 5번째 탭) ------------------------------ */
   VIEWS.more = function () {
     var items = [
-      ['manage', 'partners', '거래처', '검색 · 등록 · 최근 입출고', 'tag'],
+      ['manage', 'partners', '거래처', '등록 · 수정 · 조회', 'tag'],
       ['settings', '', '설정 · 이력', '변경이력 · 메뉴/화면/열 · 로그아웃', 'gear'],
       ['excel', 'import', '엑셀', '일괄 입고 · 양식 · 내보내기', 'xls']
     ];

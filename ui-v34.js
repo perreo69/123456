@@ -992,9 +992,9 @@
   var MENU = [
     ['dash', '', '오늘 현황', '전체 창고 요약 · 오늘 입출고', 'grid'],
     ['stock', 'raw', '재고', '품목 · 로트 · 선입선출', 'box'],
-    ['history', '', '입출고', '입고 · 해동·이동 · 출고 내역', 'in'],
-    ['manage', 'items', '품목', '품목 마스터 · 사용/미사용', 'tag'],
-    ['manage', 'partners', '거래처', '거래처 검색 · 최근 입출고', 'make'],
+    ['history', '', '입출고', '입고 · 해동·이동 · 출고 내역', 'io'],
+    ['manage', 'items', '품목', '품목 등록 · 수정 · 사용/미사용', 'tag'],
+    ['manage', 'partners', '거래처', '거래처 등록 · 수정 · 조회', 'make'],
     ['manage', 'audit', '변경이력', '누가 무엇을 바꿨나', 'trace'],
     ['settings', '', '설정', '메뉴 · 화면 · 열 · 계정', 'gear']
   ];
@@ -1022,7 +1022,7 @@
   A.VIEWS.more = function () {
     return '<div class="menupage"><div class="menut">메뉴</div>' + menuRows() +
       '<div class="menut">도구</div>' + toolRows() +
-      '<p class="menufoot">미르스타푸드 ERP v3.5.3 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p></div>';
+      '<p class="menufoot">미르스타푸드 ERP v3.5.4 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p></div>';
   };
 
   /* ≡ 햄버거 — 같은 목록을 시트로 */
@@ -1030,7 +1030,7 @@
     var body = '<div class="menulist">' + menuRows() + '</div>' +
       '<div class="menut">도구</div><div class="menulist">' + toolRows() + '</div>';
     A.openSheet({
-      title: '메뉴', sub: 'v3.5.3 · 7개 화면', body: body,
+      title: '메뉴', sub: 'v3.5.4 · 7개 화면', body: body,
       footer: '<button class="btn ghost" data-x="cancel">닫기</button>',
       mount: function (box, sh) {
         box.querySelector('[data-x="cancel"]').onclick = sh.close;
