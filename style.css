@@ -18,7 +18,7 @@
   --shadow-2:0 6px 14px rgba(0,0,0,.10), 0 1px 3px rgba(0,0,0,.06);
   --shadow-3:0 16px 40px rgba(0,0,0,.18), 0 2px 8px rgba(0,0,0,.08);
   --side:228px; --app-h:48px; --top-h:42px;
-  --font:"Segoe UI",-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+  --font:"Noto Sans KR","Segoe UI",-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
   --num:var(--font);
 }
 *{box-sizing:border-box}

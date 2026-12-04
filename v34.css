@@ -1181,6 +1181,12 @@ textarea.inp{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-h
    ========================================================================== */
 @media (max-width:900px){
 
+  /* ---------------- 글씨 — 시안 1번(NSKR)과 같은 결 ----------------
+     · 자간 -.012em · 숫자 고정폭(tnum) · 획 보정 */
+  html,body{letter-spacing:-.012em;font-feature-settings:"tnum" 1;
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  body{font-variant-numeric:tabular-nums}
+
   /* ---------------- 상단 셸 — 1줄 가로 정렬 유지 ---------------- */
   .appbar{padding:0 10px 0 8px;gap:7px}
   .ab-name b{font-size:14.5px;letter-spacing:-.028em}
