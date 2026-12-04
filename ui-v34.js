@@ -840,10 +840,10 @@
         huts.push(p);
       });
     } catch (e) { }
-    var h = '<div style="padding:4px 4px 2px"><div class="ab-search" style="width:100%;background:#F4F7FB;border-color:#E4E9F1">' +
+    var h = '<div style="padding:4px 4px 2px"><div class="pop-search">' +
       '<svg viewBox="0 0 16 16" fill="none" stroke="#93A1B5" stroke-width="1.7"><circle cx="7" cy="7" r="4.3"/><path d="M10.3 10.3 14 14" stroke-linecap="round"/></svg>' +
-      '<input type="text" id="popQ" value="' + esc(q || '') + '" placeholder="품목 · 로트 · 브랜드 · 업체" autocomplete="off" style="color:#16233A">' +
-      '<kbd style="color:#93A1B5;border-color:#DDE4EE;background:#fff">ESC</kbd></div></div>';
+      '<input type="text" id="popQ" value="' + esc(q || '') + '" placeholder="품목 · 로트 · 브랜드 · 업체" autocomplete="off">' +
+      '<kbd>ESC</kbd></div></div>';
     h += '<div id="popRes"><div class="hp-h" style="border:0;margin:2px 0 0">' + (needle ? '검색 결과 ' + hits.length + '개' : '품목 ' + hits.length + '개') + '</div>';
     if (!hits.length) h += '<div class="hp-e"><b>찾는 품목이 없습니다</b>품명 · 코드 · 브랜드 · 업체로 다시 찾아보세요.</div>';
     else {
@@ -1022,7 +1022,7 @@
   A.VIEWS.more = function () {
     return '<div class="menupage"><div class="menut">메뉴</div>' + menuRows() +
       '<div class="menut">도구</div>' + toolRows() +
-      '<p class="menufoot">미르스타푸드 ERP v3.5.2 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p></div>';
+      '<p class="menufoot">미르스타푸드 ERP v3.5.3 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p></div>';
   };
 
   /* ≡ 햄버거 — 같은 목록을 시트로 */
@@ -1030,7 +1030,7 @@
     var body = '<div class="menulist">' + menuRows() + '</div>' +
       '<div class="menut">도구</div><div class="menulist">' + toolRows() + '</div>';
     A.openSheet({
-      title: '메뉴', sub: 'v3.5.2 · 7개 화면', body: body,
+      title: '메뉴', sub: 'v3.5.3 · 7개 화면', body: body,
       footer: '<button class="btn ghost" data-x="cancel">닫기</button>',
       mount: function (box, sh) {
         box.querySelector('[data-x="cancel"]').onclick = sh.close;

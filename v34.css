@@ -97,6 +97,18 @@ body.sheet-open{overflow:hidden}
 .ab-search kbd{font-family:var(--font);font-size:9.5px;font-weight:600;color:#93A4BC;
   border:1px solid rgba(255,255,255,.14);border-radius:4px;padding:0 4px;line-height:15px;
   background:rgba(255,255,255,.05);letter-spacing:.02em;white-space:nowrap}
+/* 빠른 검색 팝업 안 입력칸 — 상단 바(.ab-search)와 분리한 전용 클래스 (v3.5.3)
+   폰에서 상단 바는 돋보기 아이콘만 되지만, 이 칸은 팝업 안에서 늘 가로 꽉 차고 입력된다. */
+.pop-search{width:100%;height:34px;display:flex;align-items:center;gap:8px;padding:0 10px;
+  box-sizing:border-box;border-radius:8px;background:#F4F7FB;border:1px solid #E4E9F1}
+.pop-search:focus-within{background:#fff;border-color:#8FB6F0;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+.pop-search svg{width:14px;height:14px;color:#93A1B5;flex:0 0 auto}
+.pop-search input{flex:1 1 auto;min-width:0;height:100%;border:0;background:none;color:#16233A;
+  font-size:12.5px;font-weight:600;outline:none;padding:0}
+.pop-search input::placeholder{color:#93A1B5;font-weight:500}
+.pop-search kbd{font-family:var(--font);font-size:9.5px;font-weight:600;color:#93A1B5;
+  border:1px solid #DDE4EE;border-radius:4px;padding:0 4px;line-height:15px;background:#fff;
+  letter-spacing:.02em;white-space:nowrap}
 .ab-icn{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:#8B9AB1;position:relative}
 .ab-icn svg{width:15px;height:15px}
 .ab-icn:hover{background:rgba(255,255,255,.07);color:#D5DFEE}
@@ -753,10 +765,16 @@ textarea.inp{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-h
   .ab-cta{width:34px;height:34px;padding:0;justify-content:center;border-radius:8px}
   .ab-cta .ctlbl{display:none}
   .ab-cta svg{width:15px;height:15px}
-  .ab-search{width:34px;height:34px;padding:0;justify-content:center;background:rgba(255,255,255,.07)}
-  .ab-search input{display:none}
-  .ab-search kbd{display:none}
-  .ab-search svg{width:15px;height:15px}
+  /* 상단 바 돋보기 = 아이콘만. 팝업 입력칸(.pop-search)은 이 규칙을 받지 않는다. */
+  .appbar .ab-search{width:34px;height:34px;padding:0;justify-content:center;background:rgba(255,255,255,.07)}
+  .appbar .ab-search input{display:none}
+  .appbar .ab-search kbd{display:none}
+  .appbar .ab-search svg{width:15px;height:15px}
+  /* 팝업 안 검색 칸 — 가로 꽉 · 왼쪽 돋보기 · 바로 입력 (v3.5.3) */
+  .pop-search{height:42px;padding:0 12px;gap:9px;border-radius:9px}
+  .pop-search svg{width:16px;height:16px}
+  .pop-search input{font-size:15px}
+  .pop-search kbd{display:none}
   .ab-icn{width:34px;height:34px}
   .ab-user{padding-left:6px;gap:0;border:0;height:34px}
   .ab-user .ab-avatar{width:28px;height:28px;font-size:10px}
@@ -1543,3 +1561,12 @@ textarea.inp{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-h
   .fapply .fbN{font-weight:800}
   .fapply .fbN[hidden]{display:none}
 }
+
+/* ============================================================================
+   v3.5.3 (2026-12-05) — 폰 빠른 검색 팝업 입력칸 복원
+   ----------------------------------------------------------------------------
+   · 원인: max-width:900px 의 `.ab-search{width:34px;…}` + `.ab-search input{display:none}`
+     이 상단 바뿐 아니라 #popHost 팝업 안의 같은 클래스까지 덮어썼다.
+   · 수정: 팝업은 전용 `.pop-search` 를 쓰고, 폰 규칙은 `.appbar .ab-search` 로 범위를 좁혔다.
+     팝업은 가로 꽉 · 왼쪽 돋보기 · 플레이스홀더 · 바로 입력. PC 는 .pop-search 기본값(34px)뿐.
+   ========================================================================== */
