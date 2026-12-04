@@ -468,6 +468,7 @@ html body #gate #message:empty{display:none!important}
  #main .countrow>.mobile-list-sort>button::before{content:"";display:block;width:22px;height:22px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4v16m-3-3 3 3 3-3M10 4h12M10 9h9M10 14h6M10 19h3'/%3E%3C/svg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4v16m-3-3 3 3 3-3M10 4h12M10 9h9M10 14h6M10 19h3'/%3E%3C/svg%3E") center/contain no-repeat}
  #main .countrow>.mobile-list-sort>button[aria-label="내림차순"]::before{transform:scaleY(-1)}
  #main .countrow>.mobile-list-sort>button:disabled{opacity:.35;cursor:default}
+ #main .countrow>.mobile-list-sort>#mobileSortDirection:disabled{display:none!important}
  #main .countrow>.mobile-list-sort>:focus-visible{outline:2px solid var(--blue,#1260db);outline-offset:1px}
 }
 @media (max-width:760px){
@@ -476,6 +477,10 @@ html body #gate #message:empty{display:none!important}
  #main .countrow>.mobile-list-sort>select{box-sizing:border-box;align-self:center;line-height:20px;padding-top:0;padding-bottom:0}
  #main .countrow>.mobile-list-sort>button{position:relative;display:block;box-sizing:border-box;align-self:center;overflow:hidden;text-indent:-9999px}
  #main .countrow>.mobile-list-sort>button::before{position:absolute;inset:0;margin:auto;text-indent:0}
+}
+@media (max-width:760px){
+ #main>.logistics-tabs:not(.work-section-tabs)>button:last-child{border-right:1px solid #bdccdd}
+ #main>.logistics-tabs:not(.work-section-tabs)>button:last-child[aria-current="page"]{border-right-color:#9bbbdf}
 }
 </style><script id="erp-mobile-sort-ui-loader">
 (()=>{
