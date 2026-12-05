@@ -697,7 +697,7 @@
       wh: (p && p.wh) || 'F',
       kg: '', exp: '', vendor: (p && p.vendor) || '', price: '', brand: (p && p.brand) || '',
       origin: (p && p.origin) || '', meat: (p && p.meat) || '', unit: (p && p.unit) || 'kg',
-      vid: 0, vlabel: '', thaws: [] };
+      src: (p && p.src) || 'buy', vid: 0, vlabel: '', thaws: [] };
   }
   /* 완제품 입고 — 투입 원료육(선택 · 복수 가능 · 기본 비움)
      v2.5.2 — 통째로 펼쳐 두던 큰 체크박스 상자를 없애고 **꼬리표 방식**으로 바꿨다.
@@ -845,7 +845,7 @@
         /* 저장 후 계속 입력 — 품목 종류 · 업체 · 보관은 남기고 줄만 비운다 */
         sh.contin = function () {
           var last = IND.rows[IND.rows.length - 1] || {};
-          IND.rows = [newInRow({ kind: last.kind, vendor: last.vendor, wh: last.wh, meat: last.meat })];
+          IND.rows = [newInRow({ kind: last.kind, vendor: last.vendor, wh: last.wh, meat: last.meat, src: last.src })];
           var host = box.querySelector('#inRows'); if (host) host.innerHTML = '';
           refresh();
         };
@@ -883,6 +883,12 @@
         ? '<input class="inp" data-f="name" value="' + esc(r.name) + '" placeholder="예: 알전각" autocomplete="off">'
         : '<input class="inp" data-f="pname" value="' + esc(r.name) + '" placeholder="품목 검색 (없으면 품목관리에서 등록)" autocomplete="off">') +
       field('중량 · 수량', '<input class="inp r" data-f="kg" inputmode="decimal" value="' + esc(r.kg) + '" placeholder="' + (isRaw ? 'kg' : esc(r.unit || '개')) + '">') +
+      /* v4.0.5 — 자체생산·사입을 입고 때 고른다. 예전에는 업체 칸에 '자체생산'이라고 적어야만
+         완제품 [자체생산] 퀵필터에 잡혔다(모르면 전부 사입으로 보임). */
+      (isRaw ? '' : field('구분', '<select class="inp" data-f="src">' +
+        [['buy', '사입상품'], ['made', '자체생산']].map(function (x) {
+          return '<option value="' + x[0] + '"' + (r.src === x[0] ? ' selected' : '') + '>' + x[1] + '</option>';
+        }).join('') + '</select>')) +
       (isRaw ? field('보관', '<div class="seg">' + ['F', 'C'].map(function (w) {
         return '<button type="button" class="' + (r.wh === w ? 'on' : '') + '" data-k="wh" data-v="' + w + '">' + (w === 'F' ? '냉동고' : '냉장고') + '</button>';
       }).join('') + '</div>') : field('단위', '<input class="inp" data-f="unit" value="' + esc(r.unit) + '">')) +
@@ -932,7 +938,8 @@
       return ensure.then(function (prod) {
         return SB.db.fpApply({
           code: prod.code, type: 'IN', qty: Number(r.kg), date: date, price: null,
-          expiry: exp || null, partner: r.vendor.trim(), note: '', source: 'buy', inDate: date
+          expiry: exp || null, partner: r.vendor.trim(),
+          note: (r.src === 'made' ? '[자체생산]' : ''), source: 'buy', inDate: date
         }).then(function () { done++; good.push(r); return next(); });
       }).then(null, function (e) { bad(r, (e && e.message) || '저장 실패'); return next(); });
     }

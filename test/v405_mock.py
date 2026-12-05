@@ -157,6 +157,24 @@ def b_fp_typing(b):
     chk(nsheets(p) == 0, '저장되면 시트가 닫힌다', nsheets(p))
     p.screenshot(path=OUT + '/v405_b_fp_typed.png')
     close(p)
+
+    # 자체생산 구분 — 업체 칸에 '자체생산'을 적지 않아도 퀵필터에 잡힌다
+    p.evaluate("() => App.openIn()")
+    p.wait_for_timeout(600)
+    p.evaluate("() => document.querySelector('.sheet [data-k=kind][data-v=fg]').click()")
+    p.wait_for_timeout(300)
+    chk(p.evaluate("() => !!document.querySelector('.sheet [data-f=src]')"), '완제품 줄에 자체생산/사입 구분이 있다')
+    setf(p, 'pname', '양념 닭갈비')
+    setf(p, 'kg', '10')
+    setf(p, 'exp', '2027-06-01')
+    setf(p, 'vendor', '플랜트')
+    setf(p, 'src', 'made')
+    p.reqs.clear()
+    p.evaluate("() => document.querySelector('.sheet [data-x=save]').click()")
+    p.wait_for_timeout(1100)
+    fp2 = [r for r in p.reqs if 'fp_tx_apply' in r[1]]
+    chk(len(fp2) == 1 and '[자체생산]' in fp2[0][2], '자체생산은 비고에 [자체생산] 으로 남는다', fp2[:1])
+    close(p)
     p.close()
 
 
