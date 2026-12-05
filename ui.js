@@ -363,10 +363,16 @@ window.App = (function () {
     }, true);
     document.addEventListener('pointercancel', function () { if (!isTouch) reset(); }, true);
     document.addEventListener('touchcancel', reset, true);
-    /* 손으로 누른 뒤 브라우저가 뒤늦게 보내는 click 은 버린다 (두 번 실행 방지) */
+    /* 손으로 누른 뒤 브라우저가 뒤늦게 보내는 click 은 버린다 (두 번 실행 · 판이 바뀌어
+       엉뚱한 곳을 누르는 일 방지). 0.25초가 지났으면 시트 안에서만 버린다 —
+       시트가 닫힌 뒤 페이지에서 곧바로 누르는 진짜 클릭은 살린다. */
     window.addEventListener('click', function (e) {
       if (!e.isTrusted) return;
-      if (Date.now() - tapGuardAt < 700) { try { e.stopPropagation(); e.preventDefault(); } catch (x) { } }
+      var dt = Date.now() - tapGuardAt;
+      if (dt > 700) return;
+      var t = e.target;
+      var inVeil = !!(t && t.closest && t.closest('.veil'));
+      if (inVeil || dt < 250) { try { e.stopPropagation(); e.preventDefault(); } catch (x) { } }
     }, true);
   }
   /* 폰 시트 공통 — 키보드·화면 크기 변화에 맞추고, 뜨면 시트를 그 위에 붙인다 */
