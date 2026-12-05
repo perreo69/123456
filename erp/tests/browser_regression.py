@@ -189,6 +189,16 @@ def run(browser, label, width, height, mobile):
             bounds = app.evaluate("""()=>{const d=document.documentElement;return {width:innerWidth,scroll:d.scrollWidth}}""")
             assert bounds["scroll"] <= bounds["width"] + 2, (name,bounds)
             page.screenshot(path=str(ART / (label+"-"+name+".png")))
+        # Start with clean navigation state; later tests intentionally enter hidden routes.
+        shell_source=(ROOT / "erp" / "index.html").read_text(encoding="utf-8")
+        for style_id in ("erp-mobile-popup-fixed","erp-mobile-sort-ui","erp-mobile-edit-unified"):
+            css=re.search(r'<style id="'+style_id+r'">(.*?)</style>',shell_source,re.S)
+            assert css,style_id
+            app.add_style_tag(content=css.group(1))
+        bulk_registration(page, app, frame, main, width)
+        page.reload(wait_until="domcontentloaded")
+        expect(main.locator("h1")).to_be_visible()
+        app=page.frames[1]
         # Report screens are temporarily unavailable across all menu entry points.
         checks=app.evaluate("""()=>{const names=['재고보고서','매입보고서','매출보고서','생산보고서'],old=data.__prefs,original=JSON.stringify(data);try{data.__prefs={...(old||{}),[device()]:{...preferences(),home:names[0],favorites:names,quickActions:names,widgets:names.map(x=>x+' 건수')}};nav();const checks={menu:!document.querySelector('#sidebar [data-group="보고서"]'),favorites:names.every(x=>!document.querySelector('#sidebar [data-page="'+x+'"]')),catalog:names.every(x=>!allPages().includes(x)&&!quickKeys.includes(x)&&!widgetOptions.includes(x+' 건수')),start:startupPage()==='대시보드',preserved:names.every(x=>Object.hasOwn(cfg,x)&&readOnly.has(x)&&Array.isArray(source(x)))};go(names[0]);checks.direct=page==='대시보드';return checks}finally{if(old===undefined)delete data.__prefs;else data.__prefs=old;nav();render();if(JSON.stringify(data)!==original)throw Error('Report visibility changed data')}}""")
         assert all(checks.values()),checks
@@ -845,13 +855,6 @@ def run(browser, label, width, height, mobile):
             app.evaluate("go('재고현황')")
             expect(main.locator("#erpStockSortField option")).to_have_count(6)
             expect(main.locator('#erpStockSortField option[value="업체명"]')).to_have_text("거래처")
-        bulk_registration(page, app, frame, main, width)
-        # Reset the in-memory app to match the clean test host before auditing routes.
-        page.reload(wait_until="domcontentloaded")
-        expect(main.locator("h1")).to_be_visible()
-        app=page.frames[1]
-        for module in modules_for_audit:
-            app.add_script_tag(content=(ROOT / "erp" / module).read_text(encoding="utf-8"))
         persisted=page.evaluate("JSON.stringify(window.testState)")
         audited=app.evaluate("allPages()")
         for i,target in enumerate(audited):
