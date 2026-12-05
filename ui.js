@@ -207,6 +207,7 @@ window.App = (function () {
     try { if (window.App && typeof window.App.vvBox === 'function') return window.App.vvBox(); } catch (e) { }
     return vvBox();
   }
+  var SHEET_EXPAND = 0.94;            /* 확장 상태 = 화면(키보드 위) 높이의 94% */
   function fitSheet(wrap, box) {
     if (!isMobile()) return;
     var b = sheetBox();
@@ -216,14 +217,20 @@ window.App = (function () {
     wrap.style.height = h + 'px';
     box.style.maxHeight = '100%';
     wrap.classList.toggle('kb', (b.kb || 0) > 80);
+    /* 확장 상태 — 키보드·회전으로 보이는 높이가 줄어도 다시 94% 로 맞춘다(위로 넘치지 않게) */
+    if (box.classList.contains('sheet-exp')) box.style.height = Math.round(h * SHEET_EXPAND) + 'px';
   }
-  /* 손잡이(시트 헤더)를 아래로 끌어내리면 닫는다 — 60~110px 또는 빠른 스와이프
-     v4.0.1 — 실제 폰 브라우저(삼성 인터넷·크롬 안드로이드)에서 확실히 잡히도록 다시 썼다.
-       · 터치(touchstart/move/end)와 포인터(pointerdown/move/up)를 **둘 다** 받는다.
-         한쪽이 pointercancel 로 끊겨도 다른 쪽이 이어받는다.
-       · 끌기 시작하는 순간 sheetUp 애니메이션을 끈다 — 애니메이션의 transform 이
-         인라인 translateY 를 덮어써서 "손가락을 따라오지 않는" 일을 막는다.
-       · 터치 이동마다 preventDefault 로 페이지 스크롤·당겨서 새로고침에 뺏기지 않는다. */
+  /* 손잡이(시트 헤더) 양방향 드래그 (v4.0.2)
+     · 위로 끌면 시트 높이가 손가락을 따라 커지고, 놓으면 확장 상태(화면의 94%)에 고정된다.
+     · 아래로 끌면 확장 상태에서는 먼저 기본 높이로 접히고, 기본 높이에서 더 내리면
+       (70px 또는 빠른 스와이프) 닫힌다.
+     · 터치(touchstart/move/end)와 포인터(pointerdown/move/up)를 **둘 다** 받는다.
+       한쪽이 pointercancel 로 끊겨도 다른 쪽이 이어받는다.
+     · 끌기 시작하는 순간 sheetUp 애니메이션과 transition 을 끈다 — 둘 다 height/transform 을
+       덮어써서 "손가락을 따라오지 않는" 일을 막는다.
+     · 터치 이동마다 preventDefault 로 페이지 스크롤·당겨서 새로고침에 뺏기지 않는다.
+     · 시트 높이는 화면(visualViewport, 키보드 위) 안에서만 움직인다 — 상단이 화면 밖으로
+       나가지 않는다. */
   function bindSheetDrag(box, close) {
     var hd = box.querySelector('.sheet-h');
     if (!hd) return;
@@ -233,50 +240,95 @@ window.App = (function () {
     function inControl(t) {
       return !!(t && t.closest && t.closest('button, a, input, select, textarea, label, [data-act]'));
     }
+    function avail() {
+      var b = sheetBox();
+      return Math.max(240, Math.min(b.height || window.innerHeight || 0, window.innerHeight || 0));
+    }
+    function expandH() { return Math.round(avail() * SHEET_EXPAND); }
+    function clearSnap() { if (box._snapT) { clearTimeout(box._snapT); box._snapT = 0; } }
+
     function begin(y, m) {
-      st = { y0: y, dy: 0, m: m, samples: [[Date.now(), y]] };
+      clearSnap();
+      var r = box.getBoundingClientRect();
+      var exp = box.classList.contains('sheet-exp');
+      var base = exp ? (Number(box.getAttribute('data-baseh')) || r.height) : r.height;
+      var mx = expandH();
+      st = { y0: y, m: m, samples: [[Date.now(), y]], h0: r.height, base: base,
+             exp: exp, max: mx, can: !exp && (mx - r.height) > 24, h: r.height, ty: 0 };
       box.classList.add('dragging');
-      box.style.animation = 'none';        /* sheetUp 이 translateY 를 덮어쓰지 못하게 */
+      box.style.animation = 'none';        /* sheetUp 이 height/transform 을 덮어쓰지 못하게 */
       box.style.transition = 'none';
-      box.style.willChange = 'transform';
+      box.style.willChange = 'height, transform';
+      box.style.height = Math.round(r.height) + 'px';   /* auto → px 로 잡아야 높이를 끌 수 있다 */
+      box.style.transform = 'translate3d(0,0,0)';
     }
     function move(y) {
       if (!st) return 0;
-      var d = y - st.y0;
-      st.dy = d < 0 ? Math.max(-28, d * 0.3) : d;      /* 위로는 살짝만 */
+      var d = y - st.y0;                   /* 아래로 + */
       var now = Date.now();
       st.samples.push([now, y]);
       if (st.samples.length > 8) st.samples.shift();
-      box.style.transform = 'translate3d(0,' + Math.round(st.dy) + 'px,0)';
+      var h = st.h0, ty = 0;
+      if (!st.exp) {
+        if (d < 0) {                       /* 위로 — 시트 높이가 커진다 */
+          h = st.h0 - d;
+          if (h > st.max) h = st.max + Math.min(18, (h - st.max) * 0.12);
+        } else {                           /* 기본 높이 — 아래로는 시트째 내려간다 */
+          ty = d;
+        }
+      } else {
+        var room = Math.max(0, st.h0 - st.base);
+        if (d > 0 && d <= room) h = st.h0 - d;                  /* 확장 → 기본 높이로 접힘 */
+        else if (d > room) { h = st.base; ty = d - room; }      /* 기본 높이를 넘으면 닫기 */
+        else ty = Math.max(-16, d * 0.18);                      /* 더 위로는 살짝 저항 */
+      }
+      st.h = h; st.ty = ty;
+      box.style.height = Math.round(h) + 'px';
+      box.style.transform = 'translate3d(0,' + Math.round(ty) + 'px,0)';
       return d;
     }
     function finish() {
       if (!st) return;
       var s = st; st = null;
       box.classList.remove('dragging');
-      var dy = s.dy;
-      var first = s.samples[0], last = s.samples[s.samples.length - 1];
-      var dt = last[0] - first[0], px = last[1] - first[1];
-      var v = dt > 8 ? px / dt : 0;                     /* px/ms, 아래로 + */
-      var H = box.offsetHeight || 420;
-      var out = dy > Math.min(110, H * 0.22) || (dy > 30 && v > 0.45);
-      box.style.transition = 'transform .2s cubic-bezier(.2,.75,.25,1)';
+      var a = s.samples[0], z = s.samples[s.samples.length - 1];
+      var dt = z[0] - a[0], px = z[1] - a[1];
+      var v = dt > 8 ? Math.max(-3, Math.min(3, px / dt)) : 0;   /* px/ms, 아래로 + */
+      var gap = Math.max(0, s.max - s.base);
+      /* 확장 상태에서 시작한 끌기는 이번에 접기만 — 닫기는 기본 높이에서 다음 끌기로 */
+      var out = !s.exp && (s.ty > 70 || (s.ty > 26 && v > 0.5));
+      var wantExp;
+      if (s.exp) wantExp = !((s.h0 - s.h) > Math.max(24, (s.h0 - s.base) * 0.4) || v > 0.45);
+      else wantExp = s.can && ((s.h0 - s.h) > Math.max(40, gap * 0.3) || v < -0.45);
+
+      box.style.transition = 'height .24s cubic-bezier(.2,.75,.25,1), transform .24s cubic-bezier(.2,.75,.25,1)';
       if (out) {
-        box.style.transform = 'translate3d(0,' + (H + 48) + 'px,0)';
-        setTimeout(function () { try { close(); } catch (e) { } }, 175);
-      } else {
-        box.style.transform = 'translate3d(0,0,0)';
-        setTimeout(function () {
-          if (!box.isConnected || box.classList.contains('dragging')) return;
-          box.style.transition = ''; box.style.transform = ''; box.style.willChange = '';
-        }, 230);
+        box.style.height = Math.round(s.h) + 'px';
+        box.style.transform = 'translate3d(0,' + (Math.round(s.h) + 60) + 'px,0)';
+        setTimeout(function () { try { close(); } catch (e) { } }, 200);
+        return;
       }
+      box.style.transform = 'translate3d(0,0,0)';
+      if (wantExp) {
+        box.classList.add('sheet-exp');
+        box.setAttribute('data-baseh', String(Math.round(s.exp ? s.base : s.h0)));
+        box.style.height = expandH() + 'px';
+      } else {
+        box.classList.remove('sheet-exp');
+        box.style.height = Math.round(s.exp ? s.base : s.h0) + 'px';
+      }
+      box._snapT = setTimeout(function () {
+        box._snapT = 0;
+        if (!box.isConnected || box.classList.contains('dragging')) return;
+        box.style.transition = ''; box.style.willChange = ''; box.style.transform = '';
+        /* 접힌 시트는 다시 내용 높이대로 — 확장 시트는 94% 높이를 그대로 지킨다 */
+        if (!box.classList.contains('sheet-exp')) box.style.height = '';
+      }, 270);
     }
 
     /* ① 터치 — 폰에서 가장 확실한 길 */
     hd.addEventListener('touchstart', function (e) {
       if (inControl(e.target) || e.touches.length !== 1) return;
-      if (st && st.dy > 0) return;
       st = null;
       begin(e.touches[0].clientY, 't');
     }, { passive: true });
@@ -332,7 +384,7 @@ window.App = (function () {
       var b = hit(e.target);
       if (!b) { reset(); return; }
       el = b; x0 = e.clientX; y0 = e.clientY; pid = e.pointerId; moved = false; isTouch = (e.pointerType !== 'pen');
-      try { e.preventDefault(); } catch (x) { }        /* 초점·키보드 유지 — 시트가 흔들리지 않는다 */
+      if (e.cancelable) { try { e.preventDefault(); } catch (x) { } }   /* 초점·키보드 유지 — 시트가 흔들리지 않는다 */
     }, true);
     document.addEventListener('pointermove', function (e) {
       if (!el || e.pointerId !== pid) return;
@@ -342,7 +394,7 @@ window.App = (function () {
       if (!el || !isTouch) { reset(); return; }
       var b = el, mv = moved;
       reset();
-      try { e.preventDefault(); } catch (x) { }        /* 뒤따르는 click 차단 — 판이 바뀌어도 엉뚱한 곳을 누르지 않는다 */
+      if (e.cancelable) { try { e.preventDefault(); } catch (x) { } }   /* 뒤따르는 click 차단 — 판이 바뀌어도 엉뚱한 곳을 누르지 않는다 */
       if (!mv) fire(b);
     }, { capture: true, passive: false });
     document.addEventListener('pointerup', function (e) {

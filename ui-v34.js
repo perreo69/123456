@@ -1078,7 +1078,7 @@
   A.VIEWS.more = function () {
     return '<div class="menupage"><div class="menut">메뉴</div>' + menuRows() +
       '<div class="menut">도구</div>' + toolRows() +
-      '<p class="menufoot">미르스타푸드 ERP v4.0.1 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p></div>';
+      '<p class="menufoot">미르스타푸드 ERP v4.0.2 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p></div>';
   };
 
   /* ≡ 햄버거 — 같은 목록을 시트로 */
@@ -1086,7 +1086,7 @@
     var body = '<div class="menulist">' + menuRows() + '</div>' +
       '<div class="menut">도구</div><div class="menulist">' + toolRows() + '</div>';
     A.openSheet({
-      title: '메뉴', sub: 'v4.0.1 · 7개 화면', body: body,
+      title: '메뉴', sub: 'v4.0.2 · 7개 화면', body: body,
       footer: '<button class="btn ghost" data-x="cancel">닫기</button>',
       mount: function (box, sh) {
         box.querySelector('[data-x="cancel"]').onclick = sh.close;

@@ -9,7 +9,7 @@
   C. PC 부품 규격 — 버튼·칩·세그먼트·입력 28px / 사이드바 27px / 표 머리 26px
   D. PC 스마트 목록 — 소비기한 임박 · 냉장 보관 · 오늘 입출고가 해당 필터로 이동
   E. 폰 아이튠즈 껍데기 — 밝은 헤더 · 밝은 탭 바(#007AFF) · 캡슐 세그먼트 · 상태 요약 줄
-  F. 폰 기존 기능 회귀 — 상단 돋보기 입력칸 · 검색 조건 B안 시트 · 손잡이 끌어 닫기 · 정렬 시트 ↑/↓ · 거래처 사용/미사용
+  F. 폰 기존 기능 회귀 — 상단 돋보기 입력칸 · 검색 조건 줄 시트(v4.0.2) · 손잡이 끌어 닫기 · 정렬 시트 ↑/↓ · 거래처 사용/미사용
   G. 1440·1280·390·360 넘침 0 · 콘솔 오류 0 · DB 쓰기 0 · 금지어 0
 """
 import os
@@ -356,17 +356,22 @@ def m_f(b):
     p.keyboard.press('Escape')
     p.wait_for_timeout(250)
 
-    # 2) 검색 조건 B안 시트 (재고)
+    # 2) 검색 조건 시트 (재고) — v4.0.2 부터 폰도 PC 와 같은 [항목][값][×] 줄
     p.evaluate("() => App.go('stock','raw')")
     p.wait_for_timeout(600)
     p.click('#page .idxq .fbtn')
     p.wait_for_timeout(600)
-    fb = p.evaluate("""() => { var s = document.querySelector('.veil .sheet.fbt');
-        return { has: !!s, edit: !!document.querySelector('.veil .fedit'),
-                 fsel: !!document.querySelector('.veil .fedit .fsel'), fval: !!document.querySelector('.veil .fedit .fval'),
-                 chips: !!document.querySelector('.veil .fbchips'), handle: !!document.querySelector('.veil .sheet-h') }; }""")
-    chk(fb['has'], '검색 조건 시트(B안) 열림', fb)
-    chk(fb['fsel'] and fb['fval'] and fb['chips'], '검색 조건 — 항목·값·칩 한 줄', fb)
+    fb = p.evaluate("""() => { var s = document.querySelector('.veil .sheet');
+        var r = document.querySelector('.veil #fRows .frow');
+        var n0 = document.querySelectorAll('.veil #fRows .frow').length;
+        var add = document.querySelector('.veil #fAdd'); if (add) add.click();
+        var n1 = document.querySelectorAll('.veil #fRows .frow').length;
+        return { has: !!s, fsel: !!(r && r.querySelector('.fsel')), fval: !!(r && r.querySelector('.fval')),
+                 del: !!(r && r.querySelector('.fdel')), bant: !!document.querySelector('.veil .fedit'),
+                 add: !!add, n0: n0, n1: n1 }; }""")
+    chk(fb['has'], '검색 조건 시트 열림', fb)
+    chk(fb['fsel'] and fb['fval'] and fb['del'] and not fb['bant'], '검색 조건 — [항목][검색값][×] 줄 (옛 칩 B안 없음)', fb)
+    chk(fb['add'] and fb['n1'] == fb['n0'] + 1, '＋ 조건 추가 → 빈 줄 한 줄 새로', fb)
     chk(over(p) == 0, '검색 조건 시트 넘침 0', over(p))
 
     # 3) 손잡이를 끌어내려 닫기

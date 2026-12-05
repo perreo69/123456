@@ -269,6 +269,9 @@ body{background:#FBFBFC;color:var(--it-ink);-webkit-font-smoothing:antialiased}
   .ts-meta b{color:var(--it-ink2);font-weight:600}
 
   .page{flex:1;padding:14px 16px 22px;max-width:none;width:100%;background:#FBFBFC}
+  /* v4.0.2 — 페이지 좌우 여백이 16px 이라 머리 띠의 음수 마진도 16px 로 (4px 가로 넘침 제거) */
+  .page>.vtabs{margin-left:-16px;margin-right:-16px}
+  .page>.vtabs+.toolbar,.page>.toolbar:first-child+.toolbar{margin-left:-16px;margin-right:-16px}
 
   /* 하단 상태바 */
   .it-status{display:flex;align-items:center;position:fixed;left:0;right:0;bottom:0;height:28px;z-index:60;
@@ -671,7 +674,7 @@ body{background:#FBFBFC;color:var(--it-ink);-webkit-font-smoothing:antialiased}
   .sheet-f{background:#FAFAFB;border-top:1px solid var(--it-hair)}
   .sheet-f .btn{background:linear-gradient(180deg,#FFFFFF,#F5F6F8);border-color:#CFD2D8}
   .sheet-f .btn.primary{background:linear-gradient(180deg,#4DA3FF,#007AFF 55%,#0068D6);border-color:#0066D6;color:#fff}
-  .fbchip,.msort-row.on{background:#EAF3FF;border-color:#BBD3F7;color:var(--it-blue-d)}
+  .msort-row.on{background:#EAF3FF;border-color:#BBD3F7;color:var(--it-blue-d)}
   .msort-row.on .msort-dir i{color:var(--it-blue);background:#fff}
   .veil{background:rgba(20,22,26,.32)}
   .hpop{border-radius:12px;border:1px solid #D2D5DB;box-shadow:0 14px 40px rgba(0,0,0,.22)}
@@ -688,8 +691,9 @@ body{background:#FBFBFC;color:var(--it-ink);-webkit-font-smoothing:antialiased}
 /* ============================================================================
    v4.0.1 (2026-12-05) — 폰 시트 손잡이 드래그 · 버튼 탭 · 시트 안 토스트
    ----------------------------------------------------------------------------
-   · 손잡이(시트 헤더)는 터치로 끌면 손가락을 따라 내려가고, 60~110px 또는 빠른
-     스와이프에서 닫힌다. 끄는 동안 sheetUp 애니메이션은 JS 가 끈다.
+   · 손잡이(시트 헤더)는 v4.0.2 부터 **양방향**이다 — 위로 끌면 확장(화면의 94%),
+     아래로 끌면 접힌 뒤 70px 또는 빠른 스와이프에서 닫힌다. 끄는 동안 sheetUp
+     애니메이션은 JS 가 끈다.
    · 시트 안 버튼은 pointerdown 기본 동작(초점 이동 → 키보드 내려감 → 시트 높이 변화)을
      막고 pointerup 에서 바로 눌러, 실제 폰에서 탭이 씹히지 않게 한다.
    · 시트가 떠 있을 때의 토스트는 시트 안 아래 바 바로 위에 뜬다(키보드·브라우저 바에
@@ -701,11 +705,10 @@ body{background:#FBFBFC;color:var(--it-ink);-webkit-font-smoothing:antialiased}
   .sheet.dragging .sheet-h:before{background:#A9AFB9}
   .sheet.dragging .sheet-h{cursor:grabbing}
   /* 시트 안 버튼 — 두 번 탭 확대·300ms 지연 없이 바로 */
-  .veil button,.veil .frec,.veil .msort-row,.veil .pick-row,.veil .menurow,.veil .chip{
+  .veil button,.veil .msort-row,.veil .pick-row,.veil .menurow,.veil .chip{
     touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-  /* 검색 조건 ＋ — 손가락이 살짝 빗나가도 잡히게 누름 영역을 6px 넓힌다 */
-  .fadbtn{position:relative}
-  .fadbtn:after{content:"";position:absolute;left:-6px;right:-6px;top:-6px;bottom:-6px;border-radius:14px}
+  /* 검색 조건 — 줄의 × · ＋ 조건 추가는 손가락이 살짝 빗나가도 잡히게 */
+  .fdel,.fadd{touch-action:manipulation}
   /* 시트 안 토스트 — 아래 바(초기화·기본값 저장·적용) 바로 위 */
   .sheet-toast{position:absolute;left:14px;right:14px;bottom:calc(70px + env(safe-area-inset-bottom));
     z-index:9;opacity:0;transform:translateY(8px);pointer-events:none;
