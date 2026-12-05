@@ -53,7 +53,7 @@ html body :is(dialog:not(.tx-page),.filterpanel),
 html body #editor.tx-page[open] .dialogbody{
  background:var(--mr-surface)!important;border-color:var(--mr-border)!important;
 }
-html body #main :is(.erp-query-panel,.tx-filter-band,.panelhead,.cathead,.erp-data-table th,.diet-stock-total,.stock-inline-total),
+html body #main :is(.erp-data-table th,.diet-stock-total,.stock-inline-total),
 html body #editor.tx-page #txEntryControls,html body :is(dialog,.filterpanel) .dialoghead{
  background:var(--mr-subtle)!important;color:var(--mr-ink)!important;border-color:var(--mr-border)!important;
 }
