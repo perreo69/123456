@@ -13,6 +13,110 @@ HOST = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport"
 window.testState={};window.testSaves=0;window.testReject=false;window.testQc=[];window.testQcFiles=new Map();
 window.erpNextHost={ready:()=>true,initial:()=>structuredClone(window.testState),actor:()=>({id:'test-only',name:'테스트',admin:true}),save:s=>{if(window.testReject)return false;window.testState=structuredClone(s);window.testSaves++;return true},qc:async(action,p)=>{if(action==='list')return {items:structuredClone(window.testQc),limited:false};if(action==='history')return structuredClone(window.testQc.filter(r=>r.thread_id===p.thread));if(action==='upload'){window.testQcFiles.set(p.path,p.file);return {path:p.path,name:p.file.name,size:p.file.size,type:p.file.type}}if(action==='download')return window.testQcFiles.get(p.path);if(action==='save'){const r=structuredClone(p.row);if(window.testQc.some(x=>x.id===r.id||r.previous_id&&x.previous_id===r.previous_id))throw Error('QC conflict');Object.assign(r,{created_by:'test-only',actor_name:'테스트',created_at:new Date().toISOString()});window.testQc.unshift(r);return structuredClone(r)}throw Error('unknown QC action')},work:async()=>({staff:[],messages:[]}),account:()=>{},refresh:()=>{},logout:()=>{}};
 </script><iframe src="/erp-next/operating.html"></iframe></body></html>"""
+def bulk_registration(page, app, frame, main, width):
+    """Exercise preview, batch commit and the company-state host, with isolated data only."""
+    initial = page.evaluate("()=>structuredClone(testState)")
+    day = app.evaluate("today()")
+    close = frame.locator("#excelBulkClose")
+    submit = frame.locator("#excelBulkCommit")
+
+    def open_from_menu(route, kind):
+        app.evaluate("(p)=>go(p)", route)
+        main.locator(".erp-more summary").click()
+        button = main.locator('[data-excel-bulk="'+kind+'"]')
+        expect(button).to_be_visible()
+        bounds = button.bounding_box()
+        assert bounds and bounds["x"]>=-2 and bounds["x"]+bounds["width"]<=width+2,(route,kind,bounds)
+        button.click()
+        expect(frame.locator("#excelBulkDialog")).to_be_visible()
+        bounds = frame.locator("#excelBulkDialog").bounding_box()
+        assert bounds and bounds["x"]>=-2 and bounds["x"]+bounds["width"]<=width+2
+
+    def load(rows, digest):
+        app.evaluate("""([rows,digest])=>{excelBulkMatrix=rows;excelBulkHash=digest;excelBulkName='test-cgp.xlsx';excelBulkPreview()}""",[rows,digest])
+
+    def confirm(dialog):
+        assert "일괄등록" in dialog.message or "재냉동" in dialog.message, dialog.message
+        dialog.accept()
+
+    def commit():
+        page.on("dialog",confirm)
+        try:
+            submit.click()
+        finally:
+            page.remove_listener("dialog",confirm)
+
+    try:
+        open_from_menu("브랜드관리","브랜드관리")
+        load([["브랜드","원산지"],["샘플 브랜드-cgp","국내산"],["샘플 브랜드-cgp","국내산"]],"brand")
+        expect(frame.locator("#excelBulkStatus")).to_contain_text("중복 1건")
+        commit()
+        expect(close).not_to_be_visible()
+        open_from_menu("품목분류관리","품목분류관리")
+        load([["분류","하위분류"],["샘플 분류-cgp","하위-cgp"],["샘플 분류-cgp","하위-cgp"]],"category")
+        expect(frame.locator("#excelBulkStatus")).to_contain_text("중복 1건")
+        commit()
+        open_from_menu("거래처관리","거래처관리")
+        load([["업체명"],["샘플 업체-cgp"]],"party")
+        commit()
+        app.evaluate("""()=>{for(const [name,cat,sub,storage] of [['샘플 원료-cgp','원료육','우육','냉동'],['샘플 제품-cgp','완제품','자체생산','냉장']])data['품목관리']=[...rows('품목관리'),stampRecord({'품목명':name,'분류':cat,'하위분류':sub,'단위':'kg','보관조건':storage})];if(!persist())throw Error('fixture setup')}""")
+        open_from_menu("재고현황","기초재고")
+        load([["날짜","분류","품목명","수량","단위"],[day,"원료육","샘플 원료-cgp","10","kg"]],"opening")
+        expect(submit).to_be_enabled()
+        commit()
+        expect(close).not_to_be_visible()
+        lot=page.evaluate("testState['입고입력'].find(x=>x['품목명']==='샘플 원료-cgp').LOT")
+        assert page.evaluate("testState['입고입력'].find(x=>x['품목명']==='샘플 원료-cgp')['입고구분']")=="기초재고"
+        open_from_menu("입출고내역","출고입력")
+        heads=["날짜","LOT","판매처","수량","단위"]
+        state_before=page.evaluate("JSON.stringify(testState)")
+        load([heads,[day,lot,"샘플 업체-cgp","8","kg"],[day,lot,"샘플 업체-cgp","3","kg"]],"bad-batch")
+        expect(submit).to_be_disabled()
+        expect(frame.locator("#excelBulkStatus")).to_contain_text("오류 1건")
+        assert page.evaluate("JSON.stringify(testState)")==state_before
+        close.click()
+
+        app.evaluate("go('입출고내역')")
+        main.locator('[data-new="출고입력"]').click()
+        frame.locator('#txEntryControls [data-excel-bulk="출고입력"]').click()
+        expect(frame.locator("#excelBulkDialog")).to_be_visible()
+        load([heads,[day,lot,"샘플 업체-cgp","2","kg"]],"issue")
+        expect(submit).to_be_enabled()
+        commit()
+        expect(close).not_to_be_visible()
+        open_from_menu("입출고내역","출고입력")
+        load([heads,[day,lot,"샘플 업체-cgp","2","kg"]],"issue")
+        expect(submit).to_be_disabled()
+        expect(frame.locator("#excelBulkStatus")).to_contain_text("이미 등록된 동일")
+        close.click()
+
+        open_from_menu("입출고내역","이동입력")
+        mheads=["날짜","LOT","구분","생산품목","수량","단위","출발상태","출발창고"]
+        load([mheads,[day,lot,"재냉동","","1","kg"]],"wrong-state")
+        expect(submit).to_be_disabled()
+        load([mheads,[day,lot,"해동","샘플 제품-cgp","4","kg"]],"thaw")
+        expect(submit).to_be_enabled()
+        commit()
+        hlot=page.evaluate("testState['이동입력'].find(x=>x['품목명']==='샘플 원료-cgp')._toLot")
+        assert hlot and hlot!=lot
+        open_from_menu("입출고내역","이동입력")
+        load([mheads,[day,hlot,"재냉동","","1","kg","해동","냉장고"],[day,hlot,"냉장보관","","1","kg","해동","냉장고"]],"after-thaw")
+        expect(submit).to_be_enabled()
+        page.evaluate("testReject=true")
+        state_before=page.evaluate("JSON.stringify(testState)")
+        commit()
+        expect(close).to_be_visible()
+        assert page.evaluate("JSON.stringify(testState)")==state_before
+        page.evaluate("testReject=false")
+        commit()
+        expect(close).not_to_be_visible()
+        summary=app.evaluate("""()=>inventory().filter(r=>r['품목명']==='샘플 원료-cgp').map(r=>[r['보관상태'],qtyOf(r)]).sort()""")
+        assert summary==[["냉동",1],["냉동",4],["냉장",1],["해동",2]],summary
+        assert page.evaluate("testState['출고입력'].filter(r=>r['품목명']==='샘플 원료-cgp').length")==1
+        print("Excel bulk preview, atomic save, duplicate, rollback, freeze/thaw, viewport passed",flush=True)
+    finally:
+        page.evaluate("(initial)=>{testState=initial;testReject=false}",initial)
+
 def run(browser, label, width, height, mobile):
     context = browser.new_context(viewport={"width":width,"height":height}, is_mobile=mobile, has_touch=mobile, device_scale_factor=1)
     page = context.new_page()
@@ -85,6 +189,16 @@ def run(browser, label, width, height, mobile):
             bounds = app.evaluate("""()=>{const d=document.documentElement;return {width:innerWidth,scroll:d.scrollWidth}}""")
             assert bounds["scroll"] <= bounds["width"] + 2, (name,bounds)
             page.screenshot(path=str(ART / (label+"-"+name+".png")))
+        # Start with clean navigation state; later tests intentionally enter hidden routes.
+        shell_source=(ROOT / "erp" / "index.html").read_text(encoding="utf-8")
+        for style_id in ("erp-mobile-popup-fixed","erp-mobile-sort-ui","erp-mobile-edit-unified"):
+            css=re.search(r'<style id="'+style_id+r'">(.*?)</style>',shell_source,re.S)
+            assert css,style_id
+            app.add_style_tag(content=css.group(1))
+        bulk_registration(page, app, frame, main, width)
+        page.reload(wait_until="domcontentloaded")
+        expect(main.locator("h1")).to_be_visible()
+        app=page.frames[1]
         # Report screens are temporarily unavailable across all menu entry points.
         checks=app.evaluate("""()=>{const names=['재고보고서','매입보고서','매출보고서','생산보고서'],old=data.__prefs,original=JSON.stringify(data);try{data.__prefs={...(old||{}),[device()]:{...preferences(),home:names[0],favorites:names,quickActions:names,widgets:names.map(x=>x+' 건수')}};nav();const checks={menu:!document.querySelector('#sidebar [data-group="보고서"]'),favorites:names.every(x=>!document.querySelector('#sidebar [data-page="'+x+'"]')),catalog:names.every(x=>!allPages().includes(x)&&!quickKeys.includes(x)&&!widgetOptions.includes(x+' 건수')),start:startupPage()==='대시보드',preserved:names.every(x=>Object.hasOwn(cfg,x)&&readOnly.has(x)&&Array.isArray(source(x)))};go(names[0]);checks.direct=page==='대시보드';return checks}finally{if(old===undefined)delete data.__prefs;else data.__prefs=old;nav();render();if(JSON.stringify(data)!==original)throw Error('Report visibility changed data')}}""")
         assert all(checks.values()),checks
@@ -687,7 +801,8 @@ def run(browser, label, width, height, mobile):
             css=re.search(r'<style id="'+style_id+r'">(.*?)</style>',shell_source,re.S)
             assert css,style_id
             app.add_style_tag(content=css.group(1))
-        for module in ("mobile-bottom-nav-v2.js","input-autocomplete.js","flexible-date.js","mobile-stock-compact.js"):
+        modules_for_audit=("mobile-bottom-nav-v2.js","input-autocomplete.js","flexible-date.js","mobile-stock-compact.js")
+        for module in modules_for_audit:
             app.add_script_tag(content=(ROOT / "erp" / module).read_text(encoding="utf-8"))
         if mobile:
             expect(frame.locator("#erpBottomNav")).to_be_visible()
