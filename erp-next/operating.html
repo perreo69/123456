@@ -1284,7 +1284,12 @@ body .qc-warning{background:#fff1a3;border-color:#ddbd19;color:#493900}
 #main .stock-dated{white-space:nowrap}
 #main .stock-dated .stock-exp-tag{display:table;margin:2px auto 0}
 #main:has(> .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) table.raw-meat-fit tbody td{height:43px}
-@media(max-width:760px){#main .stock-color-mix{height:5px}}
+@media(max-width:760px){
+ #main .stock-color-mix{height:5px}
+ /* Mobile dashboard only: keep the alert information and red expiry status. */
+ #main:has(#dashPersonalEdit){--erp-yellow:#e7edf3;--erp-yellow-ink:#344357}
+ #main:has(#dashPersonalEdit) .ws-dash-metrics button.metric[data-erp-attention]{border-top-color:#b7c2cf}
+}
 }
 </style>
 </head><body>
