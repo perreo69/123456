@@ -23,7 +23,7 @@
 
   /* ---------------------------------------------------------------- 숫자 */
   function numbers() {
-    var o = { rawKg: 0, frzKg: 0, chlKg: 0, rawLots: 0, chlLots: 0, names: {}, itemN: 0,
+    var o = { rawKg: 0, frzKg: 0, chlKg: 0, rawLots: 0, chlLots: 0, names: {}, itemN: 0, fpAll: 0,
       logs: 0, todayIn: 0, todayOut: 0, over: 0, d7: 0, d30: 0, alerts: 0, fpN: 0, today: A.today() };
     try {
       (S.ST && S.ST.lots || []).forEach(function (l) {
@@ -46,6 +46,7 @@
         if (g.t === 'IN') o.todayIn++; else o.todayOut++;
       });
       (S.FP && S.FP.fps || []).forEach(function (p) { if (Number(p.stock || 0) > 0.0005) o.fpN++; });
+      o.fpAll = ((S.FP && S.FP.fps) || []).length;
     } catch (e) { }
     try {
       var al = A.expiryAlerts() || [];
@@ -128,7 +129,7 @@
         var an = 0; try { an = (S.audit && S.audit.rows || []).length; } catch (e) { }
         l = '변경이력 ' + nf(an) + '건'; r = '누가 · 언제 · 무엇을 바꿨는지';
       } else {
-        l = '품목 ' + nf(n.itemN + n.fpN) + '개'; r = '원료육 ' + nf(n.itemN) + ' · 완제품·부재료·부자재 ' + nf(n.fpN);
+        l = '품목 ' + nf(n.itemN + n.fpAll) + '개'; r = '원료육 ' + nf(n.itemN) + ' · 완제품·부재료·부자재 ' + nf(n.fpAll);
       }
     } else if (v === 'settings') {
       l = '미르스타푸드 ERP v4.0'; r = '화면 · 열 · 계정 설정';
