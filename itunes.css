@@ -859,3 +859,11 @@ button:focus-visible, [tabindex]:focus-visible, input:focus-visible, select:focu
 
 /* 상태 띠 글씨 대비 */
 .ws .asf { color: #5F5F64; }
+
+/* PC 거래처 줄 — 이름 옆에 사업자번호·업종을 붙이고, 남는 폭은 그 칸이 가진다
+   (전에는 이름이 폭을 다 먹어 업종이 오른쪽 끝으로 밀려 줄이 끊겨 보였다) */
+@media (min-width: 901px) {
+  .pick-row.pt-row .pr-n { flex: 0 1 auto; }
+  .pick-row.pt-row .pr-s { flex: 1 1 auto; min-width: 0; margin-left: 14px; text-align: left;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

@@ -1074,7 +1074,7 @@
       '<button class="btn ghost" data-act="goExcel">엑셀 (일괄 입고 · 내보내기)</button></div></div></div>';
     h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>이 ERP가 일하는 방식</h2><span class="h-sub">v4.0.4 · 2026-12-06</span></div><div class="card-b">' +
       '<div class="kv"><span>품목 틀</span><b>원료육 · 완제품 · 부재료 · 부자재</b></div>' +
-      '<div class="kv"><span>입력</span><b>입고 · 해동/이동 · 출고 3가지</b></div>' +
+      '<div class="kv"><span>입력</span><b>입고 · 해동·이동 · 출고 3가지</b></div>' +
       '<div class="kv"><span>저장</span><b>재고와 입출고 이력에 바로 반영</b></div>' +
       '<div class="kv"><span>안전재고</span><b>품목 화면에서 품목별로 설정</b></div>' +
       '<p class="hint" style="margin:10px 0 0">기존 Supabase 표(lots · tx_logs · fp_products · fp_lots · fp_logs · audit_logs)를 그대로 씁니다. ' +
