@@ -33,7 +33,7 @@ def bulk_registration(page, app, frame, main, width):
         assert bounds and bounds["x"]>=-2 and bounds["x"]+bounds["width"]<=width+2
 
     def load(rows, digest):
-        app.evaluate("""([rows,digest])=>{excelBulkMatrix=rows;excelBulkHash=digest;excelBulkName='test-cgp.xlsx';excelBulkPreview()}""",[rows,digest])
+        app.evaluate("""([rows,digest])=>{excelBulkMatrix=rows;excelBulkHash=digest;excelBulkContent=excelCanonical(excelBulkPage,rows);excelBulkName='test-cgp.xlsx';excelBulkPreview()}""",[rows,digest])
 
     def confirm(dialog):
         assert "일괄등록" in dialog.message or "재냉동" in dialog.message, dialog.message
@@ -89,6 +89,21 @@ def bulk_registration(page, app, frame, main, width):
         expect(submit).to_be_disabled()
         expect(frame.locator("#excelBulkStatus")).to_contain_text("이미 등록된 동일")
         close.click()
+        open_from_menu("입출고내역","출고입력")
+        reordered=["LOT","수량","날짜","판매처","단위"]
+        load([reordered,[lot,"2",day,"샘플 업체-cgp","kg"]],"same-content-new-bytes")
+        expect(frame.locator("#excelBulkStatus")).to_contain_text("기존 등록과 입력값이 같습니다")
+        before=page.evaluate("JSON.stringify(testState)")
+        messages=[]
+        def reject_repeat(dialog):
+            messages.append(dialog.message)
+            if "입력값이 같습니다" in dialog.message:dialog.dismiss()
+            else:dialog.accept()
+        page.on("dialog",reject_repeat)
+        try:submit.click()
+        finally:page.remove_listener("dialog",reject_repeat)
+        assert len(messages)==2 and page.evaluate("JSON.stringify(testState)")==before
+        close.click()
 
         open_from_menu("입출고내역","이동입력")
         mheads=["날짜","LOT","구분","생산품목","수량","단위","출발상태","출발창고"]
@@ -117,6 +132,125 @@ def bulk_registration(page, app, frame, main, width):
     finally:
         page.evaluate("(initial)=>{testState=initial;testReject=false}",initial)
 
+def outbound_expiry(page, app, frame, main):
+    """An expired LOT is not shippable even by single-row entry; a same-day LOT is."""
+    start=page.evaluate("()=>structuredClone(testState)")
+    app.evaluate("""()=>{const day=today(),past=shiftDay(day,-1),old=shiftDay(day,-2);
+    data['입고입력']=[...rows('입고입력'),...['과거','당일'].map((label,i)=>({'품목명':'기한검증'+label,'날짜':old,'LOT':'EXP-'+i,'분류':'원료육','하위분류':'우육','업체명':'검증업체','보관상태':'냉동','창고':'냉동고','단위':'kg','수량':5,'소비기한':i?day:past,_seq:i+1}))];if(!persist())throw Error('expiry fixture failed');go('입출고내역')}""")
+    try:
+        baseline=page.evaluate("JSON.stringify(testState)")
+        for label,allowed in [('과거',False),('당일',True)]:
+            main.locator('[data-new="출고입력"]').click()
+            frame.locator('#coreStockQuery').fill('기한검증'+label)
+            choice=frame.locator('.qe-choice')
+            expect(choice).to_have_count(1)
+            choice.click()
+            frame.locator('#fields [name="수량"]').fill('2')
+            frame.locator('#editorform button[type=submit]').click()
+            if not allowed:
+                expect(frame.locator('#editor')).to_be_visible()
+                expect(frame.locator('#toast')).to_contain_text('소비기한이 경과한 LOT')
+                assert page.evaluate("JSON.stringify(testState)")==baseline
+                def discard(d):
+                    assert d.type=='confirm' and '저장하지 않고' in d.message
+                    d.accept()
+                page.on('dialog',discard)
+                try:frame.locator('#closeEditor').click()
+                finally:page.remove_listener('dialog',discard)
+            else:
+                expect(frame.locator('#editor')).not_to_be_visible()
+                assert page.evaluate("""()=>testState['출고입력'].filter(r=>r.LOT==='EXP-1'&&Number(r['수량'])===2).length""")==1
+        outcomes=app.evaluate("""()=>{const item=inventory().find(r=>r.LOT==='EXP-0'),before=JSON.stringify(data),r={...item,'날짜':today(),'구분':'생산 투입','수량':1,'소비기한':''};const accepted=saveEvent('출고입력',r);return {blocked:!accepted,unchanged:JSON.stringify(data)===before}}""")
+        assert all(outcomes.values()),outcomes
+        print('Expired single outbound and production input blocked, expiry-day outbound passed',flush=True)
+    finally:
+        page.evaluate("(start)=>{testState=start}",start)
+
+def master_single_validation(page, app, frame, main):
+    """Manual master entry must follow the same identity checks as Excel."""
+    start=page.evaluate("()=>structuredClone(testState)")
+    try:
+        for target,field in [('품목관리','품목명'),('거래처관리','업체명'),('브랜드관리','브랜드')]:
+            app.evaluate('(p)=>go(p)',target)
+            for i in range(2):
+                main.locator('[data-new="'+target+'"]').click()
+                editor=frame.locator('#editor')
+                editor.locator('[name="'+field+'"]').fill('중복검증')
+                if target=='품목관리':
+                    editor.locator('[name="분류"]').select_option('원료육')
+                    editor.locator('[name="하위분류"]').select_option('우육')
+                    if not i:
+                        editor.locator('[type=submit]').click()
+                        expect(frame.locator('#toast')).to_contain_text('단위를 선택')
+                    editor.locator('[name="단위"]').select_option('kg')
+                    if not i:
+                        editor.locator('[type=submit]').click()
+                        expect(frame.locator('#toast')).to_contain_text('원료육 보관방법')
+                    editor.locator('[name="보관조건"]').select_option('냉동')
+                editor.locator('[type=submit]').click()
+                if not i:expect(editor).not_to_be_visible()
+                else:
+                    expect(editor).to_be_visible()
+                    expect(frame.locator('#toast')).to_contain_text('이미 등록된')
+                    editor.locator('#closeEditor').click()
+                assert page.evaluate('(p)=>testState[p].length',target)==1
+        print('Manual master: item, party, brand duplicate prevention and required meat storage/unit passed',flush=True)
+    finally:
+        page.evaluate('(start)=>{testState=start}',start)
+
+def phone_keyboard_popup(page, app, frame, main):
+    """Simulate the top viewport shrinking under an Android keyboard."""
+    for p,new,selector,close in [
+        ('거래처관리','[data-new="거래처관리"]','#editor','#closeEditor'),
+        ('품목관리','[data-new="품목관리"]','#editor','#closeEditor'),
+        ('일정관리','#workNew','#workEditor','#workClose'),
+        ('입출고내역','[data-new="입고입력"]','#editor','#closeEditor'),
+    ]:
+        app.evaluate('(p)=>go(p)',p)
+        main.locator(new).tap()
+        panel=frame.locator(selector)
+        panel.locator('#workNote' if p=='일정관리' else '[name="수량"]' if p=='입출고내역' else 'input[type=text]:visible').last.tap()
+        try:
+            page.evaluate("""()=>{Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>300});visualViewport.dispatchEvent(new Event('resize'))}""")
+            expect(frame.locator('html')).to_have_class(re.compile('erp-popup-keyboard'))
+            result=app.evaluate("""sel=>({panel:document.querySelector(sel).getBoundingClientRect().bottom,
+              save:document.querySelector(sel+' button[type=submit]').getBoundingClientRect().bottom,
+              field:document.activeElement.getBoundingClientRect().bottom, visible:parent.visualViewport.height})""",selector)
+            assert max(result["panel"],result["save"],result["field"])<=result["visible"]+1,(p,result)
+        finally:
+            page.evaluate("""()=>{delete visualViewport.height;visualViewport.dispatchEvent(new Event('resize'))}""")
+            panel.locator(close).tap()
+            expect(panel).not_to_be_visible()
+    print('Mobile keyboard geometry: vendor, item, schedule and receipt inputs and Save are visible',flush=True)
+
+def browser_back_keeps_dirty_receipt(page, ctx, app, frame, main):
+    """Native Chromium back, with and without a dirty transaction."""
+    app.evaluate("go('입출고내역')")
+    main.locator('[data-new="입고입력"]').click()
+    client=ctx.new_cdp_session(page)
+    nav=client.send("Page.getNavigationHistory")
+    entries=nav["entries"]
+    previous=entries[nav["currentIndex"]-1]["id"]
+    field=frame.locator('#editor [name="수량"]')
+    field.click()
+    field.fill('2')
+    assert app.evaluate("txDraftDirty()")
+    seen=[]
+    def dismiss(d):
+        seen.append(d.type)
+        d.dismiss()
+    page.on("dialog",dismiss)
+    try:
+        client.send("Page.navigateToHistoryEntry", {"entryId":previous})
+        expect(frame.locator("#editor")).to_be_visible()
+        expect(field).to_have_value('2')
+        assert seen==["beforeunload"],seen
+    finally:
+        page.remove_listener("dialog",dismiss)
+    field.fill('')
+    assert not app.evaluate("txDraftDirty()")
+    print('Browser Back prompted on a dirty receipt, cancel preserved the draft',flush=True)
+
 def run(browser, label, width, height, mobile):
     context = browser.new_context(viewport={"width":width,"height":height}, is_mobile=mobile, has_touch=mobile, device_scale_factor=1)
     page = context.new_page()
@@ -128,6 +262,8 @@ def run(browser, label, width, height, mobile):
         url = req.request.url
         if url == ORIGIN + "/":
             req.fulfill(status=200, content_type="text/html; charset=utf-8", body=HOST)
+        elif url == ORIGIN + "/before":
+            req.fulfill(status=200, content_type="text/html; charset=utf-8", body="<!doctype html><title>Previous test page</title>")
         elif url == ORIGIN + "/erp-next/operating.html":
             req.fulfill(status=200, content_type="text/html; charset=utf-8", body=SOURCE)
         elif url == ORIGIN + "/erp/mirstar-brand-20261205.png":
@@ -136,6 +272,7 @@ def run(browser, label, width, height, mobile):
             req.abort()
     context.route("**/*", route)
     try:
+        page.goto(ORIGIN + "/before", wait_until="domcontentloaded")
         page.goto(ORIGIN + "/", wait_until="domcontentloaded")
         frame = page.frame_locator("iframe")
         main = frame.locator("#main")
@@ -194,6 +331,25 @@ def run(browser, label, width, height, mobile):
         for style_id in ("erp-mobile-popup-fixed","erp-mobile-sort-ui","erp-mobile-edit-unified"):
             css=re.search(r'<style id="'+style_id+r'">(.*?)</style>',shell_source,re.S)
             assert css,style_id
+            app.add_style_tag(content=css.group(1))
+        browser_back_keeps_dirty_receipt(page, context, app, frame, main)
+        page.reload(wait_until="domcontentloaded")
+        expect(main.locator("h1")).to_be_visible()
+        app=page.frames[1]
+        for style_id in ("erp-mobile-popup-fixed","erp-mobile-sort-ui","erp-mobile-edit-unified"):
+            css=re.search(r'<style id="'+style_id+r'">(.*?)</style>',shell_source,re.S)
+            app.add_style_tag(content=css.group(1))
+        if mobile: phone_keyboard_popup(page, app, frame, main)
+        master_single_validation(page, app, frame, main)
+        page.reload(wait_until="domcontentloaded")
+        expect(main.locator("h1")).to_be_visible()
+        app=page.frames[1]
+        outbound_expiry(page, app, frame, main)
+        page.reload(wait_until="domcontentloaded")
+        expect(main.locator("h1")).to_be_visible()
+        app=page.frames[1]
+        for style_id in ("erp-mobile-popup-fixed","erp-mobile-sort-ui","erp-mobile-edit-unified"):
+            css=re.search(r'<style id="'+style_id+r'">(.*?)</style>',shell_source,re.S)
             app.add_style_tag(content=css.group(1))
         bulk_registration(page, app, frame, main, width)
         page.reload(wait_until="domcontentloaded")
