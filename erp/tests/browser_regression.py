@@ -264,6 +264,8 @@ def run(browser, label, width, height, mobile):
             req.fulfill(status=200, content_type="text/html; charset=utf-8", body=HOST)
         elif url == ORIGIN + "/before":
             req.fulfill(status=200, content_type="text/html; charset=utf-8", body="<!doctype html><title>Previous test page</title>")
+        elif url == ORIGIN + "/erp/ui-standard-20261206.css":
+            req.fulfill(path=str(ROOT / "erp/ui-standard-20261206.css"), content_type="text/css")
         elif url == ORIGIN + "/erp-next/operating.html":
             req.fulfill(status=200, content_type="text/html; charset=utf-8", body=SOURCE)
         elif url == ORIGIN + "/erp/mirstar-brand-20261205.png":
@@ -363,7 +365,9 @@ def run(browser, label, width, height, mobile):
         # New receipt layout: preserve all inputs, but keep product detail and finance folded.
         expect(frame.locator("#qeReceiptQuery")).to_be_visible()
         saved_style=app.evaluate("""()=>{const s=getComputedStyle(document.querySelector('#editor button[type="submit"]'));return [s.backgroundColor,s.color]}""")
-        assert saved_style==["rgb(8, 109, 240)","rgb(255, 255, 255)"],saved_style
+        assert saved_style==["rgb(20, 91, 199)","rgb(255, 255, 255)"],saved_style
+        assert app.evaluate("""()=>getComputedStyle(document.querySelector('#txEntryControls [data-tx-mode][aria-pressed=true]')).backgroundColor""")=="rgb(234, 242, 255)"
+        assert app.evaluate("""()=>[...document.querySelectorAll('#txEntryControls button')].every(x=>getComputedStyle(x).minHeight===(innerWidth<=760?'44px':'38px'))""")
         expect(frame.locator("#fields .qe-section").first.locator("summary")).to_have_text("품목 정보 직접 입력 / 수정")
         expect(frame.locator('#fields [name="LOT"]')).not_to_be_visible()
         expect(frame.locator('#fields [name="수량"]')).to_be_visible()
@@ -496,19 +500,23 @@ def run(browser, label, width, height, mobile):
         assert all(storage.values()),storage
         app.evaluate("go('대시보드')")
         expect(main.locator(".diet-stock-preview")).to_contain_text("8 kg")
+        assert app.evaluate("""()=>{const rr=[...document.querySelectorAll('#main .quick-link[data-new]')];return rr.length>=3&&rr.every(x=>{const s=getComputedStyle(x);return s.backgroundColor==='rgb(20, 91, 199)'&&s.color==='rgb(255, 255, 255)'&&s.minHeight===(innerWidth<=760?'44px':'38px')})}""")
         amber_check=app.evaluate(r"""()=>{const node=document.createElement('div');node.innerHTML='<div class="ws-dash-metrics"><button class="metric" data-page="소비기한관리"><span class="metricicon orange">임박</span></button><button class="metric" data-page="재고현황"><span class="metricicon">재고</span></button></div><div class="storage-state" data-state="해동">해동</div><div class="expiry-alert-summary"><span class="expiry-soon">임박</span><span class="expiry-late">만료</span></div><div class="ux-expiring">임박</div><div class="notice-dot"></div><div class="bulk-duplicate">중복</div>';document.querySelector('#main').append(node);try{const st=q=>getComputedStyle(node.querySelector(q));const [a,b]=[st('[data-page="소비기한관리"]'),st('[data-page="재고현황"]')];return {dashboard:a.borderTopColor===b.borderTopColor,icons:st('.metricicon.orange').backgroundColor===st('[data-page="재고현황"] .metricicon').backgroundColor,thaw:st('.storage-state').color==='rgb(68, 92, 118)',soon:st('.expiry-soon').backgroundColor===(innerWidth<=760?'rgb(231, 237, 243)':'rgb(255, 218, 36)')&&st('.expiry-soon').color===(innerWidth<=760?'rgb(52, 67, 87)':'rgb(49, 36, 4)'),late:st('.expiry-late').backgroundColor==='rgb(207, 32, 72)'&&st('.expiry-late').color==='rgb(255, 255, 255)',mobile:innerWidth>760||st('.ux-expiring').backgroundColor==='rgb(237, 241, 245)',notice:st('.notice-dot').backgroundColor===getComputedStyle(document.body).getPropertyValue('--blue').trim().replace(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i,(_,r,g,b)=>'rgb('+[r,g,b].map(x=>parseInt(x,16)).join(', ')+')'),duplicates:st('.bulk-duplicate').color==='rgb(68, 92, 118)'}}finally{node.remove()}}""")
         assert all(amber_check.values()),amber_check
         attention=app.evaluate("""()=>{const metric=document.querySelector('.ws-dash-metrics button[data-page="소비기한관리"]'),old=metric.getAttribute('data-erp-attention');metric.setAttribute('data-erp-attention','1');try{return [getComputedStyle(metric).borderTopColor,getComputedStyle(metric.querySelector('.metricicon')).backgroundColor]}finally{if(old===null)metric.removeAttribute('data-erp-attention');else metric.setAttribute('data-erp-attention',old)}}""")
-        assert attention==(["rgb(183, 194, 207)","rgb(231, 237, 243)"] if mobile else ["rgb(255, 218, 36)","rgb(255, 218, 36)"]),attention
+        assert attention==["rgb(203, 213, 225)","rgb(238, 242, 247)"],attention
         assert app.evaluate("""()=>{const states=[['냉동','frozen'],['냉장','chilled'],['해동','thawed']];return states.every(([name,role])=>stateCell('출발상태',name).includes(role)&&stateCell('도착상태',name).includes(role))&&stateCell('상태','완료').includes('data-erp-tone="ok"')&&stateCell('검수결과','부적합').includes('data-erp-tone="error"')&&stateCell('품목명','완료')==='완료'}""")
         app.evaluate("go('입출고내역')")
         assert app.evaluate("""()=>getComputedStyle(document.querySelector("#main")).getPropertyValue("--erp-yellow").trim()""")=="#ffda24"
         peer_buttons=main.locator(".logistics-register-group button")
         expect(peer_buttons).to_have_count(3)
         for peer in peer_buttons.all():
-            expect(peer).to_have_css("background-color","rgb(8, 109, 240)")
+            expect(peer).to_have_css("background-color","rgb(20, 91, 199)")
             expect(peer).to_have_css("color","rgb(255, 255, 255)")
-        expect(main.locator("#csv")).to_have_css("background-color","rgb(0, 125, 70)")
+        expect(main.locator("#csv")).to_have_css("background-color","rgb(255, 255, 255)")
+        style_contract=app.evaluate("""()=>{const pick=q=>{const s=getComputedStyle(document.querySelector(q));return [s.backgroundColor,s.color,s.borderTopColor,s.borderRadius,s.minHeight]};return {secondary:[pick('#filterbtn'),pick('#reset'),pick('#csv')],primary:[...document.querySelectorAll('.logistics-register-group button')].map(e=>{const s=getComputedStyle(e);return [s.borderRadius,s.minHeight,s.color]})}}""")
+        assert all(x==style_contract["secondary"][0] for x in style_contract["secondary"]),style_contract
+        assert all(x==["7px","44px" if mobile else "38px","rgb(255, 255, 255)"] for x in style_contract["primary"]),style_contract
         app.evaluate("go('매입관리')")
         expect(main.locator('[data-new="매입관리"]')).to_have_count(0)
         assert app.evaluate("viewValue({상태:'미정산'},'상태','미지급금')==='미정산 · 별도 자료'")
@@ -517,10 +525,10 @@ def run(browser, label, width, height, mobile):
         saved_before=page.evaluate("JSON.stringify(window.testState)")
         app.evaluate("go('재고현황',{category:'원료육',warehouse:''})")
         expect(main.locator('.sky-stock-card')).to_have_count(0)
-        expect(frame.locator("body>header")).to_have_css("background-color","rgb(46, 46, 46)")
+        expect(frame.locator("body>header")).to_have_css("background-color","rgb(38, 51, 69)")
         expect(frame.locator("#brandHome")).to_have_css("color","rgb(255, 255, 255)")
-        expect(main.locator("#filterbtn")).to_have_css("background-color","rgb(74, 74, 74)")
-        expect(main.locator("#csv")).to_have_css("background-color","rgb(0, 125, 70)")
+        expect(main.locator("#filterbtn")).to_have_css("background-color","rgb(255, 255, 255)")
+        expect(main.locator("#csv")).to_have_css("background-color","rgb(255, 255, 255)")
         expect(main.locator(".stock-color-mix")).to_have_attribute("aria-label","보관상태별 중량: 냉동 4 kg, 해동 4 kg")
         expect(main.locator(".stock-color-mix>i")).to_have_count(2)
         expect(main.locator(".stock-color-mix i[data-stock-color=frozen]")).to_have_css("background-color","rgb(22, 140, 250)")
@@ -536,11 +544,11 @@ def run(browser, label, width, height, mobile):
             expect(main.locator("table.raw-meat-fit")).to_have_count(0)
             expect(main.locator("#mobileStockList .stock-mobile-item")).to_have_count(2)
             expect(main.locator("#mobileStockList .diet-stock-total")).to_have_text("합계 8 kg")
-            expect(main.locator("#mobileStockList .diet-stock-total")).to_have_css("background-color","rgb(251, 233, 233)")
+            expect(main.locator("#mobileStockList .diet-stock-total")).to_have_css("background-color","rgb(238, 242, 247)")
         else:
             meat_table=main.locator("table.raw-meat-fit")
             expect(meat_table).to_be_visible()
-            expect(meat_table.locator("thead th").first).to_have_css("background-color","rgb(234, 235, 240)")
+            expect(meat_table.locator("thead th").first).to_have_css("background-color","rgb(238, 242, 247)")
             for key,label_text in [('하위분류','육류'),('품목명','품목명'),('수량','중량(kg)'),('업체명','거래처')]:
                 expect(meat_table.locator('th[data-sort="'+key+'"]')).to_have_text(label_text)
             measure_columns="()=>[...document.querySelectorAll('table.raw-meat-fit th')].map(e=>e.getBoundingClientRect().width)"
@@ -970,7 +978,7 @@ def run(browser, label, width, height, mobile):
             frame.locator('#hamb').click()
             menu=frame.locator('#erpMobileCardMenu')
             expect(menu).to_be_visible()
-            expect(menu.locator(".erp-card-menu-head")).to_have_css("background-color","rgb(46, 46, 46)")
+            expect(menu.locator(".erp-card-menu-head")).to_have_css("background-color","rgb(38, 51, 69)")
             assert menu.locator('.erp-mobile-card strong').all_text_contents()==["대시보드","재고","입출고 입력","입출고 내역","품목","거래처","설정"]
             menu.get_by_role("button",name=re.compile("입출고 내역")).click()
             expect(menu).not_to_be_visible()
