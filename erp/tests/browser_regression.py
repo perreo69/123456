@@ -117,6 +117,40 @@ def bulk_registration(page, app, frame, main, width):
     finally:
         page.evaluate("(initial)=>{testState=initial;testReject=false}",initial)
 
+def outbound_expiry(page, app, frame, main):
+    """An expired LOT is not shippable even by single-row entry; a same-day LOT is."""
+    start=page.evaluate("()=>structuredClone(testState)")
+    app.evaluate("""()=>{const day=today(),past=shiftDay(day,-1),old=shiftDay(day,-2);
+    data['입고입력']=[...rows('입고입력'),...['과거','당일'].map((label,i)=>({'품목명':'기한검증'+label,'날짜':old,'LOT':'EXP-'+i,'분류':'원료육','하위분류':'우육','업체명':'검증업체','보관상태':'냉동','창고':'냉동고','단위':'kg','수량':5,'소비기한':i?day:past,_seq:i+1}))];if(!persist())throw Error('expiry fixture failed');go('입출고내역')}""")
+    try:
+        baseline=page.evaluate("JSON.stringify(testState)")
+        for label,allowed in [('과거',False),('당일',True)]:
+            main.locator('[data-new="출고입력"]').click()
+            frame.locator('#coreStockQuery').fill('기한검증'+label)
+            choice=frame.locator('.qe-choice')
+            expect(choice).to_have_count(1)
+            choice.click()
+            frame.locator('#fields [name="수량"]').fill('2')
+            frame.locator('#editorform button[type=submit]').click()
+            if not allowed:
+                expect(frame.locator('#editor')).to_be_visible()
+                expect(frame.locator('#toast')).to_contain_text('소비기한이 경과한 LOT')
+                assert page.evaluate("JSON.stringify(testState)")==baseline
+                def discard(d):
+                    assert d.type=='confirm' and '저장하지 않고' in d.message
+                    d.accept()
+                page.on('dialog',discard)
+                try:frame.locator('#closeEditor').click()
+                finally:page.remove_listener('dialog',discard)
+            else:
+                expect(frame.locator('#editor')).not_to_be_visible()
+                assert page.evaluate("""()=>testState['출고입력'].filter(r=>r.LOT==='EXP-1'&&Number(r['수량'])===2).length""")==1
+        outcomes=app.evaluate("""()=>{const item=inventory().find(r=>r.LOT==='EXP-0'),before=JSON.stringify(data),r={...item,'날짜':today(),'구분':'생산 투입','수량':1,'소비기한':''};const accepted=saveEvent('출고입력',r);return {blocked:!accepted,unchanged:JSON.stringify(data)===before}}""")
+        assert all(outcomes.values()),outcomes
+        print('Expired single outbound and production input blocked, expiry-day outbound passed',flush=True)
+    finally:
+        page.evaluate("(start)=>{testState=start}",start)
+
 def run(browser, label, width, height, mobile):
     context = browser.new_context(viewport={"width":width,"height":height}, is_mobile=mobile, has_touch=mobile, device_scale_factor=1)
     page = context.new_page()
@@ -194,6 +228,13 @@ def run(browser, label, width, height, mobile):
         for style_id in ("erp-mobile-popup-fixed","erp-mobile-sort-ui","erp-mobile-edit-unified"):
             css=re.search(r'<style id="'+style_id+r'">(.*?)</style>',shell_source,re.S)
             assert css,style_id
+            app.add_style_tag(content=css.group(1))
+        outbound_expiry(page, app, frame, main)
+        page.reload(wait_until="domcontentloaded")
+        expect(main.locator("h1")).to_be_visible()
+        app=page.frames[1]
+        for style_id in ("erp-mobile-popup-fixed","erp-mobile-sort-ui","erp-mobile-edit-unified"):
+            css=re.search(r'<style id="'+style_id+r'">(.*?)</style>',shell_source,re.S)
             app.add_style_tag(content=css.group(1))
         bulk_registration(page, app, frame, main, width)
         page.reload(wait_until="domcontentloaded")
