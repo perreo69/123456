@@ -132,7 +132,7 @@
         l = '품목 ' + nf(n.itemN + n.fpAll) + '개'; r = '원료육 ' + nf(n.itemN) + ' · 완제품·부재료·부자재 ' + nf(n.fpAll);
       }
     } else if (v === 'settings') {
-      l = '미르스타푸드 ERP v4.0.2'; r = '화면 · 열 · 계정 설정';
+      l = '미르스타푸드 ERP v4.0.3'; r = '화면 · 열 · 계정 설정';
     } else if (v === 'excel') {
       l = '엑셀 일괄 입고 · 내보내기'; r = '양식에 맞춰 한 번에';
     } else {

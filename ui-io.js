@@ -673,46 +673,20 @@
     });
   }
 
-  /* ============================== 입력 화면 ============================== */
-  A.VIEWS.input = function (q) {
-    var h = '<div class="toolbar">' +
-      '<button class="btn sm primary" type="button" data-act="io" data-v="in">＋ 입고</button>' +
-      '<button class="btn sm" type="button" data-act="io" data-v="thaw">＋ 해동 · 이동</button>' +
-      '<button class="btn sm" type="button" data-act="io" data-v="out">＋ 출고</button>' +
-      '<div class="spacer"></div><button class="btn sm ghost" type="button" data-go="excel" data-arg="import">엑셀 일괄입고</button></div>';
-    h += '<div class="card"><div class="card-h"><h2>최근 입력</h2></div>' +
-      '<div class="card-b flush" style="padding:4px 16px 8px">' + A.VIEWS._feed(20) + '</div></div>';
-    return h;
-  };
-  A.VIEWS._feed = function (n) {
-    var feed = [];
-    S.ST.logs.forEach(function (e) {
-      feed.push({ d: e.d, at: e.at || '', t: e.t === 'in' ? '입고' : (e.t === 'thaw' ? '해동' : (e.t === 're' ? '재냉동' : '출고')),
-        n: e.n, q: e.k, unit: 'kg', who: e.worker, note: A.cleanNote(e.note) });
-    });
-    S.FP.fpLogs.forEach(function (g) {
-      if (g.undone) return;
-      feed.push({ d: g.d, at: g.at || '', t: A.parsePr(g.note) ? '생산' : (g.t === 'IN' ? '입고' : '출고'), n: g.n, q: g.q, unit: g.unit, who: g.worker, note: A.cleanNote(g.note) });
-    });
-    feed.sort(function (a, b) { return (b.d + b.at) > (a.d + a.at) ? 1 : -1; });
-    if (!feed.length) return '<div class="empty"><b>아직 입력이 없습니다</b>입고부터 시작해 보세요.</div>';
-    var h = '';
-    feed.slice(0, n).forEach(function (f) {
-      h += '<div class="lf"><span class="lf-d">' + A.dShort(f.d) + '</span>' +
-        '<span class="badge ' + (f.t === '입고' ? 'blue' : f.t === '생산' ? 'purple' : f.t === '해동' ? 'orange' : 'green') + '">' + f.t + '</span>' +
-        '<span class="lf-t">' + esc(f.n) + (f.note ? ' <span class="muted" style="font-size:11px">' + esc(f.note.slice(0, 22)) + '</span>' : '') + '</span>' +
-        '<span class="lf-a">' + qty(f.q, f.unit) + '</span></div>';
-    });
-    return '<div class="live-feed">' + h + '</div>';
-  };
+  /* ============================== 입력 화면 (제거) ==============================
+     v4.0.3 — `+ 출고` 를 누르면 열리던 옛 「입출고 입력」 화면(A.VIEWS.input)은 지웠다.
+     그 화면은 제목만 `출고` 이고 내용은 입고·해동·출고 3동작 + 최근 입력의 중복이었고,
+     하단 4탭이 하나도 켜지지 않는 "유령 페이지"였다. 이제 입고·해동·출고 모두
+     **보던 화면 위에 시트만** 열린다(오늘 현황 · PC 헤더 · 입출고 · 상단 `+` 동일).
+     최근 입력은 「입출고」 화면이 이미 보여 준다. */
   A.act('go', function (v) { A.go(v); });
   A.act('io', function (v) {
     if (v === 'in') openInSheet();
     else if (v === 'thaw') openThawSheet();
-    else if (v === 'out') openOutSheet();
+    else if (v === 'out') outSheet(null, null);   /* 화면 이동 없음 — 예전엔 A.go('input','out') 이었다 */
   });
   A.ACTS['io:in'] = function () { openInSheet(); };
-  A.ACTS['io:out'] = function () { openOutSheet(); };
+  A.ACTS['io:out'] = function () { outSheet(null, null); };
 
   /* ------------------------------ ① 입고 ------------------------------ */
   var IND = null;
@@ -1016,8 +990,7 @@
   var OUTD = null;
   function openOutSheet(pre) {
     if (pre && pre.lotId) return outSheet('raw', pre.lotId);
-    A.go('input', 'out');
-    outSheet(null, null);
+    outSheet(null, null);   /* v4.0.3 — 화면 이동 없이 현재 화면 위에 출고 시트만 */
   }
   A.act('outPick', function () { outSheet(null, null); });
   A.act('outSheet', function (v) {

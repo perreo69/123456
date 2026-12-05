@@ -1342,6 +1342,9 @@ window.App = (function () {
   };
   function titleOf(view, q) {
     if (view === 'input') return INPUT_T[q || 'in'] || TITLES.input;
+    /* v4.0.3 — 소비기한 임박은 「재고」 묶음 탭이지만 제목은 자기 이름을 쓴다
+       (전에는 groupKeyOf('expiry') → GROUPS.stock.title = '재고' 로 떨어졌다) */
+    if (view === 'expiry') return TITLES.expiry;
     if (view === 'settle') return PAGE_TITLES['settle/' + (q === 'pay' ? 'pay' : (q === 'voucher' ? 'voucher' : 'recv'))];
     if (view === 'manage' && q === 'audit') return ['변경이력', '누가 무엇을 바꿨나'];
     if (view === 'manage' && q !== 'audit') return PAGE_TITLES['manage/' + (q === 'partners' ? 'partners' : 'items')];

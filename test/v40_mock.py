@@ -328,9 +328,13 @@ def m_e(b):
     chk(seg and ('gradient' in seg['onBg'] or 'rgb(255, 255, 255)' in seg['onBg']), '활성 알약 흰색', seg and seg['onBg'])
     chk(over(p) == 0, '390 넘침 0', over(p))
 
-    # 폰 헤더 + (빠른 입고/출고)
+    # 폰 헤더 + (빠른 입력) — v4.0.3 부터 오늘 현황에서는 화면 안 버튼과 겹치므로 숨긴다
+    chk(p.evaluate("() => { var b = document.getElementById('btnQuick'); return !!b && getComputedStyle(b).display === 'none'; }"),
+        '폰 오늘 현황 — 헤더 + 숨김')
+    p.evaluate("() => App.go('stock', 'raw')")
+    p.wait_for_timeout(700)
     chk(p.evaluate("() => { var b = document.getElementById('btnQuick'); return !!b && getComputedStyle(b).display !== 'none'; }"),
-        '폰 헤더 + 버튼 있음')
+        '폰 재고 — 헤더 + 버튼 있음')
     p.click('#btnQuick')
     p.wait_for_timeout(400)
     pop = p.evaluate("() => document.getElementById('popHost').innerText.replace(/\\s+/g, ' ')")

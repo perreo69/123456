@@ -775,27 +775,18 @@
   };
 
   /* ==========================================================================
-     ④ 품목·거래처 — 상단 서브탭 (품목 · 거래처 · 설정 · 변경이력)
+     ④ 품목·거래처 — 상단 서브탭 없음 (v4.0.3)
+     --------------------------------------------------------------------------
+     전에는 화면 안에 「품목 / 거래처 / 설정 / 변경이력」 4탭을 한 번 더 그렸다.
+     같은 네 곳이 왼쪽 사이드바(PC)와 ≡ 메뉴(폰)에 이미 있어 중복이었다.
+     이제 화면은 표 하나만 그린다. 이동은 사이드바·≡ 메뉴·하단 탭이 한다.
      ========================================================================== */
   var baseManage = A.VIEWS.manage, baseSettings = A.VIEWS.settings;
-  function subtabs(active) {
-    var tabs = [
-      ['items', '품목', 'manage', 'items'],
-      ['partners', '거래처', 'manage', 'partners'],
-      ['settings', '설정', 'settings', ''],
-      ['audit', '변경이력', 'manage', 'audit']
-    ];
-    return '<div class="subtabs">' + tabs.map(function (t) {
-      return '<button class="stab' + (active === t[0] ? ' on' : '') + '" type="button" data-go="' + t[2] + '"' +
-        (t[3] ? ' data-arg="' + t[3] + '"' : '') + '>' + t[1] + '</button>';
-    }).join('') + '<span class="stitle">' + esc(S.user.email || '') + '</span></div>';
-  }
   A.VIEWS.manage = function (q) {
-    var tab = (q === 'partners' || q === 'audit') ? q : 'items';
-    return subtabs(tab) + ((baseManage && baseManage(q)) || '');
+    return (baseManage && baseManage(q)) || '';
   };
-  A.VIEWS.settings = function () {
-    return subtabs('settings') + ((baseSettings && baseSettings()) || '');
+  A.VIEWS.settings = function (q) {
+    return (baseSettings && baseSettings(q)) || '';
   };
 
   /* ==========================================================================
@@ -1043,50 +1034,67 @@
   }
 
   /* ==========================================================================
-     메뉴 — v3.4 한 벌. ≡ 시트와 아래 「더보기」가 같은 목록을 쓴다 (v3.3.1 잔재 없음)
+     메뉴 — v4.0.3. 「≡」 시트와 아래 「더보기」 탭이 **역할을 나눈다**
+     · ≡ 시트   = 업무 화면 이동 (오늘 현황 · 재고 · 입출고 · 품목 · 거래처)
+     · 더보기 = 계정 · 도구 · 설정 (설정 · 변경이력 · 엑셀 · 새로고침 · 로그아웃)
+     전에는 두 곳이 글자·아이콘까지 같은 목록을 두 번 보여 줬다 (전수 점검 중복 1번).
      ========================================================================== */
-  var MENU = [
+  var VER = 'v4.0.3';
+  var NAV = [
     ['dash', '', '오늘 현황', '전체 창고 요약 · 오늘 입출고', 'grid'],
     ['stock', 'raw', '재고', '품목 · 로트 · 선입선출', 'box'],
     ['history', '', '입출고', '입고 · 해동·이동 · 출고 내역', 'io'],
     ['manage', 'items', '품목', '품목 등록 · 수정 · 사용/미사용', 'tag'],
-    ['manage', 'partners', '거래처', '거래처 등록 · 수정 · 사용/미사용', 'make'],
-    ['manage', 'audit', '변경이력', '누가 무엇을 바꿨나', 'trace'],
-    ['settings', '', '설정', '메뉴 · 화면 · 열 · 계정', 'gear']
+    ['manage', 'partners', '거래처', '거래처 등록 · 수정 · 사용/미사용', 'make']
   ];
-  function menuRows(cls) {
-    return MENU.map(function (m) {
-      return '<button class="' + (cls || 'menurow') + '" type="button" data-act="menuGo" data-v="' + m[0] + '" data-arg="' + (m[1] || '') + '">' +
-        '<span class="ic">' + ic(m[4]) + '</span>' +
+  function rowOf(m, cls) {
+    return '<button class="' + (cls || 'menurow') + '" type="button" data-act="menuGo" data-v="' + m[0] + '" data-arg="' + (m[1] || '') + '">' +
+      '<span class="ic">' + ic(m[4]) + '</span>' +
+      '<span class="tx"><b>' + m[2] + '</b><span>' + m[3] + '</span></span>' +
+      '<span class="go">›</span></button>';
+  }
+  function navRows(cls) {
+    return NAV.map(function (m) { return rowOf(m, cls); }).join('');
+  }
+  /* 더보기 탭의 도구 줄 — 화면 이동은 menuGo, 동작은 기존 act 그대로 */
+  var TOOLS = [
+    ['settings', '', '설정', '화면 · 열 · 계정', 'gear'],
+    ['manage', 'audit', '변경이력', '누가 무엇을 바꿨나', 'trace'],
+    ['excel', 'import', '엑셀', '일괄 입고 · 내보내기', 'xls']
+  ];
+  function toolRows(cls) {
+    var c = cls || 'menurow';
+    return TOOLS.map(function (m) {
+      return '<button class="' + c + '" type="button" data-act="menuGo" data-v="' + m[0] + '" data-arg="' + (m[1] || '') + '">' +
+        '<span class="ic ' + (m[4] === 'xls' ? 'nv' : '') + '">' + ic(m[4]) + '</span>' +
         '<span class="tx"><b>' + m[2] + '</b><span>' + m[3] + '</span></span>' +
         '<span class="go">›</span></button>';
-    }).join('');
-  }
-  function toolRows(cls) {
-    return '<button class="' + (cls || 'menurow') + '" type="button" data-act="goExcel"><span class="ic nv">' + ic('xls') + '</span>' +
-      '<span class="tx"><b>엑셀</b><span>일괄 입고 · 내보내기</span></span><span class="go">›</span></button>' +
-      '<button class="' + (cls || 'menurow') + '" type="button" data-act="reload"><span class="ic nv">' + ic('refresh') + '</span>' +
-      '<span class="tx"><b>서버에서 다시 불러오기</b></span><span class="go">›</span></button>' +
-      '<button class="' + (cls || 'menurow') + '" type="button" data-act="logout"><span class="ic nv">' + ic('out') + '</span>' +
+    }).join('') +
+      '<button class="' + c + '" type="button" data-act="reload"><span class="ic nv">' + ic('refresh') + '</span>' +
+      '<span class="tx"><b>서버에서 다시 불러오기</b><span>DB에서 최신으로</span></span><span class="go">›</span></button>' +
+      '<button class="' + c + '" type="button" data-act="logout"><span class="ic nv">' + ic('out') + '</span>' +
       '<span class="tx"><b>로그아웃</b></span><span class="go">›</span></button>';
   }
   A.act('menuGo', function (v, el) {
     popClose();
     A.go(v, (el && el.getAttribute('data-arg')) || '');
   });
-  /* 아래 「더보기」 탭 화면 */
+  /* 아래 「더보기」 탭 화면 — 계정 · 도구 · 설정 (≡ 메뉴와 겹치지 않는다) */
   A.VIEWS.more = function () {
-    return '<div class="menupage"><div class="menut">메뉴</div>' + menuRows() +
-      '<div class="menut">도구</div>' + toolRows() +
-      '<p class="menufoot">미르스타푸드 ERP v4.0.2 · ' + esc(S.user.name || '') + ' · ' + esc(S.user.email || '') + '</p></div>';
+    var u = S.user || {}, nm = u.name || '사용자';
+    return '<div class="menupage">' +
+      '<div class="mp-who"><span class="mp-av">' + esc(String(nm).slice(0, 1)) + '</span>' +
+      '<span class="mp-tx"><b>' + esc(nm) + '</b><em>' + esc(u.email || '') + '</em></span></div>' +
+      '<div class="menut">도구 · 설정</div><div class="menulist">' + toolRows() + '</div>' +
+      '<p class="menufoot">미르스타푸드 ERP ' + VER + '</p></div>';
   };
 
-  /* ≡ 햄버거 — 같은 목록을 시트로 */
+  /* ≡ 햄버거 — 업무 화면 이동만 (도구·설정은 더보기 탭) */
   function moreSheet() {
-    var body = '<div class="menulist">' + menuRows() + '</div>' +
-      '<div class="menut">도구</div><div class="menulist">' + toolRows() + '</div>';
+    var body = '<div class="menulist">' + navRows() + '</div>' +
+      '<p class="menufoot" style="margin:12px 2px 0">도구 · 설정은 아래 「더보기」 탭에 있습니다.</p>';
     A.openSheet({
-      title: '메뉴', sub: 'v4.0.2 · 7개 화면', body: body,
+      title: '메뉴', sub: VER + ' · 화면 이동', body: body,
       footer: '<button class="btn ghost" data-x="cancel">닫기</button>',
       mount: function (box, sh) {
         box.querySelector('[data-x="cancel"]').onclick = sh.close;

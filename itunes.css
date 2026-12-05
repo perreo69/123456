@@ -617,7 +617,10 @@ body{background:#FBFBFC;color:var(--it-ink);-webkit-font-smoothing:antialiased}
   .io-btn.primary .i-ic{color:#fff}
   .btn.sm,.fbtn,.chip{border-color:#CFD2D8;background:linear-gradient(180deg,#FFFFFF,#F5F6F8);color:#1D1D1F}
   .fbtn.on,.chip.on,.chip.soft.on{background:#EAF3FF;border-color:#A8CCF7;color:var(--it-blue-d);font-weight:700}
-  .btn.primary{background:linear-gradient(180deg,#4DA3FF,#007AFF 55%,#0068D6);border-color:#0066D6}
+  /* v4.0.3 — 파란 버튼 위 글씨는 어떤 조합(.btn.sm.primary 포함)이든 항상 흰색.
+     바로 위 .btn.sm 규칙의 color:#1D1D1F 를 같은 특이도로 뒤에서 덮는다. */
+  .btn.primary,.btn.sm.primary,.btn.primary.ghost{background:linear-gradient(180deg,#4DA3FF,#007AFF 55%,#0068D6);border-color:#0066D6;color:#fff}
+  .btn.primary svg,.btn.primary .i-ic,.btn.sm.primary svg,.btn.sm.primary .i-ic{color:#fff;stroke:currentColor}
   .badge{border-radius:4px}
 
   /* ---------- 목록 헤어라인 ---------- */
@@ -721,3 +724,13 @@ body{background:#FBFBFC;color:var(--it-ink);-webkit-font-smoothing:antialiased}
   .sheet-toast.err .t-in{border-left-color:#F87171}
   .sheet-toast.warn .t-in{border-left-color:#FBBF24}
 }
+
+/* ============================================================================
+   v4.0.3 (2026-12-06) — 파란 버튼 글씨색 최종 안전망
+   ----------------------------------------------------------------------------
+   PC·폰 어느 블록에서 `.btn.sm` 의 어두운 글자색이 나중에 와도,
+   파란(`.primary`) 버튼 위 글씨는 항상 흰색이다. (전수 점검 결함 1번)
+   ========================================================================== */
+.btn.primary,.btn.sm.primary,.btn.primary.ghost{color:#fff}
+.btn.primary:hover,.btn.sm.primary:hover{color:#fff}
+.btn.primary svg,.btn.primary .i-ic,.btn.sm.primary svg,.btn.sm.primary .i-ic{color:#fff;stroke:currentColor}
