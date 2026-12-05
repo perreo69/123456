@@ -201,6 +201,25 @@ def run(browser, label, width, height, mobile):
         assert result["moved"] and result["sold"] and not result["bad"], result
         assert sorted(x[1] for x in result["afterMove"])==[4,6] and result["after"]==8, result
         assert result["edit"] and result["seq"] and result["registered"],result
+        # Paired frozen and thawed LOTs must be filtered by movement type.
+        app.evaluate("openEditor('이동입력')")
+        query=frame.locator("#coreStockQuery")
+        search_choices=frame.locator(".qe-choice")
+        query.fill("자동검증꽃갈비")
+        expect(search_choices).to_have_count(1)
+        expect(search_choices.first).to_contain_text("냉동")
+        search_choices.first.click()
+        kind=frame.locator('#editorform [name="구분"]')
+        kind.select_option(label="재냉동")
+        expect(frame.locator(".qe-selected")).to_contain_text("재고를 다시 선택")
+        query.fill("자동검증꽃갈비")
+        expect(search_choices).to_have_count(1)
+        expect(search_choices.first).to_contain_text("해동")
+        assert app.evaluate("""()=>[...$('coreStockPick').options].filter(x=>x.value).every(x=>x.textContent.includes(' · 해동 · '))""")
+        search_choices.first.click()
+        kind.select_option(label="냉장보관")
+        expect(frame.locator(".qe-selected")).to_contain_text("해동")
+        close_editor()
         safety=app.evaluate("""()=>{const r=rows('입고입력')[0],snapshot=JSON.stringify(data),old=structuredClone(data);try{r['소비기한']='2027-01-01';const after=JSON.stringify(data);const conflict=saveEvent('입고입력',{...r,'소비기한':'2027-02-01'});const rejected=!conflict&&JSON.stringify(data)===after;const preview=dashboardStockPreview();return {rejected,preview:preview.includes('자동검증꽃갈비')&&preview.includes('8 kg')}}finally{data=old;if(JSON.stringify(data)!==snapshot)throw Error('fixture restore failed')}}""")
         assert all(safety.values()),safety
         storage=app.evaluate("""()=>{const old=data,before=JSON.stringify(data);try{data=structuredClone(data);const r={...rows('입고입력')[0],'품목명':'보관방법검증소스','분류':'부재료','하위분류':'소스','LOT':'STORAGE-1','수량':5,'날짜':'2026-11-23'};data['품목관리'].push({'품목명':r['품목명'],'분류':r['분류'],'하위분류':r['하위분류'],'단위':r['단위'],'보관조건':'실온'});const prepared=prepareReceiptStorage(r)==='',accepted=saveEvent('입고입력',r);const item=inventory().find(x=>x.LOT==='STORAGE-1');const condition=item?.['보관조건']==='실온'&&item?.['창고']===noStockLocation&&viewValue(item,'창고','재고현황')==='';const out={...item,'날짜':'2026-11-24','구분':'출고','거래유형':'비거래','수량':2};const sold=saveEvent('출고입력',out);const move={...item,'날짜':'2026-11-24','구분':'기타 이동','출발상태':noStockLocation,'도착상태':'냉장','출발창고':noStockLocation,'도착창고':'냉장고','수량':1};const rejected=!saveEvent('이동입력',move);const left=inventory().find(x=>x.LOT==='STORAGE-1');return {prepared,accepted,condition,sold,rejected,preserved:left?.['수량']===3&&left?.['보관조건']==='실온',columns:cfg['품목관리'].includes('보관조건')&&columnLabel('보관조건')==='보관방법'}}finally{data=old;if(JSON.stringify(data)!==before)throw Error('fixture restore failed')}}""")
