@@ -162,6 +162,7 @@ def make_server(state):
                 # No external push or device enrollment in disposable test sessions.
                 source=re.sub(r'<script[^>]*src=["\']\./push-client\.js[^"\']*["\'][^>]*></script>',"",source)
                 return self.respond(200,source,"text/html")
+            if path=="/erp/mirstar-brand-20261205.png":return self.respond(200,(ROOT/path.lstrip("/")).read_bytes(),"image/png")
             if path=="/erp-next/operating.html":return self.respond(200,(ROOT/path.lstrip("/")).read_text(),"text/html")
             if re.fullmatch(r"/erp/[a-zA-Z0-9_-]+\.js",path) and path!="/erp/push-client.js":
                 f=ROOT/path.lstrip("/")
@@ -182,6 +183,7 @@ async def run(browser):
         if reload:await pg.reload(wait_until="domcontentloaded")
         else:await pg.goto(origin+"/erp/",wait_until="domcontentloaded")
         if not reload:
+            await pg.wait_for_function('document.querySelector("#gate .next-login-brand img")?.naturalWidth === 512')
             await pg.locator("#uid").fill(f"erp-test-{i+1:02}")
             await pg.locator("#pw").fill(state.passwords[f"erp-test-{i+1:02}"])
             await pg.locator("#submit").click()

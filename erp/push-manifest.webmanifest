@@ -10,9 +10,9 @@
   "gcm_sender_id": "103953800507",
   "icons": [
     {
-      "src": "push-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "mirstar-brand-20261205.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any"
     }
   ]

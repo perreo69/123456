@@ -26,6 +26,8 @@ def run(browser, label, width, height, mobile):
             req.fulfill(status=200, content_type="text/html; charset=utf-8", body=HOST)
         elif url == ORIGIN + "/erp-next/operating.html":
             req.fulfill(status=200, content_type="text/html; charset=utf-8", body=SOURCE)
+        elif url == ORIGIN + "/erp/mirstar-brand-20261205.png":
+            req.fulfill(path=str(ROOT / "erp/mirstar-brand-20261205.png"), content_type="image/png")
         else:
             req.abort()
     context.route("**/*", route)
@@ -34,6 +36,9 @@ def run(browser, label, width, height, mobile):
         frame = page.frame_locator("iframe")
         main = frame.locator("#main")
         expect(main.locator("h1")).to_be_visible(timeout=10000)
+        logo = frame.locator("#brandHome img.logo")
+        expect(logo).to_be_visible()
+        expect(logo).to_have_js_property("naturalWidth", 512)
         app = page.frames[1]
         dimensions = app.evaluate("()=>({width:innerWidth,mobile:matchMedia('(max-width:760px)').matches})")
         print(label+": viewport "+str(dimensions),flush=True)
