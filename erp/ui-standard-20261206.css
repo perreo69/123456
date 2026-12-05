@@ -1,0 +1,164 @@
+/* MirStar visual contract. Roles, not individual screens, choose the color.
+   No layout containers, events, data or keyboard behaviors are changed here. */
+@media screen {
+:root{
+ --mr-canvas:#f3f6fa;
+ --mr-surface:#fff;
+ --mr-subtle:#eef2f7;
+ --mr-border:#cbd5e1;
+ --mr-control-border:#b6c3d3;
+ --mr-ink:#1f2937;
+ --mr-muted:#506075;
+ --mr-mast:#263345;
+ --mr-primary:#145bc7;
+ --mr-primary-hover:#104aab;
+ --mr-selected:#eaf2ff;
+ --mr-selected-border:#a7bfe7;
+ --mr-disabled:#edf1f6;
+ --mr-disabled-ink:#5b687c;
+ --mr-danger:#a52b35;
+ --mr-danger-soft:#fae9eb;
+ --mr-radius:7px;
+ --mr-control:38px;
+ --mr-button-size:14px;
+ --mr-small-control:32px;
+ --mr-top-action:40px;
+ --sb-charcoal:var(--mr-mast);--sb-search:var(--mr-primary);
+ --sb-pane:var(--mr-canvas);--sb-table:var(--mr-subtle);
+ --sb-rule:var(--mr-border);--sb-stripe:#f8fafd;--sb-total:var(--mr-subtle);
+ --ws-white:var(--mr-surface);--ws-ink:var(--mr-ink);--ws-muted:var(--mr-muted);
+ --erp-action:var(--mr-primary);--erp-action-hover:var(--mr-primary-hover);
+ --erp-action-ink:var(--mr-primary);--erp-selection:var(--mr-selected);--erp-export:var(--mr-primary);
+}
+@media(max-width:760px){
+ :root{--mr-control:44px;--mr-button-size:14px;--mr-small-control:44px;--mr-top-action:44px}
+}
+html body{background:var(--mr-canvas)!important;color:var(--mr-ink)}
+html body>header,html body #erpMobileCardMenu .erp-card-menu-head{
+ background-color:var(--mr-mast)!important;color:#fff!important;border-color:var(--mr-mast)!important
+}
+html body #erpMobileCardMenu .erp-card-menu-head>div{border-bottom-color:#ffffff29}
+html body :is(#sidebar,#erpBottomNav,#erpMobileCardMenu){background-color:var(--mr-surface)!important;border-color:var(--mr-border)!important}
+html body :is(#main,#editor,dialog,.filterpanel,#gate) :is(h1,h2,h3,.dialoghead strong,.filtertitle,.erp-page-identity h1,.receipt-field-heading,.panelhead strong){
+ color:var(--mr-ink)!important;
+}
+html body :is(#main,#editor,dialog,#gate) :is(.erp-page-identity small,.field>label,.stock-mobile-meta,.qe-selected,.note,.work-muted,.erp-record-meta,.stock-mobile-bottom small){
+ color:var(--mr-muted)!important;
+}
+html body #main :is(.panel,.quick,.metric,.erp-query-panel,.stock-mobile-item,.mobile-record,.catrow,.categorygroup,.tx-filter-band,.stockmetric){
+ border-color:var(--mr-border)!important;
+}
+html body #main :is(.panel,.quick,.metric,.stock-mobile-item,.mobile-record,.categorygroup,.catrow,.stockmetric),
+html body :is(dialog:not(.tx-page),.filterpanel),
+html body #editor.tx-page[open] .dialogbody{
+ background:var(--mr-surface)!important;border-color:var(--mr-border)!important;
+}
+html body #main :is(.erp-query-panel,.tx-filter-band,.panelhead,.cathead,.erp-data-table th,.diet-stock-total,.stock-inline-total),
+html body #editor.tx-page #txEntryControls,html body :is(dialog,.filterpanel) .dialoghead{
+ background:var(--mr-subtle)!important;color:var(--mr-ink)!important;border-color:var(--mr-border)!important;
+}
+html body :is(dialog,.filterpanel) :is(.dialogactions,.filteractions){border-color:var(--mr-border)!important}
+html body #main .erp-data-table tbody tr:nth-child(even) td{background:var(--sb-stripe)}
+html body #main .erp-data-table tbody tr:hover td:not(.emptycell){background:var(--mr-selected)}
+html body #main :is(.searchbox,select,input:not([type=checkbox],[type=radio],[type=hidden],[type=file])),
+html body :is(#editor,dialog,.filterpanel,#gate) :is(select,textarea,input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=button],[type=submit])),
+html body #main .stock-scope-bar label select{
+ background-color:var(--mr-surface)!important;border-color:var(--mr-control-border)!important;
+ color:var(--mr-ink)!important;border-radius:var(--mr-radius)!important;
+}
+html body #main :is(.erp-query-panel,.toolbar,.stock-scope-bar) :is(.searchbox,select,button),
+html body #main .toolbar .searchbox input{min-height:var(--mr-control)!important}
+html body :is(#main,#editor,dialog,.filterpanel) :is(input,textarea)::placeholder{color:var(--mr-muted)!important;opacity:1}
+html body :is(#main,#editor,dialog,.filterpanel,#gate) :is(button,input,select,summary):focus-visible{outline:2px solid var(--mr-primary)!important;outline-offset:2px}
+html body #main :is(.erp-page-actions,.toolbar,.erp-result-tools,.panelhead,.tx-kind-desktop,.range-quick,.catactions,.work-view-toggle,.period,.logistics-tabs,.stock-scope-bar) button,
+html body #main :is(.erp-more>summary,.quick-link,#dashPersonalEdit,#quickPersonalEdit,.stock-scope-bar button),
+html body :is(#editor,dialog:not(#editor)) :is(.dialogactions button,.dialogfoot button,.bulk-template button),
+html body :is(#txEntryControls,.filteractions) button,
+html body #editor.tx-page[open] #closeEditor{
+ min-height:var(--mr-control)!important;border-radius:var(--mr-radius)!important;
+ font-size:var(--mr-button-size)!important;font-weight:700!important;line-height:1.2!important;
+ box-shadow:none!important;
+}
+html body #main :is(.erp-actions-cell,.ux-lot-actions,.erp-more-menu) button{
+ min-height:var(--mr-small-control)!important;border-radius:var(--mr-radius)!important;
+ font-size:var(--mr-button-size)!important;line-height:1.2!important;box-shadow:none!important;
+}
+html body #main :is(.erp-page-actions,.toolbar,.erp-result-tools,.panelhead,.tx-kind-desktop,.range-quick,.catactions,.work-view-toggle,.period,.logistics-tabs,.stock-scope-bar) button,
+html body #main :is(.erp-more>summary,.quick-link,#dashPersonalEdit,#quickPersonalEdit),
+html body :is(#editor,dialog:not(#editor)) :is(.dialogactions button,.dialogfoot button,.bulk-template button),
+html body :is(#txEntryControls,.filteractions) button,
+html body #editor.tx-page[open] #closeEditor,
+html body #main .ux-lot-actions button{
+ background-color:var(--mr-surface)!important;color:var(--mr-ink)!important;border-color:var(--mr-control-border)!important;
+}
+html body #main .erp-more-menu{background:var(--mr-surface)!important;border-color:var(--mr-border)!important;border-radius:var(--mr-radius)!important}
+html body #main .erp-more-menu button{color:var(--mr-ink)!important;background:var(--mr-surface)!important}
+html body #main :is(.quick-link,.panelhead>button) .ico{color:currentColor}
+html body #main :is(.quick-link,.erp-more>summary,.erp-more-menu button,.erp-page-actions button,.toolbar button,.erp-result-tools button,.panelhead>button):hover,
+html body :is(#txEntryControls,.filteractions,.dialogactions) button:hover{background-color:var(--mr-subtle)!important}
+html body #main :is(.primary,.logistics-register):not(:disabled),
+html body :is(dialog,#filterpanel) .primary:not(:disabled):not([data-tx-mode]),
+html body #gate .panel #submit:not(:disabled){
+ background-color:var(--mr-primary)!important;color:#fff!important;border-color:var(--mr-primary)!important;
+}
+html body #main :is(.primary,.logistics-register):not(:disabled):hover,
+html body :is(dialog,#filterpanel) .primary:not(:disabled):not([data-tx-mode]):hover,
+html body #gate .panel #submit:not(:disabled):hover{
+ background-color:var(--mr-primary-hover)!important;border-color:var(--mr-primary-hover)!important
+}
+html body #main :is(.erp-query-panel #filterbtn,.erp-query-panel #reset,.erp-result-tools #csv,.erp-result-tools #uxHistoryColumns),
+html body #bulkEditor #bulkTemplate,
+html body #editor #txEntryControls button:not([data-tx-mode]){
+ background-color:var(--mr-surface)!important;color:var(--mr-ink)!important;border-color:var(--mr-control-border)!important;
+}
+html body #main :is(.erp-query-panel #filterbtn,.erp-query-panel #reset,.erp-result-tools #csv,.erp-result-tools #uxHistoryColumns):hover,
+html body #bulkEditor #bulkTemplate:hover,
+html body #editor #txEntryControls button:not([data-tx-mode]):hover{
+ background-color:var(--mr-subtle)!important
+}
+html body #main :is(.logistics-tabs,.tx-kind-desktop,.work-view-toggle) button:is([aria-current=page],[aria-pressed=true]),
+html body #main .range-quick button.active,
+html body #editor.tx-page #txEntryControls .tx-mode-buttons button[aria-pressed=true],
+html body #sidebar :is(.navtop.current,.navsub.active),
+html body #erpBottomNav button[aria-current=page],
+html body #erpMobileCardMenu .erp-mobile-card[aria-current=page]{
+ background-color:var(--mr-selected)!important;color:var(--mr-primary)!important;border-color:var(--mr-selected-border)!important;
+}
+html body #erpMobileCardMenu .erp-mobile-card{background:var(--mr-surface);color:var(--mr-ink);border-color:var(--mr-border);border-radius:var(--mr-radius)}
+html body #erpMobileCardMenu .erp-card-menu-close{background:#ffffff18;color:#fff;border:1px solid #ffffff38;border-radius:var(--mr-radius)}
+html body #erpMobileCardMenu .erp-card-icon{background:var(--mr-selected);color:var(--mr-primary);border-radius:var(--mr-radius)}
+html body #erpMobileCardMenu .erp-mobile-card[aria-current=page] small,
+html body #erpMobileCardMenu .erp-mobile-card small{color:var(--mr-muted)}
+html body #main .ws-dash-metrics button.metric{
+ border-top-color:var(--mr-border)!important;
+}
+html body #main .ws-dash-metrics button.metric .metricicon{
+ background-color:var(--mr-selected)!important;color:var(--mr-primary)!important;
+}
+html body #main .ws-dash-metrics button.metric[data-erp-attention] .metricicon{
+ background-color:var(--mr-subtle)!important;color:var(--mr-muted)!important;
+}
+html body #main :is(.stock-mobile-qty,.diet-stock-preview span){color:var(--mr-ink)!important}
+html body #main :is([data-cat-action="delete"],[data-cat-action="deleteSub"]),
+html body :is(dialog,#main) :is(button.danger,[data-delete],[data-physical-cancel]){
+ color:var(--mr-danger)!important;background-color:var(--mr-danger-soft)!important;border-color:#ddb5bb!important;
+}
+html body :is(#main,#editor,dialog,.filterpanel,#gate) button:disabled{
+ background-color:var(--mr-disabled)!important;border-color:var(--mr-border)!important;color:var(--mr-disabled-ink)!important;
+}
+/* A registration shortcut still opens a registration, wherever it is shown. */
+html body #main .quick-link:is([data-new],[data-thaw]):not(:disabled){
+ background-color:var(--mr-primary)!important;color:#fff!important;border-color:var(--mr-primary)!important;
+}
+html body #main .quick-link:is([data-new],[data-thaw]):not(:disabled):hover{
+ background-color:var(--mr-primary-hover)!important;border-color:var(--mr-primary-hover)!important;
+}
+html body #main .quick-link:is([data-new],[data-thaw]) .ico{color:inherit!important}
+html body #gate>.panel{background:var(--mr-surface)!important;border-color:var(--mr-border)!important}
+html body #gate .panel #submit{min-height:var(--mr-control)!important;border-radius:var(--mr-radius)!important}
+@media(max-width:760px){
+ html body #main .heading.logistics-transaction-heading .logistics-register-group button,
+ html body #editor.tx-page #txEntryControls .tx-mode-buttons button{padding-inline:4px!important}
+ html body #main .toolbar :is(#reset,#filterbtn){padding-inline:7px!important}
+}
+}

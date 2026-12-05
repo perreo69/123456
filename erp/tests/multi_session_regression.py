@@ -163,6 +163,7 @@ def make_server(state):
                 source=re.sub(r'<script[^>]*src=["\']\./push-client\.js[^"\']*["\'][^>]*></script>',"",source)
                 return self.respond(200,source,"text/html")
             if path=="/erp/mirstar-brand-20261205.png":return self.respond(200,(ROOT/path.lstrip("/")).read_bytes(),"image/png")
+            if path=="/erp/ui-standard-20261206.css":return self.respond(200,(ROOT/path.lstrip("/")).read_text(),"text/css")
             if path=="/erp-next/operating.html":return self.respond(200,(ROOT/path.lstrip("/")).read_text(),"text/html")
             if re.fullmatch(r"/erp/[a-zA-Z0-9_-]+\.js",path) and path!="/erp/push-client.js":
                 f=ROOT/path.lstrip("/")
