@@ -980,6 +980,36 @@ def run(browser, label, width, height, mobile):
             app.evaluate("""()=>{query='';render()}""")
             expect(main.locator("#mobileStockList .erp-stock-compact-item").first).to_be_visible()
             expect(main.locator("#mobileStockList .diet-stock-total").first).to_be_visible()
+            # Same sorting UI as inventory; default history remains date-descending.
+            stock_sort=main.locator("#erpStockSortControls")
+            expect(stock_sort.locator("select")).to_have_value("품목명")
+            expect(stock_sort.locator("button")).to_be_enabled()
+            styles="""(root)=>[root.querySelector('select'),root.querySelector('button')].map(el=>{const s=getComputedStyle(el);return [s.borderStyle,s.borderWidth,s.borderRadius,s.backgroundColor,s.height,s.color]})"""
+            stock_style=stock_sort.evaluate(styles)
+            stock_sort.locator("button").tap()
+            expect(stock_sort.locator("button")).to_have_attribute("aria-label","내림차순")
+            stock_sort.locator("button").tap()
+            app.evaluate("go('입출고내역')")
+            sort=main.locator(".mobile-list-sort")
+            expect(sort.locator("select")).to_have_value("날짜")
+            expect(sort.locator("button")).to_have_attribute("aria-label","내림차순")
+            expect(sort.locator("button")).to_be_enabled()
+            assert sort.evaluate(styles)==stock_style
+            assert app.evaluate("""()=>!sortCol&&filtered().every((r,i,a)=>!i||newestWorkDate(a[i-1],r)<=0)""")
+            sort.locator("button").tap()
+            expect(sort.locator("button")).to_have_attribute("aria-label","오름차순")
+            assert app.evaluate("""()=>sortCol==='날짜'&&filtered().every((r,i,a)=>!i||String(a[i-1]['날짜']||'')<=String(r['날짜']||''))""")
+            sort.locator("button").tap()
+            expect(sort.locator("button")).to_have_attribute("aria-label","내림차순")
+            assert app.evaluate("""()=>filtered().every((r,i,a)=>!i||newestWorkDate(a[i-1],r)<=0)""")
+            for route,field in [("품목관리","품목명"),("거래처관리","업체명"),("소비기한관리","소비기한")]:
+                app.evaluate("(p)=>go(p)",route)
+                sort.locator("select").select_option(field)
+                expect(sort.locator("button")).to_be_enabled()
+                expect(sort.locator("button")).to_have_attribute("aria-label","오름차순")
+                assert sort.evaluate(styles)==stock_style
+                assert app.evaluate("document.documentElement.scrollWidth<=innerWidth+2")
+            app.evaluate("go('재고현황')")
             # The current mobile layout has three top actions and a separate bottom menu.
             frame.locator('#hamb').click()
             menu=frame.locator('#erpMobileCardMenu')
