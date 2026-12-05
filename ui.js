@@ -347,7 +347,16 @@ window.App = (function () {
     }, { capture: true, passive: false });
     document.addEventListener('pointerup', function (e) {
       if (!el || e.pointerId !== pid) return;
-      if (isTouch) return;                              /* 터치는 touchend 가 처리한다 */
+      if (isTouch) {
+        /* 터치 이벤트(touchend)가 없는 브라우저를 위한 안전망 — 100ms 뒤에도 남아 있으면 여기서 누른다 */
+        var b0 = el, mv0 = moved;
+        setTimeout(function () {
+          if (el !== b0) return;        /* 그 사이 touchend 가 처리했다 */
+          reset();
+          if (!mv0) fire(b0);
+        }, 100);
+        return;
+      }
       var b = el, mv = moved;
       reset();
       if (!mv) fire(b);

@@ -4,7 +4,7 @@
   python3 test/live_v401.py [URL]
 
 확인 (폰은 **실제 터치** — CDP Input.dispatchTouchEvent)
-  · index.html 의 css·js·로고 전부 ?v=20261205_7 · 버전 표기 v4.0.1
+  · index.html 의 css·js·로고 전부 ?v=20261205_8 · 버전 표기 v4.0.1
   · 검색 조건 시트 — 손잡이 터치 스와이프로 닫힘
   · 검색 조건 — 빈 값 ＋ → 시트 안 토스트가 또렷하게 보임(픽셀) · 값 넣고 ＋ → 칩 1개
   · 메뉴 시트 · 정렬 기준 시트 — 손잡이 터치 스와이프로 닫힘
@@ -21,8 +21,8 @@ from playwright.sync_api import sync_playwright
 import numpy as np
 from PIL import Image
 
-URL = sys.argv[1] if len(sys.argv) > 1 else 'https://perreo69.github.io/123456/?v=20261205_7'
-TOKEN = '20261205_7'
+URL = sys.argv[1] if len(sys.argv) > 1 else 'https://perreo69.github.io/123456/?v=20261205_8'
+TOKEN = '20261205_8'
 OUT = '/workspace/downloads/erp-v4-0-1-실서버'
 os.makedirs(OUT, exist_ok=True)
 errs, writes, fails = [], [], []
