@@ -168,8 +168,15 @@ def main():
             # 냉동·냉장이 같이 있는 실제 로트로 바꿔 본다 → 잔량이 창고 기준으로 바뀐다
             p.evaluate("() => document.getElementById('outLotBtn').click()")
             p.wait_for_timeout(700)
-            p.evaluate("""() => { var it=[...document.querySelectorAll('#modalRoot .veil .sheet .pick-row')].filter(r=>/냉동 [1-9].*냉장 [1-9]/.test(r.textContent.replace(/\n/g,' ')))[0];
-                if (it) it.click(); }""")
+            p.evaluate("""() => {
+                var it=[...document.querySelectorAll('#modalRoot .veil .sheet .pick-row')].filter(function(r){
+                    var t = r.textContent.replace(/\s+/g, ' ');
+                    return t.indexOf('냉동') >= 0 && t.indexOf('냉장') >= 0 &&
+                           t.indexOf('냉동 0') < 0 && t.indexOf('냉장 0') < 0;
+                })[0];
+                if (!it) it = document.querySelector('#modalRoot .veil .sheet .pick-row');
+                if (it) it.click();
+            }""")
             p.wait_for_timeout(700)
             if p.evaluate("() => !!document.getElementById('outWh')"):
                 p.evaluate("""() => { var b=[...document.querySelectorAll('#outWh button')].filter(x=>x.textContent==='냉동')[0]; if(b) b.click(); }""")

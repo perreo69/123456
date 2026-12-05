@@ -208,6 +208,8 @@ def d_out_warehouse(b):
     p.wait_for_timeout(250)
     cur2 = p.evaluate("() => [...document.querySelectorAll('#outWh button')].filter(b=>b.classList.contains('on')).map(b=>b.textContent)")
     chk(cur2 == ['냉동'], '[냉동]을 누르면 냉동으로 바뀐다', cur2)
+    lt = p.evaluate("() => (document.getElementById('outLotTxt')||{}).textContent||''")
+    chk('냉동' in lt, '로트 이름표도 고른 창고로 바뀐다', lt)
     left = p.evaluate("() => (document.getElementById('outInfo')||{}).innerText||''")
     chk('냉동 672.84' in left.replace('\n', ' ') or '672.84' in left, '남은 잔량도 고른 창고 기준', left.replace('\n', ' | '))
     p.evaluate("() => { document.getElementById('outQty').value='50'; document.getElementById('outPartner').value='한마음식당'; }")

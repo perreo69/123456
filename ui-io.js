@@ -1137,6 +1137,18 @@
           };
         });
         /* 보관(냉동/냉장) — 원료육 로트에 둘 다 있을 때 냉동 재고도 출고할 수 있게 */
+        function paintLot() {
+          if (!d.lotId) return;
+          var t = box.querySelector('#outLotTxt'); if (!t) return;
+          if (d.kind === 'raw') {
+            var l2 = A.lotById(d.lotId); if (!l2) return;
+            t.textContent = l2.n + ' · ' + (d.wh === 'C' ? '냉장 ' : '냉동 ') + kgv(d.wh === 'C' ? l2.cq : l2.fq);
+          } else {
+            var fl2 = A.fpLotById(d.lotId); if (!fl2) return;
+            t.textContent = fl2.n + ' · ' + qty(fl2.qty, fl2.unit);
+          }
+          t.className = '';
+        }
         function paintWh() {
           var seg = box.querySelector('#outWh');
           if (!seg) return;
@@ -1147,7 +1159,7 @@
         var whSeg = box.querySelector('#outWh');
         if (whSeg) {
           whSeg.querySelectorAll('button').forEach(function (b) {
-            b.onclick = function () { d.wh = b.getAttribute('data-v'); paintWh(); refreshInfo(); };
+            b.onclick = function () { d.wh = b.getAttribute('data-v'); paintWh(); paintLot(); refreshInfo(); };
           });
         }
         box.querySelector('#outLotBtn').onclick = function () {
@@ -1158,8 +1170,7 @@
               }),
               onPick: function (it) {
                 d.lotId = it.id; d.wh = it.lot.cq > 0.004 ? 'C' : 'F';
-                box.querySelector('#outLotTxt').textContent = it.lot.n + ' · ' + (d.wh === 'C' ? '냉장 ' : '냉동 ') + kgv(d.wh === 'C' ? it.lot.cq : it.lot.fq);
-                box.querySelector('#outLotTxt').className = ''; paintWh(); refreshInfo();
+                paintWh(); paintLot(); refreshInfo();
               }
             });
           } else {
@@ -1169,8 +1180,7 @@
               }),
               onPick: function (it) {
                 d.lotId = it.id;
-                box.querySelector('#outLotTxt').textContent = it.lot.n + ' · ' + qty(it.lot.qty, it.lot.unit);
-                box.querySelector('#outLotTxt').className = ''; refreshInfo();
+                paintWh(); paintLot(); refreshInfo();
               }
             });
           }
