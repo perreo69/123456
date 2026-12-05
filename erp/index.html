@@ -397,7 +397,7 @@ html body #gate #message:empty{display:none!important}
 })();
 </script><style id="erp-mobile-popup-fixed">/* Mobile only: retain the existing form and click handlers. */
 @media (max-width:760px){
-  html body dialog[open]:not(.tx-page):has(>.dialoghead),html body dialog[open]:not(.tx-page):has(>form>.dialoghead){display:flex!important;flex-direction:column;overflow:hidden!important;min-height:0;max-height:min(90dvh,calc(100dvh - 16px))!important}
+  html body dialog[open]:not(.tx-page):has(>.dialoghead),html body dialog[open]:not(.tx-page):has(>form>.dialoghead){display:flex!important;flex-direction:column;overflow:hidden!important;min-height:0;max-height:min(90dvh,calc(100dvh - 16px),var(--erp-popup-available,90dvh))!important}
   html body dialog[open]:not(.tx-page):has(>form>.dialoghead)>form{display:flex;flex-direction:column;min-height:0;max-height:inherit;overflow:hidden}
   html body dialog[open]:not(.tx-page) .dialoghead{flex:0 0 auto;position:relative;z-index:3;background:#fff;min-width:0}
   html body dialog[open]:not(.tx-page) .dialoghead>button{flex:0 0 auto;min-width:40px;min-height:40px;touch-action:manipulation}
