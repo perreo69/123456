@@ -9,6 +9,10 @@ const catalog=()=>[...fixed,...quickOptions.filter(([label,target,icon,action])=
 const find=k=>k==='menu'?menu:catalog().find(x=>x.key===k);
 const clean=v=>{const allowed=k=>k!=='home'&&k!=='menu'&&!!find(k);const a=Array.isArray(v)?[...new Set(v.filter(allowed))].slice(0,3):[];for(const k of defaults)if(a.length<3&&!a.includes(k))a.push(k);return a};
 const current=()=>clean(preferences().mobileBottomNav);
+const stockPages=new Set(['재고현황','소비기한관리','해동관리','재고조정']);
+const historyPages=new Set(['입출고내역','입고입력','출고입력','이동입력']);
+const entryActive=()=>typeof txEntryActive==='function'&&txEntryActive();
+function mobilePageGroup(view){return stockPages.has(view)?'재고현황':historyPages.has(view)?'입출고내역':view}
 const css=document.createElement('style');css.textContent=`
 #erpBottomNav,#erpBottomEditEntry{display:none}
 #erpBottomEditor,#erpBottomInput{width:min(420px,calc(100vw - 20px));max-height:85dvh;margin:auto;border-radius:14px}
@@ -58,7 +62,7 @@ let draft=[],mode='',slot=0,chosen='',signature='',drag=null;
 const action=(a,t,ic)=>'<button type="button" class="bottom-choice" data-bottom-action="'+a+'">'+I(ic)+'<span>'+esc(t)+'</span></button>';
 const preview=keys=>'<div class="bottom-preview">'+['home',...keys,'menu'].map(k=>{const x=find(k);return '<div>'+I(x.icon)+'<span>'+esc(x.label)+'</span></div>'}).join('')+'</div>';
 function execute(x){if(!x)return;if(x.action==='page'){if(x.target==='입출고내역'&&typeof txHistory==='function')txHistory();else go(x.target);}else if(x.action==='new')openEditor(x.target);else if(x.action==='thaw'){if(typeof txLeave==='function'&&!txLeave())return;openThaw(x.target)}else if(x.action==='input'){if(typeof txEntryActive==='function'&&logisticsOnly){if(txEntryActive())return;if(txHistory())openEditor('입고입력')}else input.showModal()}}
-function drawBar(){if(device()!=='mobile')return;const keys=current(),entry=typeof txEntryActive==='function'&&txEntryActive(),sig=JSON.stringify([keys,page,entry]);const visibleKeys=['home',...keys,'menu'],exact=visibleKeys.find(k=>{const x=find(k);return x?.action==='page'&&x.target===page});const groupActive=k=>entry?k==='input':k===exact||(!exact&&((k==='stock'&&['재고현황','소비기한관리','해동관리','재고조정'].includes(page))||(k==='history'&&['입출고내역','입고입력','출고입력','이동입력'].includes(page))));if(sig!==signature){signature=sig;bar.innerHTML=['home',...keys,'menu'].map(k=>{const x=find(k);return '<button type="button" data-bottom-key="'+esc(k)+'" aria-label="'+esc(x.label)+'"'+(groupActive(k)?' aria-current="page"':'')+'>'+I(x.icon)+'<span>'+esc(x.label)+'</span></button>'}).join('')}
+function drawBar(){if(device()!=='mobile')return;const keys=current(),entry=entryActive(),sig=JSON.stringify([keys,page,entry]);const visibleKeys=['home',...keys,'menu'],exact=visibleKeys.find(k=>{const x=find(k);return x?.action==='page'&&x.target===page});const groupActive=k=>entry?k==='input':k===exact||(!exact&&((k==='stock'&&stockPages.has(page))||(k==='history'&&historyPages.has(page))));if(sig!==signature){signature=sig;bar.innerHTML=['home',...keys,'menu'].map(k=>{const x=find(k);return '<button type="button" data-bottom-key="'+esc(k)+'" aria-label="'+esc(x.label)+'"'+(groupActive(k)?' aria-current="page"':'')+'>'+I(x.icon)+'<span>'+esc(x.label)+'</span></button>'}).join('')}
  const sidebar=document.getElementById('sidebar');if(!document.getElementById('erpBottomEditEntry')){const b=document.createElement('button');b.type='button';b.id='erpBottomEditEntry';b.innerHTML=I('editSliders')+'하단 메뉴 편집';b.addEventListener('click',e=>{e.stopPropagation();closeNav();openMode('manage')});sidebar.prepend(b)}
 }
 function footer(save='저장'){foot.innerHTML='<button type="button" data-bottom-close>취소</button><button type="button" class="primary" data-bottom-save>'+save+'</button>'}
@@ -109,7 +113,7 @@ html body #erpMobileCardMenu[open]{display:flex!important;flex-direction:column;
 #erpMobileCardMenu .erp-card-menu-body{overflow:auto;overscroll-behavior:contain;min-height:0;padding:12px 18px calc(13px + env(safe-area-inset-bottom,0px));scrollbar-width:thin}
 #erpMobileCardMenu .erp-card-list{display:grid;gap:9px}
 #erpMobileCardMenu .erp-mobile-card{display:grid;grid-template-columns:45px minmax(0,1fr) 16px;align-items:center;gap:12px;width:100%;min-height:72px;padding:9px 11px;text-align:left;border:1px solid #d7e3f0;border-radius:13px;background:#fff;color:#152a45;box-shadow:none;white-space:normal;touch-action:manipulation}
-#erpMobileCardMenu .erp-mobile-card:is(:active,[aria-current=page]){background:#f2f7ff;border-color:#9bb8df}
+#erpMobileCardMenu .erp-mobile-card[aria-current=page]{background:#f2f7ff;border-color:#9bb8df}
 #erpMobileCardMenu .erp-card-icon{display:grid;place-items:center;width:45px;height:45px;border-radius:11px;color:#245bac;background:#eaf2ff}
 #erpMobileCardMenu .erp-card-icon svg{width:23px;height:23px;margin:0}
 #erpMobileCardMenu .erp-mobile-card strong,#erpMobileCardMenu .erp-mobile-card small{display:block;line-height:1.32;overflow-wrap:anywhere}
@@ -121,6 +125,7 @@ html body #erpMobileCardMenu[open]{display:flex!important;flex-direction:column;
 #erpMobileCardMenu .erp-menu-extra summary::-webkit-details-marker{display:none}
 #erpMobileCardMenu .erp-menu-extra[open]>summary .ico{transform:rotate(180deg)}
 #erpMobileCardMenu .erp-menu-extra h3{margin:8px 6px 2px;font-size:13px;color:#506680}
+#erpMobileCardMenu .erp-menu-extra button[aria-current=page]{background:var(--ws-soft,#e8f4ff);border-color:#9bbef0;color:var(--ws-dark,#095cbd)}
 #erpMobileCardMenu .erp-menu-extra button{min-height:44px;width:100%;justify-content:flex-start;margin:2px 0;padding:7px 10px;border:1px solid #e3ebf5;box-shadow:none;border-radius:8px;background:#fff;text-align:left;white-space:normal}
 #erpMobileCardMenu :is(button,summary):focus-visible{outline:2px solid #2867bd;outline-offset:-2px}
 }
@@ -152,7 +157,11 @@ const sheetIcons={
 const sheetIcon=k=>sheetIcons[k]?'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="'+sheetIcons[k]+'"/></svg>':I(k);
 let sheetClosing=false,sheetNext=null,sheetFrom=null,sheetTimer=0;
 function drawCardMenu(){
- cardArea.innerHTML='<nav class="erp-card-list" aria-label="주 메뉴">'+cardItems.map(([label,note,ic,target,kind='page'])=>'<button type="button" class="erp-mobile-card" data-sheet-action="'+kind+'" data-sheet-target="'+esc(target)+'"'+((kind==='input'?typeof txEntryActive==='function'&&txEntryActive():target===page)?' aria-current="page"':'')+'><span class="erp-card-icon">'+sheetIcon(ic)+'</span><span><strong>'+esc(label)+'</strong><small>'+esc(note)+'</small></span>'+sheetIcon('chevron')+'</button>').join('')+'</nav><details class="erp-menu-extra"><summary>다른 메뉴'+I('down')+'</summary>'+extraGroups().map(([label,items])=>'<h3>'+esc(label)+'</h3>'+items.map(([text,kind,target])=>'<button type="button" data-sheet-action="'+kind+'" data-sheet-target="'+esc(target)+'">'+esc(text)+'</button>').join('')).join('')+'</details>';
+ const view=page,entry=entryActive(),group=mobilePageGroup(view),extras=extraGroups();
+ const primary=entry?cardItems.find(x=>x[4]==='input'):cardItems.find(x=>x[4]!=='input'&&x[3]===group);
+ const exactExtra=primary?null:extras.flatMap(([,items])=>items).find(([,kind,target])=>kind==='page'&&target===view);
+ const marker=(yes)=>yes?' aria-current="page"':'';
+ cardArea.innerHTML='<nav class="erp-card-list" aria-label="주 메뉴">'+cardItems.map(item=>{const [label,note,ic,target,kind='page']=item;return '<button type="button" class="erp-mobile-card" data-sheet-action="'+kind+'" data-sheet-target="'+esc(target)+'"'+marker(item===primary)+'><span class="erp-card-icon">'+sheetIcon(ic)+'</span><span><strong>'+esc(label)+'</strong><small>'+esc(note)+'</small></span>'+sheetIcon('chevron')+'</button>'}).join('')+'</nav><details class="erp-menu-extra"'+(exactExtra?' open':'')+'><summary>다른 메뉴'+I('down')+'</summary>'+extras.map(([label,items])=>'<h3>'+esc(label)+'</h3>'+items.map(item=>{const [text,kind,target]=item;return '<button type="button" data-sheet-action="'+kind+'" data-sheet-target="'+esc(target)+'"'+marker(item===exactExtra)+'>'+esc(text)+'</button>'}).join('')).join('')+'</details>';
  cardArea.scrollTop=0;
 }
 const menuHistoryKey='__mirstarCardMenu';
