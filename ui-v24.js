@@ -228,13 +228,14 @@
       { k: 'd', t: '일자', w: 86, html: function (r) { return A.dShort2(r.d); } },
       { k: 'kd', t: '구분', w: 64, html: function (r) { return badge(r.kd, r.kc); } },
       { k: 'catn', t: '분류', w: 68, c: true },
-      { k: 'n', t: '품명', w: 200, html: function (r) { return '<span class="nm">' + esc(r.n) + '</span>'; } },
-      { k: 'lot', t: '로트 · 창고', w: 132, wrap: true, html: function (r) { return '<span class="mono" style="font-size:11.5px;color:#616161">' + esc(r.lot) + '</span>'; } },
-      { k: 'partner', t: '거래처 · 출고처', w: 140, html: function (r) { return esc(r.partner || '-'); } },
+      { k: 'n', t: '품명', w: 200, html: function (r) { return '<span class="nm" title="' + esc(r.n) + '">' + esc(r.n) + '</span>'; } },
+      /* 한 줄로 고정 — 비고가 길어 줄 높이가 들쭉날쭉해지던 것. 전체 글은 hover(title)와 수정 창에서 */
+      { k: 'lot', t: '로트 · 창고', w: 168, html: function (r) { return '<span class="mono" style="font-size:11.5px;color:#4A5A73" title="' + esc(r.lot) + '">' + esc(r.lot) + '</span>'; } },
+      { k: 'partner', t: '거래처 · 출고처', w: 150, html: function (r) { return '<span title="' + esc(r.partner || '-') + '">' + esc(r.partner || '-') + '</span>'; } },
       { k: 'q', t: '수량', w: 82, r: true },
-      { k: 'note', t: '비고', w: 134, wrap: true, html: function (r) { return '<span class="muted">' + esc(r.note || '') + '</span>'; } },
+      { k: 'note', t: '비고', w: 200, html: function (r) { return '<span class="muted" title="' + esc(r.note || '') + '">' + esc(r.note || '') + '</span>'; } },
       { k: 'who', t: '작업자', w: 64, c: true },
-      { k: '_act', t: '작업', w: 108, c: true, sort: false, html: function (r) {
+      { k: '_act', t: '작업', w: 104, c: true, sort: false, html: function (r) {
         return '<span class="tacts">' +
           (r.src === 'raw' ? '<button type="button" class="tact" data-act="histEdit" data-v="' + r.rid + '">수정</button>' : '') +
           '<button type="button" class="tact danger" data-act="histDel" data-v="' + r.src + ':' + r.rid + '">삭제</button></span>';
