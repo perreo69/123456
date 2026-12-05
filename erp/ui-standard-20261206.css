@@ -53,7 +53,7 @@ html body :is(dialog:not(.tx-page),.filterpanel),
 html body #editor.tx-page[open] .dialogbody{
  background:var(--mr-surface)!important;border-color:var(--mr-border)!important;
 }
-html body #main :is(.erp-query-panel,.tx-filter-band,.panelhead,.cathead,.erp-data-table th,.diet-stock-total,.stock-inline-total),
+html body #main :is(.erp-data-table th,.diet-stock-total,.stock-inline-total),
 html body #editor.tx-page #txEntryControls,html body :is(dialog,.filterpanel) .dialoghead{
  background:var(--mr-subtle)!important;color:var(--mr-ink)!important;border-color:var(--mr-border)!important;
 }
@@ -147,14 +147,79 @@ html body :is(dialog,#main) :is(button.danger,[data-delete],[data-physical-cance
 html body :is(#main,#editor,dialog,.filterpanel,#gate) button:disabled{
  background-color:var(--mr-disabled)!important;border-color:var(--mr-border)!important;color:var(--mr-disabled-ink)!important;
 }
-/* A registration shortcut still opens a registration, wherever it is shown. */
-html body #main .quick-link:is([data-new],[data-thaw]):not(:disabled){
- background-color:var(--mr-primary)!important;color:#fff!important;border-color:var(--mr-primary)!important;
+/* Opening an editor, selecting a view, and committing a record are distinct.
+   The title strip and white work surfaces share the same gutters and weight. */
+:root{
+ --mr-title-size:26px;--mr-section-size:16px;--mr-label-size:13px;
+ --mr-block-gap:12px;--mr-inset:12px;--mr-panel-radius:8px;
+ --mr-export:#007d46;--mr-export-hover:#006536;
 }
-html body #main .quick-link:is([data-new],[data-thaw]):not(:disabled):hover{
- background-color:var(--mr-primary-hover)!important;border-color:var(--mr-primary-hover)!important;
+html body #main :is(.heading.ws-dash-heading,.heading.erp-page-heading),
+html body #editor.tx-page[open] .dialoghead{
+ background:transparent!important;border:0!important;box-shadow:none!important;
+ padding:0!important;margin-block:0 var(--mr-block-gap)!important;min-height:var(--mr-control);
 }
-html body #main .quick-link:is([data-new],[data-thaw]) .ico{color:inherit!important}
+html body #main :is(.heading.ws-dash-heading,.heading.erp-page-heading) h1,
+html body #editor.tx-page[open] .dialoghead #editTitle{
+ font-size:var(--mr-title-size)!important;line-height:1.18!important;
+ font-weight:780!important;letter-spacing:-.035em!important;color:var(--mr-ink)!important;
+}
+html body #main :is(.quicktitle,.panelhead strong,.cathead strong),
+html body #editor .receipt-field-heading{
+ font-size:var(--mr-section-size)!important;line-height:1.3!important;font-weight:720!important;
+}
+html body #main :is(.tx-filter-label,.stock-scope-bar label),
+html body #editor.tx-page :is(.field>label,.qe-picker>label){
+ color:var(--mr-muted)!important;font-size:var(--mr-label-size)!important;font-weight:680!important;
+}
+html body #main :is(.quick,.ws-dash-metrics button.metric,.panel,.stock-mobile-item,.mobile-record),
+html body #editor.tx-page[open] :is(.dialogbody,#txEntryControls){
+ background:var(--mr-surface)!important;border:1px solid var(--mr-border)!important;
+ border-radius:var(--mr-panel-radius)!important;box-shadow:none!important;
+}
+html body #main :is(.erp-query-panel,.tx-filter-band){background:var(--mr-surface)!important}
+html body #main :is(.panelhead,.cathead){
+ background:var(--mr-surface)!important;border-bottom:1px solid var(--mr-border)!important;
+ box-shadow:none!important;
+}
+html body #main .quick{padding:var(--mr-inset)!important}
+html body #main .ws-dash-metrics button.metric{border-top-width:1px!important}
+html body #main .ws-dash-metrics button.metric:hover{background:var(--mr-selected)!important}
+html body #main .heading.logistics-transaction-heading .logistics-register-group{
+ background:transparent!important;box-shadow:none!important;
+}
+/* Shortcuts that open entry match the equivalents in transaction history. */
+html body #main .quick-link:is([data-new],[data-thaw]):not(:disabled),
+html body #main .logistics-register-group button.logistics-register:not(:disabled){
+ background-color:var(--mr-surface)!important;color:var(--mr-primary)!important;
+ border:1px solid var(--mr-selected-border)!important;
+}
+html body #main .quick-link:is([data-new],[data-thaw]):not(:disabled):hover,
+html body #main .logistics-register-group button.logistics-register:not(:disabled):hover{
+ background-color:var(--mr-selected)!important;color:var(--mr-primary-hover)!important;
+ border-color:var(--mr-primary)!important;
+}
+html body #main :is(.quick-link,.logistics-register) .ico{
+ width:16px!important;height:16px!important;color:inherit!important;
+}
+html body #editor.tx-page[open] #txEntryControls{
+ padding:var(--mr-inset)!important;margin-block:0 var(--mr-block-gap)!important;
+}
+html body #editor.tx-page[open] .dialogbody{padding:var(--mr-inset)!important}
+html body #main #csv:is(#csv,.erp-result-tools #csv):not(:disabled){
+ background-color:var(--mr-export)!important;color:#fff!important;border-color:var(--mr-export)!important;
+}
+html body #main #csv:is(#csv,.erp-result-tools #csv):not(:disabled):is(:hover,:active){
+ background-color:var(--mr-export-hover)!important;border-color:var(--mr-export-hover)!important;
+}
+@media(max-width:760px){
+ :root{--mr-title-size:22px;--mr-block-gap:10px;--mr-inset:10px}
+ html body #main :is(.heading.ws-dash-heading,.heading.erp-page-heading){row-gap:var(--mr-block-gap)}
+ html body #main .ws-dash-metrics{gap:8px!important;margin-bottom:var(--mr-block-gap)!important}
+ html body #main .ws-dash-metrics button.metric{min-height:68px!important}
+ html body #editor.tx-page[open] .dialoghead{align-items:center!important}
+ html body #editor.tx-page[open] #txEntryControls{gap:6px!important}
+}
 html body #gate>.panel{background:var(--mr-surface)!important;border-color:var(--mr-border)!important}
 html body #gate .panel #submit{min-height:var(--mr-control)!important;border-radius:var(--mr-radius)!important}
 @media(max-width:760px){
