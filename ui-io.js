@@ -693,7 +693,7 @@
   var IND = null;
   function newInRow(p) {
     /* 저장 후 계속 — 품목 종류 · 업체 · 보관 · 육류는 남긴다 (업체를 줄마다 다시 적지 않게) */
-    return { kind: (p && p.kind) || 'raw', name: (p && p.name) || '', code: (p && p.code) || '',
+    return { kind: (p && p.kind) || 'raw', name: (p && p.name) || '', pname: '', code: (p && p.code) || '',
       wh: (p && p.wh) || 'F',
       kg: '', exp: '', vendor: (p && p.vendor) || '', price: '', brand: (p && p.brand) || '',
       origin: (p && p.origin) || '', meat: (p && p.meat) || '', unit: (p && p.unit) || 'kg',
@@ -832,7 +832,12 @@
           box.querySelectorAll('.in-row').forEach(function (rowEl) {
             var i = Number(rowEl.getAttribute('data-i')); if (!IND.rows[i]) return;
             rowEl.querySelectorAll('[data-f]').forEach(function (el) {
-              IND.rows[i][el.getAttribute('data-f')] = el.value;
+              var k = el.getAttribute('data-f');
+              IND.rows[i][k] = el.value;
+              /* v4.0.5 — 완제품·부재료·부자재 줄은 입력칸 이름이 pname 이다.
+                 예전에는 pname 만 담기고 name 이 비어, 콤보 후보를 클릭하지 않고 이름을
+                 직접 적으면 저장 줄에서 조용히 빠졌다("품명과 중량을 적은 줄이 없습니다"). */
+              if (k === 'pname') IND.rows[i].name = el.value;
             });
           });
           if (show) refresh();
@@ -885,7 +890,13 @@
       field('업체', '<input class="inp" data-f="vendor" value="' + esc(r.vendor) + '" placeholder="거래처 검색" autocomplete="off">') +
       '</div>' +
       /* 브랜드 · 원산지는 원료육 로트에만 있는 값이다(lots.origin · lots.brand) — 원료육일 때만 그린다. */
+      /* v4.0.5 — 육류(돈육·우육·계육)를 입고 때 정한다. 예전에는 이 칸이 없어 새 품명으로
+         들어온 로트의 meat_type 이 빈 값으로 남고, 재고 표 「육류」 열이 비었다. */
       (isRaw ? '<div class="fgrid3" data-mo="brandorigin" style="margin-top:8px">' +
+        field('육류', '<select class="inp" data-f="meat">' +
+          [['', '선택'], ['돈육', '돈육'], ['우육', '우육'], ['계육', '계육'], ['양육', '양육']].map(function (m) {
+            return '<option value="' + m[0] + '"' + (r.meat === m[0] ? ' selected' : '') + '>' + m[1] + '</option>';
+          }).join('') + '</select>') +
         field('브랜드', '<input class="inp" data-f="brand" value="' + esc(r.brand) + '">') +
         field('원산지', '<input class="inp" data-f="origin" value="' + esc(r.origin) + '">') +
         '</div>' : '') +
@@ -1042,6 +1053,14 @@
       field('로트 선택', '<button class="selbtn" type="button" id="outLotBtn"><span id="outLotTxt" class="' + (lotId ? '' : 'ph') + '">' + esc(lotText(d)) + '</span><span class="cv">바꾸기</span></button>') +
       field('날짜', A.dateInput(A.today(), 'outDate')) +
       field('수량', '<input class="inp r" id="outQty" inputmode="decimal" placeholder="' + (d.kind === 'raw' ? 'kg' : '개') + '">') +
+      /* v4.0.5 — 한 로트에 냉동·냉장이 같이 있으면 출고 창고를 골라야 한다.
+         예전에는 냉장이 있으면 무조건 냉장에서 나가 냉동 재고를 출고할 수 없었다. */
+      (d.kind === 'raw'
+        ? '<label class="field" id="outWhWrap"><span>보관</span><div class="seg" id="outWh">' +
+          [['F', '냉동'], ['C', '냉장']].map(function (w) {
+            return '<button type="button" class="' + (d.wh === w[0] ? 'on' : '') + '" data-v="' + w[0] + '">' + w[1] + '</button>';
+          }).join('') + '</div></label>'
+        : '') +
       field('<span id="outDestLbl">거래처</span>', '<input class="inp" id="outPartner" placeholder="거래처 검색" autocomplete="off">') +
       field('메모', '<input class="inp" id="outNote" placeholder="운송장 · 사유 등">') +
       '</div>' +
@@ -1112,9 +1131,25 @@
             box.querySelectorAll('#outKind button').forEach(function (x) { x.classList.toggle('on', x === b); });
             box.querySelector('#outLotTxt').textContent = '로트를 고르세요';
             box.querySelector('#outLotTxt').className = 'ph';
+            var ww = box.querySelector('#outWhWrap');
+            if (ww) ww.style.display = (d.kind === 'raw' ? '' : 'none');
             refreshInfo();
           };
         });
+        /* 보관(냉동/냉장) — 원료육 로트에 둘 다 있을 때 냉동 재고도 출고할 수 있게 */
+        function paintWh() {
+          var seg = box.querySelector('#outWh');
+          if (!seg) return;
+          seg.querySelectorAll('button').forEach(function (x) {
+            x.classList.toggle('on', x.getAttribute('data-v') === d.wh);
+          });
+        }
+        var whSeg = box.querySelector('#outWh');
+        if (whSeg) {
+          whSeg.querySelectorAll('button').forEach(function (b) {
+            b.onclick = function () { d.wh = b.getAttribute('data-v'); paintWh(); refreshInfo(); };
+          });
+        }
         box.querySelector('#outLotBtn').onclick = function () {
           if (d.kind === 'raw') {
             A.openPicker({
@@ -1124,7 +1159,7 @@
               onPick: function (it) {
                 d.lotId = it.id; d.wh = it.lot.cq > 0.004 ? 'C' : 'F';
                 box.querySelector('#outLotTxt').textContent = it.lot.n + ' · ' + (d.wh === 'C' ? '냉장 ' : '냉동 ') + kgv(d.wh === 'C' ? it.lot.cq : it.lot.fq);
-                box.querySelector('#outLotTxt').className = ''; refreshInfo();
+                box.querySelector('#outLotTxt').className = ''; paintWh(); refreshInfo();
               }
             });
           } else {

@@ -640,7 +640,16 @@ window.App = (function () {
       } else if (e.key === 'ArrowUp') {
         if (open) { act = Math.max(act - 1, 0); paintAct(); e.preventDefault(); }
       } else if (e.key === 'Enter') {
-        if (open) { pick(act >= 0 ? act : 0); e.preventDefault(); }
+        if (open) {
+          /* v4.0.5 — 적은 이름과 꼭 같은 후보가 있으면 그것부터 고른다.
+             예전에는 Enter가 무조건 첫 후보를 골라, 비슷한 기존 품목(‘정통바베큐폭립 500g’)이
+             잡히는 일이 있었다. */
+          var typed = input.value.trim().toLowerCase(), exact = -1;
+          for (var ix = 0; ix < cur.length; ix++) {
+            if (String(cur[ix].title || '').toLowerCase() === typed) { exact = ix; break; }
+          }
+          pick(exact >= 0 ? exact : (act >= 0 ? act : 0)); e.preventDefault();
+        }
       } else if (e.key === 'Escape') {
         if (open) { closePop(); e.preventDefault(); e.stopPropagation(); }
       }

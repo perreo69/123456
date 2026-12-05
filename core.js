@@ -3990,6 +3990,13 @@ var SB = (function () {
     } });
   }
   function fpUndo(id) { return rest('rpc/fp_tx_undo', { method: 'POST', body: { p_log_id: Number(id) } }); }
+  /* v4.0.5 — 완제품·부재료·부자재 입출고 줄의 날짜·거래처·비고만 고친다.
+     수량은 재고가 같이 움직여야 해서 여기서 다루지 않는다(지우고 다시 입력). */
+  function fpLogUpdate(p) {
+    var body = { partner: p.partner || '', note: p.note || '' };
+    if (p.date) body.tx_date = p.date;
+    return rest('fp_logs?id=eq.' + Number(p.id), { method: 'PATCH', body: body, headers: { Prefer: 'return=minimal' } });
+  }
   /* v17 — 로트의 보관 위치(냉동/냉장/실온)를 fp_lots.memo 의 wh:F 꼬리표로 저장한다.
      fp_tx_apply 에는 창고 인자가 없어서(새 SQL 금지) 이미 있는 memo 열을 쓴다. */
   function fpLotMemo(lotId, memo) {
@@ -4126,6 +4133,7 @@ var SB = (function () {
     db: { loadAll: loadAll, apply: apply, update: update, lotUpdate: lotUpdate, undo: undo, rest: rest,
       loadAllV4: loadAllV4,
       fpProductSave: fpProductSave, fpApply: fpApply, fpUndo: fpUndo, fpLotMemo: fpLotMemo,
+      fpLogUpdate: fpLogUpdate,
       fpBatch: fpBatch, fpBatchPrice: fpBatchPrice,
       lotSetQty: lotSetQty, txLogAdd: txLogAdd, txLogRemove: txLogRemove,
       fpLotSetQty: fpLotSetQty, fpLogAdd: fpLogAdd, fpLogRemove: fpLogRemove, fpProductStock: fpProductStock,

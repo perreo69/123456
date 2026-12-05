@@ -237,7 +237,8 @@
       { k: 'who', t: '작업자', w: 64, c: true },
       { k: '_act', t: '작업', w: 104, c: true, sort: false, html: function (r) {
         return '<span class="tacts">' +
-          (r.src === 'raw' ? '<button type="button" class="tact" data-act="histEdit" data-v="' + r.rid + '">수정</button>' : '') +
+          (r.src === 'raw' ? '<button type="button" class="tact" data-act="histEdit" data-v="' + r.rid + '">수정</button>'
+                           : '<button type="button" class="tact" data-act="histEditFp" data-v="' + r.rid + '">수정</button>') +
           '<button type="button" class="tact danger" data-act="histDel" data-v="' + r.src + ':' + r.rid + '">삭제</button></span>';
       } }
     ];
@@ -331,8 +332,64 @@
     });
   });
 
-  /* 삭제 — 원료육은 tx_undo, 완제품은 fp_tx_undo (재고가 같이 되돌아간다) */
-  A.act('histDel', function (v) {
+  /* v4.0.5 — 완제품·부재료·부자재 입출고 줄 수정 (날짜 · 거래처 · 비고)
+     수량은 재고가 같이 움직이므로 여기서 고치지 않고 [삭제] 후 다시 넣게 한다. */
+  A.act('histEditFp', function (v) {
+    var id = Number(v), g = null, i;
+    for (i = 0; i < S.FP.fpLogs.length; i++) if (Number(S.FP.fpLogs[i].id) === id) { g = S.FP.fpLogs[i]; break; }
+    if (!g) { A.toast('그 줄을 찾지 못했습니다.', 'err'); return; }
+    var isIn = g.t === 'IN';
+    var sitePrefix = /^현장:/.test(g.p || '');
+    var partnerVal = sitePrefix ? String(g.p).replace(/^현장:/, '') : (g.p || '');
+    var body = '<div class="stat-line"><span>' + esc(g.n) + '</span><span>' +
+      badge(isIn ? '입고' : '출고', isIn ? 'blue' : 'green') + '</span>' +
+      (g.unit ? '<span>' + qty(g.q, g.unit) + '</span>' : '') + '</div>' +
+      '<label class="field"><span>날짜</span>' + A.dateInput(g.d, 'feDate') + '</label>' +
+      '<label class="field" style="margin-top:10px"><span>' + (isIn ? '거래처 · 매입처' : (sitePrefix ? '현장 · 출고처' : '거래처 · 출고처')) + '</span>' +
+      '<input class="inp" id="fePartner" value="' + esc(partnerVal) + '" placeholder="거래처 검색" autocomplete="off"></label>' +
+      '<label class="field" style="margin-top:10px"><span>비고</span><input class="inp" id="feNote" value="' + esc(A.cleanNote(g.note) || '') + '"></label>' +
+      '<p class="hint" style="margin:9px 0 0">날짜·거래처·비고만 고칩니다. 수량이 틀렸으면 이 줄을 [삭제]한 뒤 다시 넣어 주세요(재고가 같이 돌아갑니다).</p>';
+    A.openSheet({
+      title: '입출고 수정', sub: g.n, body: body,
+      footer: '<button class="btn ghost" data-x="cancel">취소</button><div class="spacer"></div><button class="btn primary" data-x="save">저장</button>',
+      mount: function (box, sh) {
+        A.bindCombo(box.querySelector('#fePartner'), function (q) {
+          return (ERP.partnerList() || []).filter(function (p) {
+            if (p.off) return false;
+            if (A.partnerOff && A.partnerOff(p.no || p.noFmt || p.n)) return false;
+            return !q || ERP.smartHit(p.hay, q);
+          }).slice(0, 24).map(function (p) {
+            return { title: p.n || p.a, sub: p.a && p.a !== p.n ? p.a : (p.biz || ''), value: p.n || p.a };
+          });
+        }, null);
+        box.querySelector('[data-x="cancel"]').onclick = sh.close;
+        box.querySelector('[data-x="save"]').onclick = function () {
+          var dt = box.querySelector('#feDate').value.trim();
+          var date = dt ? A.parseSmartDate(dt) : g.d;
+          if (!date) { A.toast('날짜를 확인해 주세요.', 'err'); return; }
+          var pn = box.querySelector('#fePartner').value.trim();
+          var note = box.querySelector('#feNote').value.trim();
+          var partner = (sitePrefix && pn) ? '현장:' + pn : pn;
+          var btn = box.querySelector('[data-x="save"]'); btn.disabled = true;
+          SB.db.fpLogUpdate({ id: id, date: date, partner: partner, note: note }).then(function () {
+            var chg = [];
+            if (date !== g.d) chg.push('날짜 ' + g.d + '→' + date);
+            if (partner !== (g.p || '')) chg.push('거래처 ' + (g.p || '없음') + '→' + (partner || '없음'));
+            if (note !== (A.cleanNote(g.note) || '')) chg.push('비고 수정');
+            return SB.db.auditAdd({
+              action_type: '정보수정', target_type: '완제품', target_id: 'fplog:' + id, product_name: g.n,
+              summary: chg.join(' · ') || '입출고 줄 수정', before_val: g.d + ' ' + (g.p || ''), after_val: date + ' ' + (partner || ''),
+              reason: '입출고 수정', actor_email: S.user.email || '', actor_name: S.user.name || ''
+            }).then(null, function () { return null; });
+          }).then(function () {
+            sh.close(); A.toast('수정했습니다.', 'ok'); A.load({ force: true });
+          }, function (err) { btn.disabled = false; A.toast((err && err.message) || '수정하지 못했습니다.', 'err', 6000); });
+        };
+      }
+    });
+  });
+
+  /* 삭제 — 원료육은 tx_undo, 완제품은 fp_tx_undo (재고가 같이 되돌아간다) */  A.act('histDel', function (v) {
     var p = String(v).split(':'), src = p[0], id = Number(p[1]);
     var row = null, i;
     if (src === 'raw') { for (i = 0; i < S.ST.logs.length; i++) if (Number(S.ST.logs[i].dbid) === id) row = S.ST.logs[i]; }

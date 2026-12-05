@@ -881,7 +881,7 @@
   }
   function localPartnerList() {
     var st = pStore();
-    return st.add.map(function (x) { return { no: '', noFmt: '', a: x.n, n: x.n, tel: x.tel || '', own: '', biz: '', item: x.memo || '', addr: '', _local: true }; });
+    return st.add.map(function (x) { return { no: '', noFmt: '', a: x.n, n: x.n, tel: x.tel || '', own: x.own || '', biz: '', item: x.memo || '', addr: '', _local: true }; });
   }
   (function patchPartnerList() {
     try {
@@ -1020,7 +1020,7 @@
           if (p) {
             st.edit[p.key] = { n: nm, tel: box.querySelector('#pnTel').value.trim(), own: box.querySelector('#pnOwn').value.trim() };
           } else {
-            st.add.push({ n: nm, tel: box.querySelector('#pnTel').value.trim(), memo: box.querySelector('#pnMemo').value.trim() });
+            st.add.push({ n: nm, tel: box.querySelector('#pnTel').value.trim(), own: box.querySelector('#pnOwn').value.trim(), memo: box.querySelector('#pnMemo').value.trim() });
           }
           pSaveStore(st); sh.close(); A.toast('저장했습니다.', 'ok'); A.render();
         };
@@ -1072,7 +1072,7 @@
       '<div class="kv"><span>변경이력</span><b>' + ((S.audit && S.audit.rows || []).length) + '건</b></div>' +
       '<div class="row" style="margin-top:12px"><button class="btn ghost" data-act="goAudit">변경이력 보기</button>' +
       '<button class="btn ghost" data-act="goExcel">엑셀 (일괄 입고 · 내보내기)</button></div></div></div>';
-    h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>이 ERP가 일하는 방식</h2><span class="h-sub">v4.0.4 · 2026-12-06</span></div><div class="card-b">' +
+    h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>이 ERP가 일하는 방식</h2><span class="h-sub">v4.0.5 · 2026-12-06</span></div><div class="card-b">' +
       '<div class="kv"><span>품목 틀</span><b>원료육 · 완제품 · 부재료 · 부자재</b></div>' +
       '<div class="kv"><span>입력</span><b>입고 · 해동·이동 · 출고 3가지</b></div>' +
       '<div class="kv"><span>저장</span><b>재고와 입출고 이력에 바로 반영</b></div>' +
