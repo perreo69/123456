@@ -39,8 +39,8 @@ body.sheet-open{overflow:hidden}
 .login-view{background:radial-gradient(1100px 520px at 50% -12%,#17273F 0%,#0A1526 62%,#070F1C 100%)}
 .login-card{border-radius:14px;border:1px solid rgba(255,255,255,.07);border-top:3px solid #3B82F6;
   box-shadow:0 24px 60px rgba(4,10,20,.45),0 2px 8px rgba(4,10,20,.3);padding:24px 24px 18px}
-.login-card .logo{background:linear-gradient(150deg,#3B82F6,#1D4ED8);border-radius:9px;
-  box-shadow:0 2px 8px rgba(37,99,235,.45),inset 0 1px 0 rgba(255,255,255,.25)}
+.login-card .logo{width:42px;height:42px;padding:5px;border-radius:50%;background:var(--navy);
+  box-shadow:0 2px 8px rgba(10,21,38,.28)}
 .login-brand h1{font-size:18px;font-weight:800;letter-spacing:-.03em}
 .login-brand h1 .prod{font-weight:800;letter-spacing:.04em}
 .login-brand p{font-size:11px;color:var(--mute-2)}
@@ -58,10 +58,8 @@ body.sheet-open{overflow:hidden}
 .appbar .ab-menu{display:none;width:34px;height:34px;border-radius:8px;place-items:center;color:#A9B7CC}
 .appbar .ab-menu svg{width:20px;height:20px}
 .ab-brand{display:flex;align-items:center;gap:9px;flex:0 0 auto}
-.ab-mark{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;
-  background:linear-gradient(150deg,#3B82F6 0%,#1D4ED8 100%);color:#fff;
-  box-shadow:0 2px 7px rgba(37,99,235,.45),inset 0 1px 0 rgba(255,255,255,.25);
-  font-size:15px;font-weight:800;letter-spacing:-.5px;line-height:1}
+.ab-mark{width:30px;height:30px;display:block;flex:0 0 auto;object-fit:contain;
+  background:none;box-shadow:none}
 .ab-name{display:flex;flex-direction:column;line-height:1.1;white-space:nowrap}
 .ab-name b{font-size:13px;font-weight:700;color:#fff;letter-spacing:-.025em}
 .ab-name .ab-sub{font-style:normal;font-size:9px;color:#7C8CA6;letter-spacing:.11em;margin-top:2px;
@@ -758,7 +756,7 @@ textarea.inp{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-h
   .appbar{padding:0 10px 0 8px;gap:6px}
   .appbar .ab-menu{display:grid;order:-1;width:34px;height:34px}
   .ab-brand{gap:8px}
-  .ab-mark{width:26px;height:26px;border-radius:7px}
+  .ab-mark{width:28px;height:28px}
   .ab-name b{font-size:13.5px}
   .ab-name .ab-sub{font-size:8.5px;letter-spacing:.06em}
   .tnav{display:none}
@@ -1103,7 +1101,7 @@ textarea.inp{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-h
   /* 헤더 — 로고 + 이름 1줄 */
   .appbar{padding:0 10px 0 6px;gap:6px}
   .ab-brand{flex-direction:row;align-items:center;gap:7px;min-width:0}
-  .appbar .ab-mark{display:grid;width:26px;height:26px;border-radius:7px;flex:0 0 auto}
+  .appbar .ab-mark{display:block;width:28px;height:28px;flex:0 0 auto}
   .ab-name{flex-direction:row;align-items:baseline;gap:0;min-width:0;line-height:1}
   .ab-name b{font-size:13.5px;line-height:1;white-space:nowrap}
   .ab-name .ab-sub{display:none}
@@ -1630,3 +1628,12 @@ textarea.inp{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-h
   .msort-ck svg{width:19px;height:19px}
   .msort-hint{font-size:12px}
 }
+
+/* ============================================================================
+   v3.5.7 (2026-12-05) — 공식 로고 · 파비콘
+   ----------------------------------------------------------------------------
+   · 헤더(딥네이비)와 로그인의 파란 큐브 SVG 를 회사 로고(assets/logo.png)로 교체
+   · 로고는 흰 배경만 지운 투명 PNG — 크림 링과 붉은 물방울이 헤더 위에서 그대로 살아난다
+   · 파비콘(assets/favicon-32.png) · iOS 홈화면(assets/apple-touch-icon.png) 추가
+   ============================================================================ */
+.ab-mark,.logo{object-fit:contain}
