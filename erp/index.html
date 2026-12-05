@@ -391,7 +391,7 @@ html body #gate #message:empty{display:none!important}
     try{
       const doc=frame.contentDocument,url=new URL(frame.contentWindow.location.href);
       if(url.origin!==location.origin||url.pathname!==new URL(APP,location.href).pathname||!doc?.getElementById('sidebar')||doc.getElementById('erp-bottom-module'))return;
-      const script=doc.createElement('script');script.id='erp-bottom-module';script.src=new URL('mobile-bottom-nav-v2.js?v=work-shortcuts-20261206',location.href).href;doc.head.append(script);
+      const script=doc.createElement('script');script.id='erp-bottom-module';script.src=new URL('mobile-bottom-nav-v2.js?v=menu-rows-20261206',location.href).href;doc.head.append(script);
     }catch(e){console.warn('Mobile menu unavailable',e);}
   });
 })();
@@ -536,4 +536,4 @@ new MutationObserver(sync).observe(document.body,{subtree:true,attributes:true,a
 window.addEventListener('resize',sync);window.visualViewport?.addEventListener('resize',sync);
 window.visualViewport?.addEventListener('scroll',sync);document.addEventListener('close',sync,true);sync();
 })();
-</script><link rel="stylesheet" href="./ui-standard-20261206.css?v=rhythm2"></body></html>
+</script><link rel="stylesheet" href="./ui-standard-20261206.css?v=approved3"></body></html>

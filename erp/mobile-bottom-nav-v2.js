@@ -96,7 +96,7 @@ bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return
 const cardMenu=document.createElement('dialog');
 cardMenu.id='erpMobileCardMenu';
 cardMenu.setAttribute('aria-labelledby','erpMobileCardTitle');
-cardMenu.innerHTML='<div class="erp-card-menu-head"><div><h2 id="erpMobileCardTitle">메뉴</h2><button class="erp-card-menu-close" type="button" data-sheet-close aria-label="메뉴 닫기" autofocus>'+I('x')+'</button></div></div><div class="erp-card-menu-body"></div>';
+cardMenu.innerHTML='<div class="erp-card-menu-head"><div><h2 id="erpMobileCardTitle">전체 메뉴</h2><button class="erp-card-menu-close" type="button" data-sheet-close aria-label="메뉴 닫기" autofocus>'+I('x')+'</button></div></div><div class="erp-card-menu-body"></div>';
 document.body.append(cardMenu);
 const cardMenuStyle=document.createElement('style');
 cardMenuStyle.textContent=`
@@ -105,56 +105,39 @@ cardMenuStyle.textContent=`
 html.erp-card-menu-enabled #sidebar,html.erp-card-menu-enabled #navscrim{display:none!important}
 html body #erpMobileCardMenu[open]{display:flex!important;flex-direction:column;position:fixed;inset:0!important;width:100%;height:100%;height:100dvh;max-width:none;max-height:none!important;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;min-height:0;background:#fff;color:#152a45;box-shadow:none}
 #erpMobileCardMenu::backdrop{background:#fff}
-#erpMobileCardMenu .erp-card-menu-head{flex:none;padding:env(safe-area-inset-top,0px) 18px 0;background:#fff}
-#erpMobileCardMenu .erp-card-menu-head>div{display:flex;align-items:center;justify-content:space-between;min-height:63px;border-bottom:1px solid #dce6f0}
-#erpMobileCardMenu h2{margin:0;font-size:25px;line-height:1.15;letter-spacing:-.035em}
-#erpMobileCardMenu .erp-card-menu-close{display:grid;place-items:center;width:45px;min-width:45px;min-height:45px;padding:0;border:0;border-radius:50%;background:#edf2f8;color:#405b76;box-shadow:none}
-#erpMobileCardMenu .erp-card-menu-close .ico{width:21px;height:21px}
-#erpMobileCardMenu .erp-card-menu-body{overflow:auto;overscroll-behavior:contain;min-height:0;padding:12px 18px calc(13px + env(safe-area-inset-bottom,0px));scrollbar-width:thin}
-#erpMobileCardMenu .erp-card-list{display:grid;gap:9px}
-#erpMobileCardMenu .erp-mobile-card{display:grid;grid-template-columns:45px minmax(0,1fr) 16px;align-items:center;gap:12px;width:100%;min-height:72px;padding:9px 11px;text-align:left;border:1px solid #d7e3f0;border-radius:13px;background:#fff;color:#152a45;box-shadow:none;white-space:normal;touch-action:manipulation}
-#erpMobileCardMenu .erp-mobile-card[aria-current=page]{background:#f2f7ff;border-color:#9bb8df}
-#erpMobileCardMenu .erp-card-icon{display:grid;place-items:center;width:45px;height:45px;border-radius:11px;color:#245bac;background:#eaf2ff}
-#erpMobileCardMenu .erp-card-icon svg{width:23px;height:23px;margin:0}
-#erpMobileCardMenu .erp-mobile-card strong,#erpMobileCardMenu .erp-mobile-card small{display:block;line-height:1.32;overflow-wrap:anywhere}
-#erpMobileCardMenu .erp-mobile-card strong{font-size:18px;letter-spacing:-.025em}
-#erpMobileCardMenu .erp-mobile-card small{margin-top:4px;font-size:13px;color:#506680}
-#erpMobileCardMenu .erp-mobile-card>.ico{width:16px;height:16px;color:#587994}
-#erpMobileCardMenu .erp-menu-work{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 9px;margin:2px 0}
-#erpMobileCardMenu .erp-menu-work h3{grid-column:1/-1;margin:0 0 0 2px;color:var(--mr-muted,#506680);font-size:13px;line-height:1.25}
-#erpMobileCardMenu .erp-menu-work button{display:grid;place-items:center;min-width:0;min-height:44px;padding:6px;border:1px solid var(--mr-border,#d7e3f0);border-radius:var(--mr-radius,8px);background:var(--mr-surface,#fff);color:var(--mr-ink,#152a45);font-size:14px;font-weight:650;box-shadow:none}
-#erpMobileCardMenu .erp-menu-work button[aria-current=page]{background:var(--mr-selected,#eaf2ff);border-color:var(--mr-primary,#145bc7);color:var(--mr-primary,#145bc7)}
-#erpMobileCardMenu .erp-menu-extra{margin-top:10px}
-#erpMobileCardMenu .erp-menu-extra summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;padding:3px 6px;cursor:pointer;color:#46627f;font-size:14px;font-weight:650;list-style:none}
-#erpMobileCardMenu .erp-menu-extra summary::-webkit-details-marker{display:none}
-#erpMobileCardMenu .erp-menu-extra[open]>summary .ico{transform:rotate(180deg)}
-#erpMobileCardMenu .erp-menu-extra h3{margin:8px 6px 2px;font-size:13px;color:#506680}
-#erpMobileCardMenu .erp-menu-extra button[aria-current=page]{background:var(--ws-soft,#e8f4ff);border-color:#9bbef0;color:var(--ws-dark,#095cbd)}
-#erpMobileCardMenu .erp-menu-extra button{min-height:44px;width:100%;justify-content:flex-start;margin:2px 0;padding:7px 10px;border:1px solid #e3ebf5;box-shadow:none;border-radius:8px;background:#fff;text-align:left;white-space:normal}
-#erpMobileCardMenu :is(button,summary):focus-visible{outline:2px solid #2867bd;outline-offset:-2px}
+#erpMobileCardMenu .erp-card-menu-head{flex:none;padding:env(safe-area-inset-top,0px) 18px 0;background:#263345;color:#fff}
+#erpMobileCardMenu .erp-card-menu-head>div{display:flex;align-items:center;justify-content:space-between;min-height:60px}
+#erpMobileCardMenu h2{margin:0;font-size:21px;line-height:1.2;letter-spacing:-.03em;color:inherit}
+#erpMobileCardMenu .erp-card-menu-close{display:grid;place-items:center;width:44px;min-width:44px;min-height:44px;padding:0;border:0;border-radius:8px;background:#3b485c;color:#fff;box-shadow:none}
+#erpMobileCardMenu .erp-card-menu-close .ico{width:20px;height:20px}
+#erpMobileCardMenu .erp-card-menu-body{flex:1;overflow:auto;overscroll-behavior:contain;min-height:0;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));scrollbar-width:thin}
+#erpMobileCardMenu .erp-menu-section + .erp-menu-section{margin-top:12px}
+#erpMobileCardMenu .erp-menu-section h3{margin:0 6px 4px;line-height:20px;font-size:12px;font-weight:700;color:var(--mr-muted,#506075)}
+#erpMobileCardMenu .erp-menu-settings{padding-top:8px;border-top:1px solid var(--mr-border,#cbd5e1)}
+#erpMobileCardMenu .erp-menu-row{display:grid;grid-template-columns:20px minmax(0,1fr) 16px;align-items:center;gap:14px;width:100%;min-height:48px;padding:7px 13px;text-align:left;border:0;border-radius:8px;background:var(--mr-surface,#fff);color:var(--mr-ink,#1f2937);box-shadow:none;font-size:16px;line-height:1.3;font-weight:550;white-space:normal;touch-action:manipulation}
+#erpMobileCardMenu .erp-menu-row:not([aria-current]) .erp-menu-label{position:relative}
+#erpMobileCardMenu .erp-menu-row:not([aria-current]) .erp-menu-label::after{content:"";position:absolute;inset:auto -28px -13px 0;border-bottom:1px solid var(--mr-subtle,#eef2f7);pointer-events:none}
+#erpMobileCardMenu .erp-menu-row[aria-current=page]{color:var(--mr-primary,#145bc7);background:var(--mr-selected,#eaf2ff);font-weight:750}
+#erpMobileCardMenu .erp-menu-row .ico{width:18px;height:18px;margin:0;color:var(--mr-muted,#506075)}
+#erpMobileCardMenu .erp-menu-row[aria-current=page] .ico{color:inherit}
+#erpMobileCardMenu button:focus-visible{outline:2px solid var(--mr-primary,#145bc7);outline-offset:-2px}
 }
 @media print{#erpMobileCardMenu{display:none!important}}
 `;
 document.head.append(cardMenuStyle);
 const cardTrigger=document.getElementById('hamb');
 const cardArea=cardMenu.querySelector('.erp-card-menu-body');
-const extraGroups=()=>[
- ['재고 분류', categories().map(x=>[x.name,'stock',x.name])],
- ['기초정보', [['브랜드','page','브랜드관리'],['품목분류','page','품목분류관리']]],
- ['화면 설정', [['하단 메뉴 편집','edit','']]]
+const menuSections=[
+ ['바로가기', [['대시보드','dashboard','대시보드'],['재고','box','재고현황'],['입출고 입력','plus','','input'],['입출고 내역','list','입출고내역']]],
+ ['기초정보', [['품목','tag','품목관리'],['거래처','partner','거래처관리']]],
+ ['업무', [['일정관리','calendar','일정관리'],['업무전달','message','업무공유']]],
+ ['', [['설정','settings','환경설정']]]
 ];
-const workMenuItems=[['일정관리','일정관리'],['업무전달','업무공유']];
-const cardItems=[
- ['대시보드','입출고와 재고 알림','dashboard','대시보드'],
- ['재고','품목별 재고 확인','box','재고현황'],
- ['입출고 입력','입고·출고·이동 등록','plus','','input'],
- ['입출고 내역','입고·출고·이동 기록','list','입출고내역'],
- ['품목','품목과 분류 조회','tag','품목관리'],
- ['거래처','등록 거래처 조회','partner','거래처관리'],
- ['설정','화면과 계정','settings','환경설정']
-];
+const menuParents={'브랜드관리':'품목관리','품목분류관리':'품목관리','변경이력':'환경설정','사용자관리':'환경설정','권한관리':'환경설정'};
 const sheetIcons={
- dashboard:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+ dashboard:'M3 10l9-7 9 7M5 9v12h14V9M9 21v-8h6v8',
+ message:'M3 4h18v12H10l-5 4v-4H3z M7 8h10 M7 12h7',
+ check:'M5 12l4 4L19 6',
  tag:'M3 3h9l9 9-9 9-9-9z M7.5 7.5h.01',
  partner:'M3 9l9-6 9 6H3z M5 20h14 M7 11v7 M12 11v7 M17 11v7',
  chevron:'M9 6l6 6-6 6'
@@ -162,13 +145,12 @@ const sheetIcons={
 const sheetIcon=k=>sheetIcons[k]?'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="'+sheetIcons[k]+'"/></svg>':I(k);
 let sheetClosing=false,sheetNext=null,sheetFrom=null,sheetTimer=0;
 function drawCardMenu(){
- const view=page,entry=entryActive(),group=mobilePageGroup(view),extras=extraGroups();
- const primary=entry?cardItems.find(x=>x[4]==='input'):cardItems.find(x=>x[4]!=='input'&&x[3]===group);
- const exactExtra=primary?null:extras.flatMap(([,items])=>items).find(([,kind,target])=>kind==='page'&&target===view);
- const marker=(yes)=>yes?' aria-current="page"':'';
- const renderCard=item=>{const [label,note,ic,target,kind='page']=item;return '<button type="button" class="erp-mobile-card" data-sheet-action="'+kind+'" data-sheet-target="'+esc(target)+'"'+marker(item===primary)+'><span class="erp-card-icon">'+sheetIcon(ic)+'</span><span><strong>'+esc(label)+'</strong><small>'+esc(note)+'</small></span>'+sheetIcon('chevron')+'</button>'};
- const workSection='<section class="erp-menu-work" aria-labelledby="erpMobileWorkLabel"><h3 id="erpMobileWorkLabel">업무</h3>'+workMenuItems.map(([label,target])=>'<button type="button" data-sheet-action="page" data-sheet-target="'+esc(target)+'"'+marker(!entry&&target===view)+'>'+esc(label)+'</button>').join('')+'</section>';
- cardArea.innerHTML='<nav class="erp-card-list" aria-label="주 메뉴">'+cardItems.slice(0,4).map(renderCard).join('')+workSection+cardItems.slice(4).map(renderCard).join('')+'</nav><details class="erp-menu-extra"'+(exactExtra?' open':'')+'><summary>다른 메뉴'+I('down')+'</summary>'+extras.map(([label,items])=>'<h3>'+esc(label)+'</h3>'+items.map(item=>{const [text,kind,target]=item;return '<button type="button" data-sheet-action="'+kind+'" data-sheet-target="'+esc(target)+'"'+marker(item===exactExtra)+'>'+esc(text)+'</button>'}).join('')).join('')+'</details>';
+ const view=page,entry=entryActive(),group=menuParents[view]||mobilePageGroup(view);
+ const renderRow=([label,ic,target,kind='page'])=>{
+  const current=entry?kind==='input':kind==='page'&&target===group;
+  return '<button type="button" class="erp-menu-row" data-sheet-action="'+kind+'" data-sheet-target="'+esc(target)+'"'+(current?' aria-current="page"':'')+'>'+sheetIcon(ic)+'<span class="erp-menu-label">'+esc(label)+'</span>'+sheetIcon(current?'check':'chevron')+'</button>';
+ };
+ cardArea.innerHTML='<nav aria-label="주 메뉴">'+menuSections.map(([label,items],index)=>'<section class="erp-menu-section'+(label?'':' erp-menu-settings')+'"'+(label?' aria-labelledby="erpMenuSection'+index+'"':' aria-label="설정"')+'>'+(label?'<h3 id="erpMenuSection'+index+'">'+esc(label)+'</h3>':'')+items.map(renderRow).join('')+'</section>').join('')+'</nav>';
  cardArea.scrollTop=0;
 }
 const menuHistoryKey='__mirstarCardMenu';
