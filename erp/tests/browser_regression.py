@@ -223,6 +223,34 @@ def phone_keyboard_popup(page, app, frame, main):
             expect(panel).not_to_be_visible()
     print('Mobile keyboard geometry: vendor, item, schedule and receipt inputs and Save are visible',flush=True)
 
+def browser_back_keeps_dirty_receipt(page, ctx, app, frame, main):
+    """Native Chromium back, with and without a dirty transaction."""
+    app.evaluate("go('입출고내역')")
+    main.locator('[data-new="입고입력"]').click()
+    client=ctx.new_cdp_session(page)
+    nav=client.send("Page.getNavigationHistory")
+    entries=nav["entries"]
+    previous=entries[nav["currentIndex"]-1]["id"]
+    field=frame.locator('#editor [name="수량"]')
+    field.click()
+    field.fill('2')
+    assert app.evaluate("txDraftDirty()")
+    seen=[]
+    def dismiss(d):
+        seen.append(d.type)
+        d.dismiss()
+    page.on("dialog",dismiss)
+    try:
+        client.send("Page.navigateToHistoryEntry", {"entryId":previous})
+        expect(frame.locator("#editor")).to_be_visible()
+        expect(field).to_have_value('2')
+        assert seen==["beforeunload"],seen
+    finally:
+        page.remove_listener("dialog",dismiss)
+    field.fill('')
+    assert not app.evaluate("txDraftDirty()")
+    print('Browser Back prompted on a dirty receipt, cancel preserved the draft',flush=True)
+
 def run(browser, label, width, height, mobile):
     context = browser.new_context(viewport={"width":width,"height":height}, is_mobile=mobile, has_touch=mobile, device_scale_factor=1)
     page = context.new_page()
@@ -234,6 +262,8 @@ def run(browser, label, width, height, mobile):
         url = req.request.url
         if url == ORIGIN + "/":
             req.fulfill(status=200, content_type="text/html; charset=utf-8", body=HOST)
+        elif url == ORIGIN + "/before":
+            req.fulfill(status=200, content_type="text/html; charset=utf-8", body="<!doctype html><title>Previous test page</title>")
         elif url == ORIGIN + "/erp-next/operating.html":
             req.fulfill(status=200, content_type="text/html; charset=utf-8", body=SOURCE)
         elif url == ORIGIN + "/erp/mirstar-brand-20261205.png":
@@ -242,6 +272,7 @@ def run(browser, label, width, height, mobile):
             req.abort()
     context.route("**/*", route)
     try:
+        page.goto(ORIGIN + "/before", wait_until="domcontentloaded")
         page.goto(ORIGIN + "/", wait_until="domcontentloaded")
         frame = page.frame_locator("iframe")
         main = frame.locator("#main")
@@ -300,6 +331,13 @@ def run(browser, label, width, height, mobile):
         for style_id in ("erp-mobile-popup-fixed","erp-mobile-sort-ui","erp-mobile-edit-unified"):
             css=re.search(r'<style id="'+style_id+r'">(.*?)</style>',shell_source,re.S)
             assert css,style_id
+            app.add_style_tag(content=css.group(1))
+        browser_back_keeps_dirty_receipt(page, context, app, frame, main)
+        page.reload(wait_until="domcontentloaded")
+        expect(main.locator("h1")).to_be_visible()
+        app=page.frames[1]
+        for style_id in ("erp-mobile-popup-fixed","erp-mobile-sort-ui","erp-mobile-edit-unified"):
+            css=re.search(r'<style id="'+style_id+r'">(.*?)</style>',shell_source,re.S)
             app.add_style_tag(content=css.group(1))
         if mobile: phone_keyboard_popup(page, app, frame, main)
         master_single_validation(page, app, frame, main)
