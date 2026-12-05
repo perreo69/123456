@@ -215,7 +215,17 @@ def run(browser, label, width, height, mobile):
         expect(frame.locator("body>header")).to_have_css("background-color","rgb(46, 46, 46)")
         expect(frame.locator("#brandHome")).to_have_css("color","rgb(255, 255, 255)")
         expect(main.locator("#filterbtn")).to_have_css("background-color","rgb(74, 74, 74)")
-        expect(main.locator("#csv")).to_have_css("background-color","rgb(8, 123, 68)")
+        expect(main.locator("#csv")).to_have_css("background-color","rgb(0, 125, 70)")
+        expect(main.locator(".stock-color-mix")).to_have_attribute("aria-label","보관상태별 중량: 냉동 4 kg, 해동 4 kg")
+        expect(main.locator(".stock-color-mix>i")).to_have_count(2)
+        expect(main.locator(".stock-color-mix i[data-stock-color=frozen]")).to_have_css("background-color","rgb(22, 140, 250)")
+        expect(main.locator(".stock-color-mix i[data-stock-color=thawed]")).to_have_css("background-color","rgb(182, 228, 38)")
+        expect(main.locator(".stock-color-state[data-stock-color=thawed]").first).to_be_visible()
+        assert app.evaluate("""()=>{const r={'보관상태':'냉장','단위':'kg','수량':2};const bar=stockMixHtml([r,{...r,'단위':'개','수량':99}]);return bar.includes('냉장 2 kg')&&bar.includes('chilled')&&stockMixHtml([{...r,'단위':'개'}])===''&&stockExpiryTag(-1).includes('late')&&stockExpiryTag(5).includes('D-5')&&stockExpiryTag(8)===''&&stockExpiryTag(null)===''}""")
+        main.locator("#search").fill("없는품목")
+        expect(main.locator(".stock-color-mix")).to_have_count(0)
+        main.locator("#search").fill("")
+        expect(main.locator(".stock-color-mix")).to_be_visible()
         assert app.evaluate("""()=>inventory().filter(r=>r['분류']==='원료육').map(r=>[r['창고'],Number(r['수량'])]).sort()""")==[["냉동고",4],["냉장고",4]]
         if mobile:
             expect(main.locator("table.raw-meat-fit")).to_have_count(0)

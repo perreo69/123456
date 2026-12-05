@@ -120,7 +120,7 @@ async function openERP(){
   if(ticket!==epoch)return;
   session=s;companyBody=st.data.body;personalBody=personal.data?.body||{};revision=Number(st.data.revision);personalRevision=Number(personal.data?.revision||0);lastCompany=JSON.stringify(companyBody);lastPersonal=JSON.stringify(personalBody);blocked=false;
   staffName=staff.display_name||'';staffAdmin=staff.is_admin;updateWho();$('staffLinkTools').hidden=!staff.is_admin;
-  gate.hidden=true;shell.hidden=false;shell.classList.remove('save-blocked');frame.inert=false;frame.style.pointerEvents='';frame.src=APP+'?v=20261205-sabang-palette&t='+Date.now();notice('연결됨 · 서버 저장');void window.erpPush?.afterLogin();
+  gate.hidden=true;shell.hidden=false;shell.classList.remove('save-blocked');frame.inert=false;frame.style.pointerEvents='';frame.src=APP+'?v=20261205-stock-colors&t='+Date.now();notice('연결됨 · 서버 저장');void window.erpPush?.afterLogin();
   clearInterval(pollTimer);pollTimer=setInterval(()=>void sync(),4000);
  }catch(e){await closeERP();msg.textContent=e.message;await db.auth.signOut();}finally{loading=false;}
 }

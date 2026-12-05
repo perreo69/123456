@@ -1219,6 +1219,35 @@ body #erpMobileCardMenu .erp-card-icon{background:var(--sb-soft);color:var(--sb-
 body #erpMobileCardMenu .erp-mobile-card small{color:var(--ws-muted)}
 }
 </style>
+<style id="erp-stock-colors">
+@media screen{
+body:has(#main > .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) #sidebar .navsub.active{background:#086df0;color:#fff}
+body:has(#main > .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) #erpBottomNav button[aria-current="page"]{color:#086df0}
+body:has(#main > .logistics-tabs > button[data-page="재고현황"][aria-current="page"])>header #brandHome .logo{color:#fff!important}
+#main:has(> .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) .stockmetrics .stockmetric{background:#fff;border-top-color:#d7dee5}
+#main:has(> .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) .stockmetrics .num{color:#222936}
+#main:has(> .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) .erp-result-tools #csv{background:#007d46!important;border-color:#007d46!important}
+#main:has(> .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) .stock-mobile-item .stock-mobile-qty{color:#1a2939}
+#main:has(> .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) .ux-lot-actions [data-ux-stock-action=out]{color:#0865d9;border-color:#a5cdfd}
+#main:has(> .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) .ux-lot-actions [data-ux-stock-action=move]{color:#136f48;border-color:#a4d9ba}
+#main .stock-color-mix-host{display:block}
+#main .stockmetrics .stockmetric:has(.stock-color-mix-host)>span{width:100%}
+#main .stock-color-mix{display:flex;height:7px;gap:2px;width:min(190px,100%);border-radius:4px;overflow:hidden;margin-top:6px}
+#main .stock-color-mix i{flex-basis:0;min-width:0;background:var(--stock-role)}
+#main [data-stock-color=frozen]{--stock-role:#168cfa;--stock-label:#0555ac}
+#main [data-stock-color=chilled]{--stock-role:#009454;--stock-label:#006b3d}
+#main [data-stock-color=thawed]{--stock-role:#b6e426;--stock-label:#3d5705}
+#main .stock-color-state{display:inline-flex;gap:5px;align-items:center;color:var(--stock-label);font-weight:750;white-space:nowrap}
+#main .stock-color-state::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--stock-role);flex:none}
+#main .stock-exp-tag{display:inline-block;font-size:11px;font-weight:800;border-radius:13px;padding:1px 7px;white-space:nowrap;line-height:1.3}
+#main .stock-exp-tag.soon{background:#ffda24;color:#312404;border:1px solid #e6b900}
+#main .stock-exp-tag.late{background:#cf2048;color:#fff;border:1px solid #cf2048}
+#main .stock-dated{white-space:nowrap}
+#main .stock-dated .stock-exp-tag{display:table;margin:2px auto 0}
+#main:has(> .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) table.raw-meat-fit tbody td{height:43px}
+@media(max-width:760px){#main .stock-color-mix{height:5px}}
+}
+</style>
 </head><body>
 <header><button class="hamb iconbtn" id="hamb" aria-label="메뉴 열기"></button><button type="button" class="brand" id="brandHome" aria-label="대시보드 홈으로 이동" title="홈으로 이동"><svg class="logo" viewBox="0 0 32 32" fill="currentColor"><path d="M15 28C4 25 1 15 2 5c9 1 14 6 14 15V28zM17 28C28 25 31 15 30 5c-9 1-13 6-13 15z"/></svg>미르스타푸드 ERP</button><div class="tagline">식품 제조·유통 ERP</div><div class="headright"><span class="preview">운영</span><button id="notice" class="iconbtn" aria-label="알림" hidden></button><button id="profile" class="iconbtn" aria-label="환경설정"></button></div></header>
 <div class="scrim" id="navscrim" hidden></div><aside id="sidebar" aria-label="주 메뉴"></aside><main id="main"></main><dialog id="menuEditor" aria-labelledby="menuEditTitle"><div class="dialoghead"><strong id="menuEditTitle">메뉴 편집</strong><button id="menuEditClose" type="button" class="iconbtn" aria-label="닫기">×</button></div><div class="menu-edit-intro"><strong id="menuDevice"></strong><small>+ / − 로 표시를 변경하세요. 순서는 손잡이를 끌거나 화살표로 변경합니다. 기본값 복원 시 개인 카테고리도 초기화됩니다.</small></div><div class="dialogbody" id="menuEditBody"></div><div class="dialogactions menu-edit-actions"><button type="button" id="menuEditReset">기본값 복원</button><button type="button" id="menuEditCancel">취소</button><button type="button" class="primary" id="menuEditSave">저장</button></div></dialog>
@@ -1570,17 +1599,35 @@ function expiryDays(value,asOf=today()){const v=String(value??'').trim();if(!val
 function expiryRows(rr=inventory(),asOf=today()){return rr.filter(r=>kg(qtyOf(r))>0).slice().sort((a,b)=>(expiryDays(a['소비기한'],asOf)??Infinity)-(expiryDays(b['소비기한'],asOf)??Infinity)||String(a['품목명']||'').localeCompare(String(b['품목명']||''),'ko'))}
 function expirySummary(rr=inventory(),asOf=today()){const all=expiryRows(rr,asOf),expired=[],soon=[],unknown=[];for(const r of all){const d=expiryDays(r['소비기한'],asOf);if(d===null)unknown.push(r);else if(d<0)expired.push(r);else if(d<=expiryAlertDays)soon.push(r)}return {all,expired,soon,unknown,alerts:[...expired,...soon]}}
 function expiryAlertPanel(a,asOf=today()){const summary='<div class="expiry-alert-summary"><span>기한 경과 <b class="'+(a.expired.length?'expiry-late':'')+'">'+a.expired.length+'건</b></span><span>7일 이내 <b class="'+(a.soon.length?'expiry-soon':'')+'">'+a.soon.length+'건</b></span></div>';const details=a.alerts.slice(0,5).map(r=>{const d=expiryDays(r['소비기한'],asOf),label=d<0?'경과 '+(-d)+'일':d===0?'오늘까지':'D-'+d;return '<div class="expiry-alert-row"><div><strong>'+esc(r['품목명'])+'</strong><small>'+esc([r['소비기한'],r['보관상태'],fmt(qtyOf(r),unitOf(r))].filter(Boolean).join(' · '))+'</small></div><b class="'+(d<0?'expiry-late':'expiry-soon')+'">'+esc(label)+'</b></div>'}).join('');return summary+(a.alerts.length?'<div class="expiry-alert-list">'+details+(a.alerts.length>5?'<small class="expiry-more">외 '+(a.alerts.length-5)+'건 · 전체보기에서 확인</small>':'')+'</div>':empty('box','소비기한 임박 재고가 없습니다.','오늘부터 7일 이내 및 기한 경과 재고를 확인합니다.'))+(a.unknown.length?'<div class="expiry-unknown">소비기한 미확인 '+a.unknown.length+'건 · 별도 확인 필요</div>':'')}
-function cards(items){return '<div class="metrics stockmetrics">'+items.map(([label,n])=>'<div class="panel metric stockmetric"><span>'+esc(label)+'<span class="num">'+n.map(v=>esc(v)).join('<br>')+'</span></span></div>').join('')+'</div>'}
+function cards(items,stockMix=null){return '<div class="metrics stockmetrics">'+items.map(([label,n],i)=>'<div class="panel metric stockmetric"><span>'+esc(label)+'<span class="num">'+n.map(v=>esc(v)).join('<br>')+'</span>'+(i===0&&stockMix!==null?'<span class="stock-color-mix-host">'+stockMix+'</span>':'')+'</span></div>').join('')+'</div>'}
 function stockSummaryValues(rr){const sum=st=>unitTotals(rr.filter(r=>!st||r['보관상태']===st));return [['전체재고',sum('')],['냉동',sum('냉동')],['해동',sum('해동')]]}
-function stockSummary(){return cards(stockSummaryValues(filtered()))}
+const stockColorRoles=new Map([['냉동','frozen'],['냉장','chilled'],['해동','thawed']]);
+function stockMixHtml(rr){
+ const counts=new Map([...stockColorRoles.keys()].map(k=>[k,0]));
+ for(const r of rr){
+  const state=r['보관상태'],value=Number(qtyOf(r));
+  if(unitOf(r)==='kg'&&counts.has(state)&&Number.isFinite(value)&&value>0)counts.set(state,counts.get(state)+value);
+ }
+ const parts=[...counts].filter(([,q])=>q>0);
+ if(!parts.length)return '';
+ const label='보관상태별 중량: '+parts.map(([state,q])=>state+' '+fmt(q,'kg')).join(', ');
+ return '<span class="stock-color-mix" role="img" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+parts.map(([state,q])=>'<i aria-hidden="true" data-stock-color="'+stockColorRoles.get(state)+'" style="flex-grow:'+q+'"></i>').join('')+'</span>';
+}
+function stockSummary(){const rr=filtered();return cards(stockSummaryValues(rr),stockMixHtml(rr))}
+function stockColorState(value){const key=stockColorRoles.get(value);return key?'<b class="stock-color-state" data-stock-color="'+key+'">'+esc(value)+'</b>':''}
+function stockExpiryTag(days){return days===null||days>expiryAlertDays?'':'<b class="stock-exp-tag '+(days<0?'late':'soon')+'">'+(days<0?'경과':days===0?'오늘까지':'D-'+days)+'</b>'}
 function refreshStockSummary(rr){
  if(page!=='재고현황'||!isMeat(stockScope.category))return;
  const nums=$('main').querySelectorAll(':scope > .stockmetrics .stockmetric .num');
  if(nums.length!==3)return;
+ const host=$('main').querySelector(':scope > .stockmetrics .stock-color-mix-host');if(host){const html=stockMixHtml(rr);if(host.innerHTML!==html)host.innerHTML=html;}
  stockSummaryValues(rr).forEach(([,values],i)=>{const html=values.map(v=>esc(v)).join('<br>');if(nums[i].innerHTML!==html)nums[i].innerHTML=html;});
 }
 function thawSummary(){const sum=(p,k)=>unitTotals(rows(p).filter(r=>r['날짜']===today()&&r['구분']===k));return cards([['오늘 해동',sum('이동입력','해동')],['해동 후 미사용',unitTotals(inventory().filter(r=>r['보관상태']==='해동'))],['오늘 현장 투입',sum('출고입력','생산 투입')],['오늘 재냉동',sum('이동입력','재냉동')]])}
-function stateCell(c,v){if(page==='소비기한관리'&&dashboardScope==='expiry'&&c==='소비기한'){const d=expiryDays(v);if(d!==null&&d<=expiryAlertDays)return esc(v)+'<span class="expiry-date-label '+(d<0?'expiry-late':'expiry-soon')+'">'+(d<0?'경과 '+(-d)+'일':d===0?'오늘까지':'D-'+d)+'</span>'}return c==='보관상태'&&['냉동','냉장','해동'].includes(v)?'<span class="storage-state" data-state="'+esc(v)+'">'+esc(v)+'</span>':esc(v??'—')}
+function stateCell(c,v){if(page==='재고현황'){
+ if(c==='보관상태'&&stockColorRoles.has(v))return stockColorState(v);
+ if(c==='소비기한'){const tag=stockExpiryTag(expiryDays(v));if(tag)return '<span class="stock-dated">'+esc(v)+tag+'</span>'}
+ }if(page==='소비기한관리'&&dashboardScope==='expiry'&&c==='소비기한'){const d=expiryDays(v);if(d!==null&&d<=expiryAlertDays)return esc(v)+'<span class="expiry-date-label '+(d<0?'expiry-late':'expiry-soon')+'">'+(d<0?'경과 '+(-d)+'일':d===0?'오늘까지':'D-'+d)+'</span>'}return c==='보관상태'&&['냉동','냉장','해동'].includes(v)?'<span class="storage-state" data-state="'+esc(v)+'">'+esc(v)+'</span>':esc(v??'—')}
 /* Validate new or edited entries only; historical replay and stock identity remain unchanged. */
 function validStockEntry(p,r){if(r['보관조건']&&!stockConditions.includes(r['보관조건']))return false;const value=String(qtyOf(r)??'').trim(),u=unitOf(r),digits=/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,3})?$/;if(!validRangeDate(String(r['날짜']||''))||!String(r['품목명']||'').trim()||!digits.test(value)||!qtyValid(value,u)||!Number.isSafeInteger(Math.round(kg(value)*1000)))return false;
 const locationOK=(st,loc)=>st==='해동'?['냉장고','현장'].includes(loc):!!st&&states.includes(st)&&stateFor(loc)===st;
@@ -2005,8 +2052,10 @@ function table(cols,rr,editable){const stockWork=page==='재고현황',expiryWor
 const norm=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
 function quickLotMeta(r,expiry){
  const lot=String(r.LOT||'').trim(),days=expiryDays(r['소비기한']);
- const flag=days===null?'미확인':days<0?'경과':days===0?'오늘까지':days<=7?'D-'+days:'';
- return '<div class="ux-lot-line"><span class="ux-lot-code">'+esc(lot?'LOT '+lot:'LOT 미등록')+'</span>'+(isMeat(r['분류'])?'<span>'+esc(r['창고']||r['보관상태']||'위치 미입력')+(r['보관상태']==='해동'?' · 해동':'')+'</span>':'')+'</div><div class="ux-expiry-line"><span>소비기한 <time>'+esc(expiry)+'</time></span>'+(flag?'<b class="'+(days!==null&&days<0?'ux-expired':'ux-expiring')+'">'+esc(flag)+'</b>':'')+'</div>';
+ const stock=page==='재고현황',state=r['보관상태'],badge=stock?stockExpiryTag(days):'';
+ const flag=days===null?'미확인':days<0?'경과':days===0?'오늘까지':days<=expiryAlertDays?'D-'+days:'';
+ const location=isMeat(r['분류'])?'<span>'+esc(r['창고']||state||'위치 미입력')+(!stock&&state==='해동'?' · 해동':'')+'</span>'+(stock?stockColorState(state):''):'';
+ return '<div class="ux-lot-line"><span class="ux-lot-code">'+esc(lot?'LOT '+lot:'LOT 미등록')+'</span>'+location+'</div><div class="ux-expiry-line"><span>소비기한 <time>'+esc(expiry)+'</time></span>'+(badge||(flag?'<b class="'+(days!==null&&days<0?'ux-expired':'ux-expiring')+'">'+esc(flag)+'</b>':''))+'</div>';
 }
 function quickLotActions(r){
  const days=expiryDays(r['소비기한']);
