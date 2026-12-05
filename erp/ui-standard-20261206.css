@@ -84,7 +84,8 @@ html body #main :is(.erp-actions-cell,.ux-lot-actions,.erp-more-menu) button{
  font-size:var(--mr-button-size)!important;line-height:1.2!important;box-shadow:none!important;
 }
 html body #main :is(.erp-page-actions,.toolbar,.erp-result-tools,.panelhead,.tx-kind-desktop,.range-quick,.catactions,.work-view-toggle,.period,.logistics-tabs,.stock-scope-bar) button,
-html body #main :is(.erp-more>summary,.quick-link,#dashPersonalEdit,#quickPersonalEdit),
+html body #main :is(.erp-more>summary,#dashPersonalEdit,#quickPersonalEdit),
+html body #main .quick-link,
 html body :is(#editor,dialog:not(#editor)) :is(.dialogactions button,.dialogfoot button,.bulk-template button),
 html body :is(#txEntryControls,.filteractions) button,
 html body #editor.tx-page[open] #closeEditor,
