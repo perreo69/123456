@@ -590,7 +590,7 @@
       if (q <= 0.004) return;
       var d = l.e ? A.daysBetween(l.e, t) : null;
       out.push({
-        kind: 'raw', catn: '원료육', id: l.dbid, n: l.n, lot: l.v || '', q: q, unit: 'kg',
+        kind: 'raw', catn: '원료육', id: l.dbid, n: l.n, lot: 'L-' + l.dbid, q: q, unit: 'kg',
         e: l.e || '', d: d, wh: (l.fq > 0.004 ? '냉동' : '냉장'), sup: l.v || '', price: l.price || 0
       });
     });
@@ -670,7 +670,7 @@
           '<div class="mc-h"><span class="mc-n">' + esc(r.n) + '</span><span class="mc-r">' + (r.kind === 'raw' ? kgv(r.q) : qty(r.q, r.unit)) + '</span></div>' +
           '<div class="mc-m"><span>' + badge(st.t, st.k === 'over' ? 'red' : (st.k === 'd7' ? 'red' : (st.k === 'd30' ? 'orange' : (st.k === 'none' ? 'purple' : '')))) + '</span>' +
           '<span>' + esc(r.wh) + '</span><span>' + A.dShort2(r.e) + '</span></div>' +
-          '<div class="mc-m"><span>' + esc(r.lot || r.sup || '') + '</span></div></div>';
+          '<div class="mc-m"><span>' + esc(r.sup || r.lot || '') + '</span></div></div>';
       });
       h += '</div>';
       return h;

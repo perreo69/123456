@@ -331,6 +331,13 @@
             if (!inp.value) inp.focus();
           });
           del.addEventListener('click', function () { d.parentNode.removeChild(d); syncQuick(); syncEmpty(); });
+          /* 검色값에서 Enter — 바로 검색 (폰·PC 같은 규칙) */
+          inp.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); box.querySelector('[data-x="apply"]').click(); }
+          });
+          sel.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); inp.focus(); }
+          });
           rowsEl.appendChild(d);
           if (focus) { try { (sel.value ? inp : sel).focus(); } catch (e) { } }
           syncQuick();

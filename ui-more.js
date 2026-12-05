@@ -722,12 +722,14 @@
         unit: p.unit, o: p.o || '', b: p.b || '', store: p.store || '' })) return false;
       return true;
     }).sort(function (a, b) { return String(a.n).localeCompare(String(b.n), 'ko'); });
-    var h = '<div class="toolbar"><div class="search"><input type="text" id="itQ" value="' + esc(F.q) + '" placeholder="품명 · 코드"></div>' +
+    var zeroBtn = '<button class="chip soft' + (F.zero ? ' on' : '') + '" data-act="itZero" data-v="1">미사용 포함</button>';
+    var addBtn = '<button class="btn sm" data-act="productNew">＋ 새 품목</button>';
+    var h = '<div class="toolbar"><div class="search"><input type="text" id="itQ" value="' + esc(F.q) + '" placeholder="' + (A.isMobile() ? '품명 검색' : '품명 · 코드') + '"></div>' +
       A.fBarBtn('items') +
       (A.catTabs ? A.catTabs(F.cat, function (v) { return 'data-act="itCat" data-v="' + v + '"'; }) : '') +
       '<div class="spacer"></div>' +
-      '<button class="chip soft' + (F.zero ? ' on' : '') + '" data-act="itZero" data-v="1">미사용 포함</button>' +
-      '<button class="btn sm" data-act="productNew">＋ 새 품목</button></div>';
+      (A.isMobile() ? '' : zeroBtn + addBtn) + '</div>' +
+      (A.isMobile() ? '<div class="chips puchips">' + zeroBtn + '<span class="spacer"></span>' + addBtn + '</div>' : '');
     if (A.isMobile()) {
       h += '<div class="mlist">';
       list.slice(0, 150).forEach(function (p) {
@@ -745,7 +747,7 @@
       { k: 'n', t: '품명', w: 290, html: function (r) { return '<span class="nm">' + esc(r.n) + '</span>' + (r.active === false ? ' ' + badge('미사용', 'red') : ''); } },
       { k: 'cat', t: '구분', w: 90 },
       { k: 'spec', t: '규격', w: 120 },
-      { k: 'unit', t: '단위', w: 58, c: true },
+      { k: 'unit', t: '단위', w: 58, c: true, html: function (r) { return esc(A.unitTxt ? A.unitTxt(r.unit) : r.unit); } },
       { k: 'stock', t: '재고', w: 90, r: true, html: function (r) { return qty(r.stock, ''); } },
       { k: 'safety', t: '안전재고', w: 92, r: true, html: function (r) { var v = A.safetyOf(r.key); return v ? nf(v) : '<span class="muted">-</span>'; } },
       { k: '_act', t: '', w: 132, c: true, sort: false, html: function (r) {
@@ -920,10 +922,12 @@
       return A.fMatch(F.fl, { n: p.n, a: p.a, own: p.own, tel: p.tel, item: p.item });
     });
     var shown = flist.slice(0, 200);
-    var h = '<div class="toolbar"><div class="search"><input type="text" id="ptQ" value="' + esc(F.q) + '" placeholder="거래처 · 사업자번호 · 대표 · 연락처"></div>' +
+    var newBtn = '<button class="btn sm" data-act="partnerNew">＋ 새 거래처</button>';
+    var h = '<div class="toolbar"><div class="search"><input type="text" id="ptQ" value="' + esc(F.q) + '" placeholder="' +
+      (A.isMobile() ? '거래처 검색' : '거래처 · 사업자번호 · 대표 · 연락처') + '"></div>' +
       A.fBar('partners') +
       '<div class="spacer"></div><span class="tiny muted">' + nf(flist.length) + ' / ' + nf(all.length) + '곳</span>' +
-      '<button class="btn sm" data-act="partnerNew">＋ 새 거래처</button></div>';
+      newBtn + '</div>';
     /* 사용/미사용 필터 칩 — 품목의 [미사용 포함] 자리를 거래처는 세 칸과 건수로 나눈다 */
     h += '<div class="chips puchips">' + PARTNER_USE.map(function (c) {
       return '<button type="button" class="chip soft' + (F.use === c[0] ? ' on' : '') + '" data-act="partnerUse" data-v="' + c[0] + '">' +
@@ -932,7 +936,7 @@
     h += '<div class="card"><div class="card-b flush"><div id="ptList" style="max-height:none">';
     shown.forEach(function (p) {
       h += '<div class="pick-row pt-row' + (p.use ? '' : ' is-off') + '" data-act="partnerOpen" data-v="' + esc(p.key) + '">' +
-        '<span class="pr-n">' + esc(p.n || p.a) +
+        '<span class="pr-n"><span class="pn-t">' + esc(p.n || p.a) + '</span>' +
         (p.use ? ' <span class="badge">사용 중</span>' : ' <span class="badge red">미사용</span>') +
         (p.local ? ' <span class="badge blue">직접 등록</span>' : '') + '</span>' +
         '<span class="pr-s">' + esc(p.a && p.a !== p.n ? p.a : '') + (p.tel ? ' · ' + esc(p.tel) : '') + (p.item ? ' · ' + esc(String(p.item).slice(0, 24)) : '') + '</span>' +
@@ -1068,7 +1072,7 @@
       '<div class="kv"><span>변경이력</span><b>' + ((S.audit && S.audit.rows || []).length) + '건</b></div>' +
       '<div class="row" style="margin-top:12px"><button class="btn ghost" data-act="goAudit">변경이력 보기</button>' +
       '<button class="btn ghost" data-act="goExcel">엑셀 (일괄 입고 · 내보내기)</button></div></div></div>';
-    h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>이 ERP가 일하는 방식</h2><span class="h-sub">v4.0.3 · 2026-12-06</span></div><div class="card-b">' +
+    h += '<div class="card" style="margin-top:14px"><div class="card-h"><h2>이 ERP가 일하는 방식</h2><span class="h-sub">v4.0.4 · 2026-12-06</span></div><div class="card-b">' +
       '<div class="kv"><span>품목 틀</span><b>원료육 · 완제품 · 부재료 · 부자재</b></div>' +
       '<div class="kv"><span>입력</span><b>입고 · 해동/이동 · 출고 3가지</b></div>' +
       '<div class="kv"><span>저장</span><b>재고와 입출고 이력에 바로 반영</b></div>' +

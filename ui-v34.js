@@ -390,8 +390,8 @@
       };
 
       /* PC — 표 */
-      h += '<div class="lt-pc"><table class="lt"><colgroup><col style="width:172px"><col style="width:auto"><col style="width:112px">' +
-        '<col style="width:92px"><col style="width:152px"><col style="width:132px"><col style="width:34px"></colgroup>' +
+      h += '<div class="lt-pc"><table class="lt"><colgroup><col style="width:104px"><col style="width:auto"><col style="width:80px">' +
+        '<col style="width:84px"><col style="width:124px"><col style="width:110px"><col style="width:30px"></colgroup>' +
         '<thead><tr><th>보관</th><th>브랜드 / 원산지 · 업체</th><th>로트</th><th>입고일</th><th>소비기한</th><th class="r">잔여</th><th></th></tr></thead><tbody>';
       lots.forEach(function (L) {
         h += '<tr><td class="whc"><span class="wchs">' + whTag(L) + '</span></td>' +
@@ -687,8 +687,13 @@
       rawQ += q; rawF += Number(l.fq || 0); rawC += Number(l.cq || 0); rawLots++;
     });
     S.FP.fps.forEach(function (p) { if (Number(p.stock || 0) > 0.0005) fgItems++; });
-    var cin = 0, cout = 0;
-    S.ST.logs.forEach(function (e) { if (e.d !== t) return; if (e.t === 'in') cin++; else if (e.t !== 'thaw' && e.t !== 're') cout++; });
+    var cin = 0, cout = 0, cth = 0;
+    S.ST.logs.forEach(function (e) {
+      if (e.d !== t) return;
+      if (e.t === 'in') cin++;
+      else if (e.t === 'thaw' || e.t === 're') cth++;
+      else cout++;
+    });
     S.FP.fpLogs.forEach(function (g) { if (g.d !== t || g.undone) return; if (g.t === 'IN') cin++; else cout++; });
     var alerts = [];
     try { alerts = A.expiryAlerts() || []; } catch (e) { }
@@ -707,7 +712,7 @@
     h += '</div><div class="hright">';
     h += '<div class="hstat"><em>원료육 재고</em><b>' + nf(rawQ, 2) + '<small>kg</small></b><i>' + nf(rawLots) + '로트</i></div>';
     h += '<div class="hstat"><em>완제품·부재료·부자재</em><b>' + nf(fgItems) + '<small>개</small></b><i>등록 ' + nf(S.FP.fps.length) + '개</i></div>';
-    h += '<div class="hstat"><em>오늘 입출고</em><b>' + nf(cin + cout) + '<small>건</small></b><i>입고 ' + cin + ' · 출고 ' + cout + '</i></div>';
+    h += '<div class="hstat"><em>오늘 입출고</em><b>' + nf(cin + cout + cth) + '<small>건</small></b><i>입고 ' + cin + ' · 출고 ' + cout + (cth ? ' · 해동 ' + cth : '') + '</i></div>';
     h += '<div class="hstat"><em>소비기한 경보</em><b>' + nf(over + d7) + '<small>로트</small></b><i>' + (over ? '경과 ' + over + ' · ' : '') + 'D-7 ' + d7 + '</i></div>';
     h += '</div>';
     if (rawQ > 0) {
@@ -1039,7 +1044,7 @@
      · 더보기 = 계정 · 도구 · 설정 (설정 · 변경이력 · 엑셀 · 새로고침 · 로그아웃)
      전에는 두 곳이 글자·아이콘까지 같은 목록을 두 번 보여 줬다 (전수 점검 중복 1번).
      ========================================================================== */
-  var VER = 'v4.0.3';
+  var VER = 'v4.0.4';
   var NAV = [
     ['dash', '', '오늘 현황', '전체 창고 요약 · 오늘 입출고', 'grid'],
     ['stock', 'raw', '재고', '품목 · 로트 · 선입선출', 'box'],

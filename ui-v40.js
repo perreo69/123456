@@ -24,7 +24,7 @@
   /* ---------------------------------------------------------------- 숫자 */
   function numbers() {
     var o = { rawKg: 0, frzKg: 0, chlKg: 0, rawLots: 0, chlLots: 0, names: {}, itemN: 0, fpAll: 0,
-      logs: 0, todayIn: 0, todayOut: 0, over: 0, d7: 0, d30: 0, alerts: 0, fpN: 0, today: A.today() };
+      logs: 0, todayIn: 0, todayOut: 0, todayThaw: 0, over: 0, d7: 0, d30: 0, alerts: 0, fpN: 0, today: A.today() };
     try {
       (S.ST && S.ST.lots || []).forEach(function (l) {
         var q = Number(l.fq || 0) + Number(l.cq || 0);
@@ -37,7 +37,7 @@
       (S.ST && S.ST.logs || []).forEach(function (e) {
         o.logs++;
         if (e.d !== o.today) return;
-        if (e.t === 'in') o.todayIn++; else if (e.t !== 'thaw' && e.t !== 're') o.todayOut++;
+        if (e.t === 'in') o.todayIn++; else if (e.t === 'thaw' || e.t === 're') o.todayThaw++; else o.todayOut++;
       });
       (S.FP && S.FP.fpLogs || []).forEach(function (g) {
         if (g.undone) { return; }
@@ -78,7 +78,7 @@
     txt($('sbHist'), nf(n.logs));
     txt($('sbExp'), nf(n.alerts));
     txt($('sbChill'), nf(n.chlLots));
-    txt($('sbToday'), nf(n.todayIn + n.todayOut));
+    txt($('sbToday'), nf(n.todayIn + n.todayOut + n.todayThaw));
 
     var v = view(), q = arg(), key = v;
     if (v === 'expiry') key = 'smart-exp';
@@ -107,23 +107,23 @@
   /* ------------------------------------------------------------- 상태바 */
   function paintStatus(n) {
     var l = '', r = '', v = view();
-    var tIn = n.todayIn, tOut = n.todayOut;
+    var tIn = n.todayIn, tOut = n.todayOut, tTh = n.todayThaw;
     if (v === 'dash') {
       l = '원료육 ' + nf(n.rawKg, 2) + ' kg · ' + nf(n.rawLots) + '로트';
-      r = '오늘 입출고 ' + nf(tIn + tOut) + '건 · 임박 ' + nf(n.over + n.d7) + '로트';
+      r = '오늘 입출고 ' + nf(tIn + tOut + tTh) + '건 · 임박 ' + nf(n.over + n.d7) + '로트';
     } else if (v === 'stock') {
       l = nf(n.itemN) + '개 품목 · ' + nf(n.rawLots) + '로트';
       r = '총 ' + nf(n.rawKg, 2) + ' kg · 냉동 ' + nf(n.frzKg, 2) + ' · 냉장 ' + nf(n.chlKg, 2);
     } else if (v === 'history') {
       l = '전체 ' + nf(n.logs) + '건';
-      r = '오늘 입고 ' + nf(tIn) + ' · 출고 ' + nf(tOut);
+      r = '오늘 입고 ' + nf(tIn) + ' · 출고 ' + nf(tOut) + (tTh ? ' · 해동 ' + nf(tTh) : '');
     } else if (v === 'expiry') {
       l = '소비기한 임박 ' + nf(n.alerts) + '로트';
       r = '경과 ' + nf(n.over) + ' · D-7 ' + nf(n.d7) + ' · D-30 ' + nf(n.d30);
     } else if (v === 'manage') {
       var q = arg();
       if (q === 'partners') {
-        var pc = 0; try { pc = (window.MIRS_PARTNERS || []).length; } catch (e) { }
+        var pc = 0; try { pc = A.partnerRows ? A.partnerRows().length : (window.MIRS_PARTNERS || []).length; } catch (e) { }
         l = nf(pc) + '곳 거래처'; r = '사용 / 미사용은 줄에서 바꿉니다';
       } else if (q === 'audit') {
         var an = 0; try { an = (S.audit && S.audit.rows || []).length; } catch (e) { }
@@ -132,7 +132,7 @@
         l = '품목 ' + nf(n.itemN + n.fpAll) + '개'; r = '원료육 ' + nf(n.itemN) + ' · 완제품·부재료·부자재 ' + nf(n.fpAll);
       }
     } else if (v === 'settings') {
-      l = '미르스타푸드 ERP v4.0.3'; r = '화면 · 열 · 계정 설정';
+      l = '미르스타푸드 ERP v4.0.4'; r = '화면 · 열 · 계정 설정';
     } else if (v === 'excel') {
       l = '엑셀 일괄 입고 · 내보내기'; r = '양식에 맞춰 한 번에';
     } else {

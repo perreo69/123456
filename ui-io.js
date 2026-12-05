@@ -512,6 +512,9 @@
           if (nm !== l.mt) chg.push('육류 ' + (l.mt || '없음') + '→' + (nm || '없음'));
           if (exp !== l.e) chg.push('소비기한 ' + (l.e || '없음') + '→' + (exp || '없음'));
           if (inD !== l.i) chg.push('입고일 ' + (l.i || '없음') + '→' + (inD || '없음'));
+          var changed = (Math.abs(nfz - l.fq) > 0.004 || Math.abs(ncz - l.cq) > 0.004);
+          /* 재고를 고치려면 사유가 필수 — 부분 저장이 되지 않도록 DB 쓰기 전에 막는다 */
+          if (changed && !why) { A.toast('재고를 고치려면 수정 사유를 적어 주세요.', 'err'); box.querySelector('#ltWhy').focus(); return; }
           var jobs = Promise.resolve();
           jobs = jobs.then(function () {
             return SB.db.lotUpdate({
@@ -528,9 +531,7 @@
               });
             });
           }
-          var changed = (Math.abs(nfz - l.fq) > 0.004 || Math.abs(ncz - l.cq) > 0.004);
           if (changed) {
-            if (!why) { A.toast('재고를 고치려면 수정 사유를 적어 주세요.', 'err'); return; }
             jobs = jobs.then(function () { return adjustStock(l, nfz, ncz, why); });
           }
           jobs.then(function () {
@@ -691,8 +692,11 @@
   /* ------------------------------ ① 입고 ------------------------------ */
   var IND = null;
   function newInRow(p) {
-    return { kind: (p && p.kind) || 'raw', name: (p && p.name) || '', code: (p && p.code) || '', wh: 'F',
-      kg: '', exp: '', vendor: '', price: '', brand: '', origin: '', meat: (p && p.meat) || '', unit: 'kg',
+    /* 저장 후 계속 — 품목 종류 · 업체 · 보관 · 육류는 남긴다 (업체를 줄마다 다시 적지 않게) */
+    return { kind: (p && p.kind) || 'raw', name: (p && p.name) || '', code: (p && p.code) || '',
+      wh: (p && p.wh) || 'F',
+      kg: '', exp: '', vendor: (p && p.vendor) || '', price: '', brand: (p && p.brand) || '',
+      origin: (p && p.origin) || '', meat: (p && p.meat) || '', unit: (p && p.unit) || 'kg',
       vid: 0, vlabel: '', thaws: [] };
   }
   /* 완제품 입고 — 투입 원료육(선택 · 복수 가능 · 기본 비움)
@@ -776,14 +780,20 @@
         (A.isMobile() ? '<label class="cont-chk"><input type="checkbox" id="inGo"><span>저장 후 계속</span></label>' : '') +
         '<button class="btn ghost" data-x="cancel">취소</button><button class="btn primary" data-x="save">저장</button>',
       mount: function (box, sh) {
-        function refresh() {
-          readIn();
+        function renderRows() {
           box.querySelector('#inRows').innerHTML = IND.rows.map(inRowHTML).join('');
           mountRows(box);
           var w = 0;
           IND.rows.forEach(function (r) { w += Number(r.kg || 0); });
           box.querySelector('#inSum').textContent = IND.rows.length + '줄 · ' + kgv(w);
         }
+        function refresh() {
+          readIn();
+          renderRows();
+        }
+        /* 저장 실패한 줄만 남겨 다시 그릴 때는 DOM 을 다시 읽지 않는다
+           (성공해 사라진 줄의 값을 실패 줄에 덮어쓰던 버그) */
+        sh.refreshRows = renderRows;
         function mountRows(bx) {
           bx.querySelectorAll('.in-row').forEach(function (rowEl) {
             var i = Number(rowEl.getAttribute('data-i'));
@@ -862,6 +872,7 @@
         return '<button type="button" class="' + (r.kind === kk[0] ? 'on' : '') + '" data-k="kind" data-v="' + kk[0] + '">' + kk[1] + '</button>';
       }).join('') + '</div><div class="spacer"></div>' +
       (i > 0 ? '<button class="btn sm ghost" data-k="del" data-v="' + i + '">줄 삭제</button>' : '') + '</div>' +
+      (r.err ? '<p class="in-err">' + esc(r.err) + '</p>' : '') +
       '<div class="fgrid">' +
       field(isRaw ? '품명' : '품목', isRaw
         ? '<input class="inp" data-f="name" value="' + esc(r.name) + '" placeholder="예: 알전각" autocomplete="off">'
@@ -883,20 +894,22 @@
   var KIND_CAT = { fg: '완제품', mat: '부재료', sub: '부자재' };
   function saveIn(sh, date, rows, cont) {
     sh.el.querySelector('[data-x="save"]').disabled = true;
-    var done = 0, fails = [], i = 0;
+    var done = 0, fails = [], good = [], badRows = [], i = 0;
+    function bad(r, why) { r.err = why; badRows.push(r); fails.push((r.name || '이름 없는 줄') + ' — ' + why); }
     function next() {
       if (i >= rows.length) return Promise.resolve();
       var r = rows[i++];
+      r.err = '';
       var exp = r.exp ? A.parseSmartDate(r.exp) : '';
-      if (exp === null) { fails.push(r.name + ' — 소비기한'); return next(); }
+      if (exp === null) { bad(r, '소비기한 날짜를 확인하세요'); return next(); }
       if (r.kind === 'raw') {
-        if (!exp) { fails.push(r.name + ' — 소비기한 없음'); return next(); }
+        if (!exp) { bad(r, '소비기한을 적어 주세요'); return next(); }
         return SB.db.apply({
           date: date, type: 'in', wh: r.wh || 'F', name: r.name.trim(), kg: Number(r.kg),
           vendor: r.vendor.trim(), in_date: date, exp_date: exp, meat: r.meat || '', origin: r.origin.trim(),
           brand: r.brand.trim(), price: 0, major: '원료육', note: ''
-        }).then(function () { done++; return next(); },
-          function (e) { fails.push(r.name + ' — ' + ((e && e.message) || '저장 실패')); return next(); });
+        }).then(function () { done++; good.push(r); return next(); },
+          function (e) { bad(r, (e && e.message) || '저장 실패'); return next(); });
       }
       /* 완제품 · 부재료 · 부자재 */
       var cat = KIND_CAT[r.kind] || '완제품';
@@ -909,14 +922,24 @@
         return SB.db.fpApply({
           code: prod.code, type: 'IN', qty: Number(r.kg), date: date, price: null,
           expiry: exp || null, partner: r.vendor.trim(), note: '', source: 'buy', inDate: date
-        }).then(function () { done++; return next(); });
-      }).then(null, function (e) { fails.push(r.name + ' — ' + ((e && e.message) || '저장 실패')); return next(); });
+        }).then(function () { done++; good.push(r); return next(); });
+      }).then(null, function (e) { bad(r, (e && e.message) || '저장 실패'); return next(); });
     }
     next().then(function () {
-      if (fails.length || !cont || !sh.contin) {
+      sh.el.querySelector('[data-x="save"]').disabled = false;
+      /* 실패한 줄은 시트에 남긴다 — 처음부터 다시 적지 않고 그 줄만 고쳐 저장한다 */
+      if (fails.length) {
+        /* 줄 객체 그대로 비교한다 — 같은 품명이 두 줄이어도 성공한 줄은 다시 남기지 않는다 */
+        var left = IND.rows.filter(function (r) { return badRows.indexOf(r) >= 0; });
+        if (left.length) IND.rows = left;
+        if (sh.refreshRows) sh.refreshRows();
+        if (done) A.load({ force: true });
+        A.toast(done + '건 저장 · ' + fails.length + '건은 그대로 두었습니다: ' + fails[0], 'err', 8000);
+        return;
+      }
+      if (!cont || !sh.contin) {
         sh.close(); IND = null;
-        if (fails.length) A.toast(done + '건 저장 · ' + fails.length + '건 실패: ' + fails[0], 'err', 7000);
-        else A.toast(done + '건 입고 완료', 'ok', 4000);
+        A.toast(done + '건 입고 완료', 'ok', 4000);
         A.load({ force: true });
         return;
       }
@@ -972,6 +995,12 @@
           var k = Number(box.querySelector('#thKg').value || 0);
           if (!date) { A.toast('날짜를 확인해 주세요.', 'err'); return; }
           if (!(k > 0)) { A.toast('중량을 입력하세요.', 'err'); return; }
+          var left = Number(d === 'thaw' ? l.fq : l.cq) || 0;
+          if (k > left + 0.004) {
+            A.toast((d === 'thaw' ? '냉동' : '냉장') + ' 잔량보다 많습니다 — ' + kgv(left) + ' 남았습니다.', 'err', 6000);
+            box.querySelector('#thKg').focus();
+            return;
+          }
           var memo = box.querySelector('#thMemo').value.trim();
           SB.db.apply({ date: date, type: d, lot_id: l.dbid, kg: k, wh: d === 'thaw' ? 'F' : 'C', note: memo })
             .then(function () {
@@ -1023,6 +1052,25 @@
         (A.isMobile() ? '<label class="cont-chk"><input type="checkbox" id="outGo"><span>저장 후 계속</span></label>' : '') +
         '<button class="btn ghost" data-x="cancel">취소</button><button class="btn primary" data-x="save">저장</button>',
       mount: function (box, sh) {
+        /* 이 로트에서 지금 나갈 수 있는 잔량 (보관 구분별) */
+        function availText() {
+          if (!d.lotId) return '';
+          if (d.kind === 'raw') {
+            var l = A.lotById(d.lotId); if (!l) return '';
+            return (d.wh === 'C' ? '냉장 ' : '냉동 ') + kgv(d.wh === 'C' ? l.cq : l.fq);
+          }
+          var fl = A.fpLotById(d.lotId);
+          return fl ? qty(fl.qty, fl.unit) : '';
+        }
+        function avail() {
+          if (!d.lotId) return null;
+          if (d.kind === 'raw') {
+            var l = A.lotById(d.lotId); if (!l) return null;
+            return Number(d.wh === 'C' ? l.cq : l.fq) || 0;
+          }
+          var fl = A.fpLotById(d.lotId);
+          return fl ? Number(fl.qty) || 0 : null;
+        }
         function refreshInfo() {
           var q = Number(box.querySelector('#outQty').value || 0);
           var dest = d.dest;
@@ -1046,6 +1094,7 @@
                 else if (d2 !== null && d2 <= 7) info += '<br><b style="color:var(--orange)">소비기한 D-' + d2 + ' 로트입니다.</b>';
               }
             }
+            info += '<br><span class="muted">남은 잔량 <b>' + esc(availText()) + '</b></span>';
           }
           box.querySelector('#outInfo').innerHTML = info;
           box.querySelector('#outSum').textContent = q > 0 ? qty(q, d.kind === 'raw' ? 'kg' : '') : '';
@@ -1113,6 +1162,12 @@
           if (!date) { A.toast('날짜를 확인해 주세요.', 'err'); return; }
           if (!(k > 0)) { A.toast('수량을 입력하세요.', 'err'); return; }
           if (d.dest !== 'site' && !partner) { A.toast('거래처를 입력하세요.', 'err'); return; }
+          var left = avail();
+          if (left !== null && k > left + 0.004) {
+            A.toast('잔량보다 많습니다 — ' + availText() + ' 남았습니다.', 'err', 6000);
+            box.querySelector('#outQty').focus();
+            return;
+          }
           var site = d.dest === 'site';
           var destName = partner || '생산투입';
           var job;
@@ -1165,7 +1220,7 @@
       '<span id="xlsName" class="tiny muted" style="margin-left:10px"></span>' +
       '<div id="xlsPrev" style="margin-top:14px"></div></div></div>' +
       '<div class="card" style="margin-top:12px"><div class="card-h"><h2>양식</h2></div><div class="card-b">' +
-      '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>구분</th><th>품명</th><th>중량</th><th>입고일</th><th>소비기한</th><th>업체</th><th>브랜드</th><th>원산지</th></tr></thead>' +
+      '<div class="tbl-wrap"><table class="tbl tpl"><thead><tr><th>구분</th><th>품명</th><th>중량</th><th>입고일</th><th>소비기한</th><th>업체</th><th>브랜드</th><th>원산지</th></tr></thead>' +
       '<tbody><tr class="data"><td>원료육</td><td>알전각</td><td>963.14</td><td>26/11/24</td><td>2028-09-24</td><td>선우프레시</td><td>에이엠에이치</td><td>호주</td></tr></tbody></table></div>' +
       '<p class="hint" style="margin:10px 0 0">[양식 받기]로 받은 양식(구분·품목코드·세부분류·보관위치 포함)과 ' +
       '사방넷 8열(매입처·출고상품코드·출고상품명·수량·제조일자·기한·로케이션·입고메모)을 모두 읽습니다. 단가 열은 읽지 않습니다.</p>' +
@@ -1269,12 +1324,15 @@
       if (/^\(?예시\)?/.test(name)) continue;   /* 양식의 예시 줄 */
       if (/^\(예시\)/.test(String(r[map.note] == null ? '' : r[map.note]).trim())) continue;
       var kindTxt = String(r[map.kind] == null ? '' : r[map.kind]).trim();
+      var indTxt = String(ERP.toDateStr(r[map.ind]) || (r[map.ind] == null ? '' : r[map.ind])).trim();
+      var indParsed = indTxt ? A.parseSmartDate(indTxt) : '';
       out.push({
         name: name, kg: q,
+        indRaw: indTxt, indBad: !!(indTxt && indParsed === null),
         kind: /원료/.test(kindTxt) ? 'raw' : (/부자재|포장|박스|라벨|용기/.test(kindTxt) ? 'sub' : (/완제|제품/.test(kindTxt) ? 'fg' : (/부재료|소스|향신료|야채|기타|상품/.test(kindTxt) ? 'mat' : 'raw'))),
         code: String(r[map.code] == null ? '' : r[map.code]).trim(),
         meat: String(r[map.meat] == null ? '' : r[map.meat]).trim(),
-        ind: A.parseSmartDate(ERP.toDateStr(r[map.ind]) || r[map.ind]) || A.today(),
+        ind: indParsed || A.today(),
         exp: A.parseSmartDate(ERP.toDateStr(r[map.expiry]) || r[map.expiry]) || '',
         vendor: String(r[map.vendor] == null ? '' : r[map.vendor]).trim(),
         price: ERP.toNum(r[map.price]),
@@ -1296,19 +1354,26 @@
       var bad = !r.exp;
       var kn = r.kind === 'fg' ? '완제품' : (r.kind === 'mat' ? '부재료' : (r.kind === 'sub' ? '부자재' : '원료육'));
       h += '<tr><td>' + kn + '</td>' +
-        '<td>' + esc(r.name) + (r.code ? ' <span class="tiny muted">' + esc(r.code) + '</span>' : '') + '</td><td>' + nf(r.kg, 2) + '</td><td>' + esc(r.ind) + '</td>' +
+        '<td>' + esc(r.name) + (r.code ? ' <span class="tiny muted">' + esc(r.code) + '</span>' : '') + '</td><td>' + nf(r.kg, 2) + '</td><td' + (r.indBad ? ' class="bad" title="날짜를 읽지 못했습니다"' : '') + '>' + esc(r.indBad ? r.indRaw + ' ?' : r.ind) + '</td>' +
         '<td class="' + (bad ? 'bad' : '') + '">' + esc(r.exp || '없음') + '</td><td>' + esc(r.vendor) + '</td>' +
         '<td>' + esc(r.brand) + '</td><td>' + esc(r.origin) + '</td><td>' +
         (r.kind === 'raw' ? (r.wh === 'F' ? '냉동' : '냉장') : '실온') + '</td></tr>';
     });
     h += '</tbody></table></div>';
-    h += '<div class="row" style="margin-top:12px"><button class="btn primary" data-act="xlsSave">' + p.rows.length + '줄 입고 저장</button>' +
-      '<span class="tiny muted">원료육에 소비기한이 없는 줄은 저장하지 않습니다.</span></div>';
+    var badInd = p.rows.filter(function (r) { return r.indBad; }).length;
+    var noExp = p.rows.filter(function (r) { return r.kind === 'raw' && !r.exp && !r.indBad; }).length;
+    var can = p.rows.length - badInd - noExp;
+    h += '<div class="row" style="margin-top:12px"><button class="btn primary" data-act="xlsSave"' + (can ? '' : ' disabled') + '>' + can + '줄 입고 저장</button>' +
+      '<span class="tiny muted">' + (noExp ? '원료육에 소비기한이 없는 ' + noExp + '줄, ' : '') +
+      (badInd ? '입고일을 읽지 못한 ' + badInd + '줄은 ' : '') +
+      (noExp || badInd ? '빼고 저장합니다.' : '모든 줄을 저장합니다.') + '</span></div>';
     return h;
   }
   A.act('xlsSave', function () {
-    var rows = XLS.rows.filter(function (r) { return r.kind !== 'raw' || r.exp; });
-    if (!rows.length) { A.toast('저장할 줄이 없습니다.', 'err'); return; }
+    var skipped = XLS.rows.filter(function (r) { return r.indBad; }).length;
+    var rows = XLS.rows.filter(function (r) { return (r.kind !== 'raw' || r.exp) && !r.indBad; });
+    if (!rows.length) { A.toast(skipped ? '입고일을 읽지 못한 ' + skipped + '줄뿐입니다. 엑셀의 날짜를 확인해 주세요.' : '저장할 줄이 없습니다.', 'err', 7000); return; }
+    if (skipped) A.toast('입고일을 읽지 못한 ' + skipped + '줄은 건너뜁니다.', 'err', 6000);
     var rawN = rows.filter(function (r) { return r.kind === 'raw'; }).length;
     A.confirmBox(rows.length + '줄을 입고할까요?<br><span class="tiny muted">원료육 ' + rawN + '줄 · 완제품·부재료·부자재 ' + (rows.length - rawN) + '줄</span>', '입고 저장', function () {
       runXlsSave(rows, 0, 0);

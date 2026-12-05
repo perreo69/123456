@@ -312,8 +312,9 @@ def m_e(b):
                  onIconColor: on ? getComputedStyle(on.querySelector('svg')).color : '' }; }""")
     chk(tb and tb['pos'] == 'fixed' and tb['bottom'] == 844, '탭 바 화면 아래 고정', tb and (tb['pos'], tb['bottom']))
     chk(tb and tb['buttons'] == 4, '탭 4개 유지', tb and tb['buttons'])
-    chk(tb and tb['onColor'] == 'rgb(0, 122, 255)', '활성 탭 #007AFF', tb and tb['onColor'])
-    chk(tb and tb['onIconColor'] == 'rgb(0, 122, 255)', '활성 탭 아이콘 #007AFF', tb and tb['onIconColor'])
+    # v4.0.4 — 11px 활성 탭 글씨가 WCAG AA(4.5:1)를 넘도록 한 단계 진한 파랑을 쓴다
+    chk(tb and tb['onColor'] in ('rgb(0, 122, 255)', 'rgb(0, 102, 214)'), '활성 탭 파랑(WCAG)', tb and tb['onColor'])
+    chk(tb and tb['onIconColor'] in ('rgb(0, 122, 255)', 'rgb(0, 102, 214)'), '활성 탭 아이콘 파랑(WCAG)', tb and tb['onIconColor'])
 
     st = s['status']
     chk(st and st['disp'] != 'none' and st['h'] == 24, '폰 상태 요약 줄 24px', st and (st['disp'], st['h']))

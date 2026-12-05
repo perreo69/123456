@@ -53,8 +53,10 @@ window.App = (function () {
     return (n < 0 ? '-' : '') + s.join('.');
   }
   function won(v) { return nf(v, 0) + '원'; }
+  /* 단위 표기 통일 — DB 에 'KG' 로 들어간 품목도 화면에는 'kg' 로 */
+  function unitTxt(u) { var s = String(u == null ? '' : u); return s === 'KG' || s === 'Kg' ? 'kg' : s; }
   function kg(v) { return nf(v, 2).replace(/\.00$/, '') + 'kg'; }
-  function qty(v, unit) { return nf(v, 3).replace(/\.?0+$/, '') + (unit || ''); }
+  function qty(v, unit) { return nf(v, 3).replace(/\.?0+$/, '') + (unit ? unitTxt(unit) : ''); }
   function short(v) {
     var n = Number(v || 0), a = Math.abs(n), sign = n < 0 ? '-' : '';
     if (a >= 100000000) return sign + (a / 100000000).toFixed(a >= 1000000000 ? 0 : 1).replace(/\.0$/, '') + '억';
@@ -515,7 +517,7 @@ window.App = (function () {
     if (opt.mount) try { opt.mount(box, h); } catch (e) { console.error(e); }
     h._clean = mobileSheet(wrap, box, close);
     if (!opt.noFocus) {
-      var f = box.querySelector('[autofocus]') || box.querySelector('.sheet-b input, .sheet-b textarea, .sheet-b button');
+      var f = box.querySelector('[autofocus]') || box.querySelector('.sheet-b input, .sheet-b textarea');
       if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) { } }, 40);
     }
     return h;
@@ -589,26 +591,60 @@ window.App = (function () {
       var pop = document.createElement('div'); pop.className = 'combo-pop'; box.appendChild(pop);
     }
     var pop2 = box.querySelector('.combo-pop');
+    var cur = [], act = -1;
+    function closePop() { pop2.classList.remove('open'); pop2.innerHTML = ''; cur = []; act = -1; }
+    function paintAct() {
+      var rows = pop2.querySelectorAll('.combo-row');
+      for (var i = 0; i < rows.length; i++) rows[i].classList.toggle('on', i === act);
+      if (act >= 0 && rows[act] && rows[act].scrollIntoView) { try { rows[act].scrollIntoView({ block: 'nearest' }); } catch (e) { } }
+    }
+    function pick(i) {
+      var it = cur[i]; if (!it) return;
+      input.value = it.value || it.title;
+      closePop();
+      if (onPick) onPick(it);
+    }
     function draw() {
       var q = input.value.trim().toLowerCase();
       var items = getItems(q) || [];
-      if (!items.length) { pop2.classList.remove('open'); pop2.innerHTML = ''; return; }
-      pop2.innerHTML = items.slice(0, 9).map(function (it, i) {
+      if (!items.length) { closePop(); return; }
+      /* 검색어로 시작하는 이름을 먼저 — '미트'에 '미트박스'가 먼저 나오게 */
+      if (q) {
+        items = items.slice().sort(function (a, b) {
+          var as = String(a.title || '').toLowerCase().indexOf(q) === 0 ? 0 : 1;
+          var bs = String(b.title || '').toLowerCase().indexOf(q) === 0 ? 0 : 1;
+          return as - bs;
+        });
+      }
+      cur = items.slice(0, 9);
+      act = -1;
+      pop2.innerHTML = cur.map(function (it, i) {
         return '<button type="button" class="combo-row" data-i="' + i + '"><b>' + esc(it.title) + '</b>' +
           (it.sub ? '<span>' + esc(it.sub) + '</span>' : '') + '</button>';
       }).join('');
       pop2.classList.add('open');
       pop2.onclick = function (e) {
         var b = e.target.closest ? e.target.closest('.combo-row') : null; if (!b) return;
-        var it = items[Number(b.getAttribute('data-i'))]; if (!it) return;
-        input.value = it.value || it.title;
-        pop2.classList.remove('open'); pop2.innerHTML = '';
-        if (onPick) onPick(it);
+        pick(Number(b.getAttribute('data-i')));
       };
     }
     input.addEventListener('input', draw);
     input.addEventListener('focus', function () { if (input.value.trim()) draw(); });
-    input.addEventListener('blur', function () { setTimeout(function () { pop2.classList.remove('open'); }, 140); });
+    input.addEventListener('blur', function () { setTimeout(closePop, 140); });
+    /* 키보드 — ↓↑ 로 고르고 Enter 로 넣는다 (예전에는 마우스만 됐다) */
+    input.addEventListener('keydown', function (e) {
+      var open = pop2.classList.contains('open') && cur.length;
+      if (e.key === 'ArrowDown') {
+        if (!open) draw();
+        if (cur.length) { act = Math.min(act + 1, cur.length - 1); paintAct(); e.preventDefault(); }
+      } else if (e.key === 'ArrowUp') {
+        if (open) { act = Math.max(act - 1, 0); paintAct(); e.preventDefault(); }
+      } else if (e.key === 'Enter') {
+        if (open) { pick(act >= 0 ? act : 0); e.preventDefault(); }
+      } else if (e.key === 'Escape') {
+        if (open) { closePop(); e.preventDefault(); e.stopPropagation(); }
+      }
+    });
   }
 
   /* ------------------------------ 표 ------------------------------ */
@@ -2191,7 +2227,7 @@ window.App = (function () {
   }
 
   return {
-    S: S, $: $, esc: esc, nf: nf, won: won, kg: kg, qty: qty, short: short,
+    S: S, $: $, esc: esc, nf: nf, won: won, kg: kg, qty: qty, short: short, unitTxt: unitTxt,
     today: today, ymNow: ymNow, ymAdd: ymAdd, ymLabel: ymLabel, monthRange: monthRange,
     daysBetween: daysBetween, dShort: dShort, dShort2: dShort2, dKor: dKor, dFull: dFull,
     isMobile: isMobile, parseSmartDate: parseSmartDate, bindDates: bindDates, dateInput: dateInput, vvBox: vvBox,

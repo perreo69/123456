@@ -186,7 +186,7 @@
         '<span class="tiny muted hcount">' + countTxt + '</span></div>';
       h += '<div class="toolbar filterbar">' + searchBox +
         '<span class="tiny muted">유형</span><div class="chips">' + KINDS.map(function (x) {
-          if (x[0] === 'thaw' && F.cat !== 'raw') return '';
+          if (x[0] === 'thaw' && F.cat !== 'raw' && F.cat !== 'all') return '';
           return '<button class="chip soft' + (F.kind === x[0] ? ' on' : '') + '" data-act="histKind" data-v="' + x[0] + '">' + x[1] + '</button>';
         }).join('') + '</div>' +
         '<span class="tiny muted">분류</span>' +
