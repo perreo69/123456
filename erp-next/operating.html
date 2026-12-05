@@ -1219,29 +1219,68 @@ body #erpMobileCardMenu .erp-card-icon{background:var(--sb-soft);color:var(--sb-
 body #erpMobileCardMenu .erp-mobile-card small{color:var(--ws-muted)}
 }
 </style>
-<style id="erp-stock-colors">
+<style id="erp-color-rules">
 @media screen{
-body:has(#main > .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) #sidebar .navsub.active{background:#086df0;color:#fff}
-body:has(#main > .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) #erpBottomNav button[aria-current="page"]{color:#086df0}
-body:has(#main > .logistics-tabs > button[data-page="재고현황"][aria-current="page"])>header #brandHome .logo{color:#fff!important}
+/* Shared ERP color contract. Headings/surfaces are neutral; color carries an action or status.
+   Blue: primary/selected/frozen. Green: successful/chilled/export. Lime: thawing.
+   Yellow: due soon/attention. Red: expired/failure. Status text is kept alongside color. */
+:root{
+ --erp-action:#086df0;--erp-action-hover:#085bc8;--erp-action-ink:#095cbd;--erp-selection:#e8f4ff;
+ --erp-frozen:#168cfa;--erp-frozen-ink:#0555ac;
+ --erp-green:#009454;--erp-green-ink:#006b3d;--erp-export:#007d46;
+ --erp-lime:#b6e426;--erp-lime-ink:#3d5705;
+ --erp-yellow:#ffda24;--erp-yellow-ink:#312404;
+ --erp-red:#cf2048;--erp-red-ink:#a31a3d;
+ --ws-brand:var(--erp-action);--ws-dark:var(--erp-action-ink);--ws-soft:var(--erp-selection);--blue:var(--erp-action);
+}
+body>header #brandHome .logo{color:#fff!important}
+body>header .preview{background:var(--erp-action);color:#fff}
+#sidebar .navtop.current:not([aria-expanded]),#sidebar .navsub.active{background:var(--erp-action);color:white}
+#sidebar .navtop.current[aria-expanded]{background:var(--erp-selection);color:var(--erp-action-ink)}
+#erpBottomNav button[aria-current=page]{color:var(--erp-action-ink)}
+body #erpMobileCardMenu .erp-card-icon{background:var(--erp-selection);color:var(--erp-action-ink)}
+body #erpMobileCardMenu .erp-mobile-card:is(:active,[aria-current=page]){background:var(--erp-selection);border-color:#9bbef0}
+#main :is(.logistics-tabs button[aria-current=page],.tx-kind-desktop button[aria-current=page],.range-quick button.active){background:var(--erp-selection);color:var(--erp-action-ink);border-color:#a5cdfd}
+#main .quick-link .ico,#main .panelhead>button{color:var(--erp-action-ink)}
+#main button.primary:not(:disabled),#main button.logistics-register:not(:disabled),body dialog button.primary:not(:disabled){
+ background:var(--erp-action);border-color:var(--erp-action);color:white
+}
+#main button.primary:not(:disabled):is(:hover,:active),#main button.logistics-register:not(:disabled):is(:hover,:active),body dialog button.primary:not(:disabled):is(:hover,:active){
+ background:var(--erp-action-hover);border-color:var(--erp-action-hover);color:white
+}
+#editor.tx-page .dialogactions button.primary:not(:disabled),#editor.tx-page #txEntryControls .tx-mode-buttons .primary:not(:disabled){background:var(--erp-action);border-color:var(--erp-action);color:white}
+#main .erp-result-tools #csv,#bulkEditor #bulkTemplate{background:var(--erp-export)!important;border-color:var(--erp-export)!important;color:white!important}
+#main .ux-lot-actions :is([data-ux-stock-action=out],[data-ux-stock-action=move]){color:var(--erp-action-ink);border-color:#a5cdfd}
+#main .ws-dash-metrics button.metric:is([data-page=입고입력],[data-page=출고입력]) .metricicon{background:var(--erp-selection);color:var(--erp-action-ink)}
+#main .ws-dash-metrics button.metric[data-erp-attention] .metricicon{background:var(--erp-yellow);color:var(--erp-yellow-ink)}
+#main .ws-dash-metrics button.metric[data-erp-attention]{border-top-color:var(--erp-yellow)}
+#main .ws-dash-metrics button.metric[data-page=해동관리] .metricicon{background:var(--erp-lime);color:var(--erp-lime-ink)}
+#main .ws-dash-metrics .metricicon{position:relative;display:grid;place-items:center}
+#main .ws-dash-metrics .metricicon>.ico{position:absolute!important;inset:0!important;transform:none!important;margin:auto!important;width:18px;height:18px}
+#main :is(.expiry-alert-summary,.expiry-alert-row) :is(.expiry-soon,.expiry-late),
+#main .expiry-date-label:is(.expiry-soon,.expiry-late){display:inline-block;font-size:11px;font-weight:800;border-radius:13px;padding:1px 7px;line-height:1.3;white-space:nowrap}
+#main :is(.expiry-alert-summary,.expiry-alert-row) .expiry-soon,#main .expiry-date-label.expiry-soon{background:var(--erp-yellow);color:var(--erp-yellow-ink)}
+#main :is(.expiry-alert-summary,.expiry-alert-row) .expiry-late,#main .expiry-date-label.expiry-late{background:var(--erp-red);color:#fff}
+#main .expiry-date-label{margin-inline-start:4px}
+#main .erp-status-text{font-weight:750;white-space:nowrap}
+#main .erp-status-text[data-erp-tone=ok],body .bulk-ok{color:var(--erp-green-ink)}
+#main .erp-status-text[data-erp-tone=error],body :is(.bulk-error,.range-error,.qc-error){color:var(--erp-red-ink)}
+body .qc-warning{background:#fff1a3;border-color:#ddbd19;color:#493900}
 #main:has(> .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) .stockmetrics .stockmetric{background:#fff;border-top-color:#d7dee5}
 #main:has(> .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) .stockmetrics .num{color:#222936}
-#main:has(> .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) .erp-result-tools #csv{background:#007d46!important;border-color:#007d46!important}
 #main:has(> .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) .stock-mobile-item .stock-mobile-qty{color:#1a2939}
-#main:has(> .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) .ux-lot-actions [data-ux-stock-action=out]{color:#0865d9;border-color:#a5cdfd}
-#main:has(> .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) .ux-lot-actions [data-ux-stock-action=move]{color:#136f48;border-color:#a4d9ba}
 #main .stock-color-mix-host{display:block}
 #main .stockmetrics .stockmetric:has(.stock-color-mix-host)>span{width:100%}
 #main .stock-color-mix{display:flex;height:7px;gap:2px;width:min(190px,100%);border-radius:4px;overflow:hidden;margin-top:6px}
 #main .stock-color-mix i{flex-basis:0;min-width:0;background:var(--stock-role)}
-#main [data-stock-color=frozen]{--stock-role:#168cfa;--stock-label:#0555ac}
-#main [data-stock-color=chilled]{--stock-role:#009454;--stock-label:#006b3d}
-#main [data-stock-color=thawed]{--stock-role:#b6e426;--stock-label:#3d5705}
+#main [data-stock-color=frozen]{--stock-role:var(--erp-frozen);--stock-label:var(--erp-frozen-ink)}
+#main [data-stock-color=chilled]{--stock-role:var(--erp-green);--stock-label:var(--erp-green-ink)}
+#main [data-stock-color=thawed]{--stock-role:var(--erp-lime);--stock-label:var(--erp-lime-ink)}
 #main .stock-color-state{display:inline-flex;gap:5px;align-items:center;color:var(--stock-label);font-weight:750;white-space:nowrap}
 #main .stock-color-state::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--stock-role);flex:none}
 #main .stock-exp-tag{display:inline-block;font-size:11px;font-weight:800;border-radius:13px;padding:1px 7px;white-space:nowrap;line-height:1.3}
-#main .stock-exp-tag.soon{background:#ffda24;color:#312404;border:1px solid #e6b900}
-#main .stock-exp-tag.late{background:#cf2048;color:#fff;border:1px solid #cf2048}
+#main .stock-exp-tag.soon{background:var(--erp-yellow);color:var(--erp-yellow-ink);border:1px solid #e6b900}
+#main .stock-exp-tag.late{background:var(--erp-red);color:#fff;border:1px solid var(--erp-red)}
 #main .stock-dated{white-space:nowrap}
 #main .stock-dated .stock-exp-tag{display:table;margin:2px auto 0}
 #main:has(> .logistics-tabs > button[data-page="재고현황"][aria-current="page"]) table.raw-meat-fit tbody td{height:43px}
@@ -1624,8 +1663,13 @@ function refreshStockSummary(rr){
  stockSummaryValues(rr).forEach(([,values],i)=>{const html=values.map(v=>esc(v)).join('<br>');if(nums[i].innerHTML!==html)nums[i].innerHTML=html;});
 }
 function thawSummary(){const sum=(p,k)=>unitTotals(rows(p).filter(r=>r['날짜']===today()&&r['구분']===k));return cards([['오늘 해동',sum('이동입력','해동')],['해동 후 미사용',unitTotals(inventory().filter(r=>r['보관상태']==='해동'))],['오늘 현장 투입',sum('출고입력','생산 투입')],['오늘 재냉동',sum('이동입력','재냉동')]])}
-function stateCell(c,v){if(page==='재고현황'){
- if(c==='보관상태'&&stockColorRoles.has(v))return stockColorState(v);
+const stockStatusFields=new Set(['보관상태','출발상태','도착상태']);
+const colorStatusFields=new Set(['상태','처리상태','검수결과']);
+const colorStatusTone=new Map([['정상','ok'],['완료','ok'],['처리 완료','ok'],['오류','error'],['실패','error'],['부적합','error']]);
+function stateCell(c,v){
+ if(stockStatusFields.has(c)&&stockColorRoles.has(v))return stockColorState(v);
+ if(colorStatusFields.has(c)&&colorStatusTone.has(v))return '<span class="erp-status-text" data-erp-tone="'+colorStatusTone.get(v)+'">'+esc(v)+'</span>';
+ if(page==='재고현황'){
  if(c==='소비기한'){const tag=stockExpiryTag(expiryDays(v));if(tag)return '<span class="stock-dated">'+esc(v)+tag+'</span>'}
  }if(page==='소비기한관리'&&dashboardScope==='expiry'&&c==='소비기한'){const d=expiryDays(v);if(d!==null&&d<=expiryAlertDays)return esc(v)+'<span class="expiry-date-label '+(d<0?'expiry-late':'expiry-soon')+'">'+(d<0?'경과 '+(-d)+'일':d===0?'오늘까지':'D-'+d)+'</span>'}return c==='보관상태'&&['냉동','냉장','해동'].includes(v)?'<span class="storage-state" data-state="'+esc(v)+'">'+esc(v)+'</span>':esc(v??'—')}
 /* Validate new or edited entries only; historical replay and stock identity remain unchanged. */
@@ -1938,13 +1982,13 @@ function title(p,desc,add=false,extraPrimary='',extraSecondary=''){
  const actions=itemOnPhone?primary+'<button type="button" id="bulkItems" class="erp-item-bulk">일괄등록</button>'+more:more+primary;
  return '<div class="heading erp-page-heading'+(txWorkspace?' logistics-transaction-heading':itemOnPhone?' erp-item-mobile':'')+'"><div class="erp-page-identity"><h1>'+esc(label)+'</h1>'+(desc&&desc!=='등록 및 조회'&&desc!=='실물·거래·정산 연동'&&desc!==label?'<small>'+esc(desc)+'</small>':'')+'</div><div class="erp-page-actions">'+actions+'</div></div>'+(txWorkspace?'':logisticsTabs(p))+((logisticsOnly||dashboardScope==='expiry')&&p==='소비기한관리'?'':qualityWorkspace(p));
 }
-function metric(label,val,ic,c,p){const scope=p==='소비기한관리'?'expiry':label==='오늘 입고'||label==='오늘 출고'?'today':label==='오늘의 업무'?'pending':'';if(page==='대시보드'&&!preferences().widgets.includes(label))return '';return '<button class="panel metric" data-page="'+p+'"'+(scope?' data-dashboard-scope="'+scope+'"':'')+'><span class="metricicon '+c+'">'+I(ic)+'</span><span>'+label+'<span class="num">'+val+'</span></span>'+I('chev')+'</button>'}
+function metric(label,val,ic,c,p,attention=false){const scope=p==='소비기한관리'?'expiry':label==='오늘 입고'||label==='오늘 출고'?'today':label==='오늘의 업무'?'pending':'';if(page==='대시보드'&&!preferences().widgets.includes(label))return '';return '<button class="panel metric" data-page="'+p+'"'+(scope?' data-dashboard-scope="'+scope+'"':'')+(attention?' data-erp-attention="1"':'')+'><span class="metricicon '+c+'">'+I(ic)+'</span><span>'+label+'<span class="num">'+val+'</span></span>'+I('chev')+'</button>'}
 function card(label,ic,p,inside){if(page==='대시보드'&&!preferences().widgets.includes(label==='재고 알림'?'재고 알림 상세':label==='재고현황 (주요 품목)'?'재고현황':label))return '';return '<section class="panel"><div class="panelhead">'+I(ic)+'<strong>'+label+'</strong><button data-page="'+p+'"'+(label==='재고 알림'?' data-dashboard-scope="expiry"':'')+'>전체보기 '+I('chev')+'</button></div>'+inside+'</section>'}
 function dashboardStockPreview(){const grouped=new Map();for(const r of inventory()){const k=JSON.stringify([r['분류'],r['하위분류'],r['품목명']]);if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(r)}const entries=[...grouped.values()].sort((a,b)=>String(a[0]['품목명']).localeCompare(String(b[0]['품목명']),'ko',{numeric:true}));return entries.length?'<div class="diet-stock-preview">'+entries.slice(0,5).map(rr=>'<div><strong>'+esc(rr[0]['품목명'])+'</strong><span>'+esc(unitTotals(rr).join(' · '))+'</span></div>').join('')+(entries.length>5?'<small>외 '+(entries.length-5)+'개 품목</small>':'')+'</div>':empty('box','재고가 없습니다.','입고 등록 후 실제 재고가 표시됩니다.')}
 function dash(){const t=today(),expiry=expirySummary(inventory(),t);const count=p=>rows(p).filter(r=>r['날짜']===t).length;const recent=allTx().slice().sort(newestRegistration).slice(0,4);const p=preferences();const metrics={
  '오늘 입고':()=>metric('오늘 입고',count('입고입력'),'box','','입고입력'),
  '오늘 출고':()=>metric('오늘 출고',count('출고입력'),'truck','green','출고입력'),
- '재고 알림':()=>metric('재고 알림',expiry.alerts.length+'건','warn','orange','소비기한관리'),
+ '재고 알림':()=>metric('재고 알림',expiry.alerts.length+'건','warn','orange','소비기한관리',expiry.alerts.length>0),
  '오늘의 업무':()=>metric('오늘의 업무',workOccurrences(today()).filter(x=>!workDone(x.t,x.day)).length,'calendar','','오늘의 업무'),
  '해동현황':()=>metric('해동현황',inventory().filter(r=>r['보관상태']==='해동').length+'건','box','orange','해동관리'),
  '미수금':()=>metric('미수금',balanceLabel('미수금'),'coin','','미수금'),
@@ -2052,7 +2096,7 @@ function table(cols,rr,editable){const stockWork=page==='재고현황',expiryWor
 const norm=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
 function quickLotMeta(r,expiry){
  const lot=String(r.LOT||'').trim(),days=expiryDays(r['소비기한']);
- const stock=page==='재고현황',state=r['보관상태'],badge=stock?stockExpiryTag(days):'';
+ const stock=['재고현황','소비기한관리','해동관리'].includes(page),state=r['보관상태'],badge=stock?stockExpiryTag(days):'';
  const flag=days===null?'미확인':days<0?'경과':days===0?'오늘까지':days<=expiryAlertDays?'D-'+days:'';
  const location=isMeat(r['분류'])?'<span>'+esc(r['창고']||state||'위치 미입력')+(!stock&&state==='해동'?' · 해동':'')+'</span>'+(stock?stockColorState(state):''):'';
  return '<div class="ux-lot-line"><span class="ux-lot-code">'+esc(lot?'LOT '+lot:'LOT 미등록')+'</span>'+location+'</div><div class="ux-expiry-line"><span>소비기한 <time>'+esc(expiry)+'</time></span>'+(badge||(flag?'<b class="'+(days!==null&&days<0?'ux-expired':'ux-expiring')+'">'+esc(flag)+'</b>':''))+'</div>';

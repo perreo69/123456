@@ -120,7 +120,7 @@ async function openERP(){
   if(ticket!==epoch)return;
   session=s;companyBody=st.data.body;personalBody=personal.data?.body||{};revision=Number(st.data.revision);personalRevision=Number(personal.data?.revision||0);lastCompany=JSON.stringify(companyBody);lastPersonal=JSON.stringify(personalBody);blocked=false;
   staffName=staff.display_name||'';staffAdmin=staff.is_admin;updateWho();$('staffLinkTools').hidden=!staff.is_admin;
-  gate.hidden=true;shell.hidden=false;shell.classList.remove('save-blocked');frame.inert=false;frame.style.pointerEvents='';frame.src=APP+'?v=20261205-stock-colors&t='+Date.now();notice('연결됨 · 서버 저장');void window.erpPush?.afterLogin();
+  gate.hidden=true;shell.hidden=false;shell.classList.remove('save-blocked');frame.inert=false;frame.style.pointerEvents='';frame.src=APP+'?v=20261205-shared-colors&t='+Date.now();notice('연결됨 · 서버 저장');void window.erpPush?.afterLogin();
   clearInterval(pollTimer);pollTimer=setInterval(()=>void sync(),4000);
  }catch(e){await closeERP();msg.textContent=e.message;await db.auth.signOut();}finally{loading=false;}
 }
@@ -337,7 +337,7 @@ html,body,#shell{box-sizing:border-box!important;width:100%!important;max-width:
 /* A single ERP accent; soft states use opacity of the same base color. */
 @media screen{
 :root{
- --erp-ui-accent:#1978f4;--erp-ui-accent-top:#55a7fa;--erp-ui-accent-fill:linear-gradient(180deg,var(--erp-ui-accent-top),var(--erp-ui-accent));--erp-ui-accent-soft:rgba(25,120,244,.10);--erp-ui-accent-halo:rgba(25,120,244,.25);
+ --erp-ui-accent:#086df0;--erp-ui-accent-top:#086df0;--erp-ui-accent-fill:var(--erp-ui-accent);--erp-ui-accent-soft:#e8f4ff;--erp-ui-accent-halo:rgba(8,109,240,.25);
  --erp-accent:var(--erp-ui-accent)!important;--mac-blue:var(--erp-ui-accent)!important;--mac-blue-top:var(--erp-ui-accent-top)!important;--mac-blue-bottom:var(--erp-ui-accent)!important;--mac-blue-border:#3289e9!important;
  --mac-primary:var(--erp-ui-accent-fill)!important;--mac-primary-shadow:none!important;--mac-tint:var(--erp-ui-accent-soft)!important;
  --ds-accent:var(--erp-ui-accent)!important;--app-accent:var(--erp-ui-accent)!important;--mobile-blue:var(--erp-ui-accent)!important;--blue:var(--erp-ui-accent)!important;--blue-h:var(--erp-ui-accent)!important;
