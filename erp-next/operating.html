@@ -1089,6 +1089,7 @@ body dialog::backdrop{background:#1c314884}
 #main :is(.panelhead,.cathead){background:#f5f8fd}
 #main .ws-dash-metrics .metricicon .ico{color:inherit}
 @media print{body>header,#sidebar{display:none!important}body main#main{margin:0!important;padding:0!important;background:#fff!important}#main .panel{box-shadow:none}}
+@media(min-width:761px){#main .erp-page-heading .erp-page-actions .erp-more-menu{left:auto;right:0}}
 </style>
 <style id="erp-logistics-workflow-20261204">
 #main #uxHistoryColumns{display:none}
@@ -1839,7 +1840,7 @@ const txEntryActive=()=>Boolean($('editor')?.open&&$('editor')?.classList.contai
 function txSnapshot(){return JSON.stringify([...new FormData($('editorform')).entries()])}
 function txCloseLayout(){const e=$('editor');if(!e.classList.contains('tx-page'))return;e.classList.remove('tx-page');document.body.classList.remove('tx-input-active');$('txEntryControls')?.remove();$('closeEditor').textContent='×';$('closeEditor').setAttribute('aria-label','닫기');nav()}
 function txLeave(){if(!txEntryActive())return true;if((multiQueue.length||txSnapshot()!==txEntryBaseline)&&!confirm('저장하지 않고 나가시겠습니까?'))return false;multiQueue=[];$('editor').close();txCloseLayout();return true}
-function txOpenPage(p,index){const e=$('editor');if(!logisticsOnly||index>=0||!txEntryPages.includes(p)){e.showModal();return}closeFilter();closeNav();e.classList.add('tx-page');document.body.classList.add('tx-input-active');$('closeEditor').textContent='입력 종료';$('closeEditor').setAttribute('aria-label','입력 종료');if(!e.open)e.show();let controls=$('txEntryControls');if(!controls){controls=document.createElement('div');controls.id='txEntryControls';e.querySelector('.dialoghead').after(controls)}controls.innerHTML='<div class="tx-mode-buttons" role="group" aria-label="입출고 입력 유형">'+txEntryPages.map(x=>'<button type="button" data-tx-mode="'+x+'" aria-pressed="'+(p===x)+'" class="'+(p===x?'primary':'')+'">'+pageLabel(x)+'</button>').join('')+'</div>'+(p==='입고입력'?'<button type="button" data-tx-bulk>엑셀 일괄등록</button>':'')+'<button type="button" data-tx-history>입출고 내역</button>';if(!multiReopen)window.scrollTo(0,0)}
+function txOpenPage(p,index){const e=$('editor');if(!logisticsOnly||index>=0||!txEntryPages.includes(p)){e.showModal();return}closeFilter();closeNav();e.classList.add('tx-page');document.body.classList.add('tx-input-active');$('closeEditor').textContent='입력 종료';$('closeEditor').setAttribute('aria-label','입력 종료');if(!e.open)e.show();let controls=$('txEntryControls');if(!controls){controls=document.createElement('div');controls.id='txEntryControls';e.querySelector('.dialoghead').after(controls)}controls.innerHTML='<div class="tx-mode-buttons" role="group" aria-label="입출고 입력 유형">'+txEntryPages.map(x=>'<button type="button" data-tx-mode="'+x+'" aria-pressed="'+(p===x)+'" class="'+(p===x?'primary':'')+'">'+pageLabel(x)+'</button>').join('')+'</div>'+'<button type="button" data-excel-bulk="'+p+'">엑셀 일괄등록</button>'+'<button type="button" data-tx-history>입출고 내역</button>';if(!multiReopen)window.scrollTo(0,0)}
 function txCategoryBar(){if(!logisticsOnly||!logisticsTransactions.includes(page))return '';const names=[...new Set([...categories().map(x=>x.name),...allTx().map(x=>x['분류']).filter(Boolean)])];return '<div class="tx-category-bar"><label class="tx-filter-label" for="txCategoryFilter">품목 분류</label><select id="txCategoryFilter" aria-label="품목 구분"><option value="">전체 품목</option>'+names.map(x=>'<option value="'+esc(x)+'"'+(x===txCategory?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></div>'}
 function txHistory(){if(!txLeave())return false;if(!logisticsTransactions.includes(page))go('입출고내역');const previous=logisticsTransactions.includes(page)?{query,conditions:cloneState(conditions),from,to,sortCol,sortDir}:null;if(page!=='입출고내역')go('입출고내역');if(previous){query=previous.query;conditions=previous.conditions;from=previous.from;to=previous.to;sortCol=previous.sortCol;sortDir=previous.sortDir;render()}closeFilter();closeNav();return page==='입출고내역'}
 
@@ -1979,7 +1980,7 @@ document.addEventListener('change',e=>{if(e.target.id==='qualitySection')go(e.ta
 function title(p,desc,add=false,extraPrimary='',extraSecondary=''){
  if(p==='대시보드')return '<div class="heading ws-dash-heading"><div class="erp-page-identity"><h1>'+esc(p)+'</h1><small><time datetime="'+esc(today())+'">'+esc(today())+'</time> · 오늘 물류와 재고 확인</small></div><div class="spacer"></div></div>';
  const itemOnPhone=p==='품목관리'&&device()==='mobile';
- const label=logisticsOnly&&logisticsTransactions.includes(p)?'입출고 내역':logisticsOnly&&['재고현황','소비기한관리'].includes(p)?'재고현황':p==='품질현황'?'품질관리':pageLabel(p),secondary=(['재고현황','소비기한관리','입출고내역','해동관리','입고입력','출고입력','이동입력'].includes(page)?'<button type="button" data-core-trace-search>LOT 이력</button>':'')+(page==='재고현황'?'<button type="button" data-stock-adjust>실사 수량 등록</button><button type="button" data-page="재고조정">재고조정 이력</button>':'')+(page==='입출고내역'?'<button type="button" data-physical-history>취소 이력</button>':'')+((p==='품목관리'&&!itemOnPhone)?'<button type="button" id="bulkItems">'+I('download')+'일괄등록</button>':p==='거래처관리'?'<button type="button" data-excel-bulk="거래처관리">일괄등록</button>':['입고입력','출고입력','이동입력','입출고내역'].includes(p)?'<button type="button" data-excel-bulk="입고입력">입고 일괄등록</button>':'')+extraSecondary;
+ const label=logisticsOnly&&logisticsTransactions.includes(p)?'입출고 내역':logisticsOnly&&['재고현황','소비기한관리'].includes(p)?'재고현황':p==='품질현황'?'품질관리':pageLabel(p),secondary=(['재고현황','소비기한관리','입출고내역','해동관리','입고입력','출고입력','이동입력'].includes(page)?'<button type="button" data-core-trace-search>LOT 이력</button>':'')+(page==='재고현황'?'<button type="button" data-stock-adjust>실사 수량 등록</button><button type="button" data-page="재고조정">재고조정 이력</button>':'')+(page==='입출고내역'?'<button type="button" data-physical-history>취소 이력</button>':'')+((p==='품목관리'&&!itemOnPhone)?'<button type="button" id="bulkItems">'+I('download')+'일괄등록</button>':['거래처관리','브랜드관리','품목분류관리'].includes(p)?'<button type="button" data-excel-bulk="'+p+'">일괄등록</button>':logisticsTransactions.includes(p)?['입고입력','출고입력','이동입력'].map(x=>'<button type="button" data-excel-bulk="'+x+'">'+pageLabel(x)+' 일괄등록</button>').join(''):p==='재고현황'?'<button type="button" data-excel-bulk="기초재고">기초재고 일괄등록</button>':'')+extraSecondary;
  const txWorkspace=logisticsOnly&&logisticsTransactions.includes(p);const primary=txWorkspace?'<div class="logistics-register-group" role="group" aria-label="입출고 등록">'+['입고입력','출고입력','이동입력'].map(x=>'<button type="button" class="logistics-register" data-new="'+x+'">'+I('plus')+esc(pageLabel(x))+' 등록</button>').join('')+'</div>':extraPrimary||(['매입정산','매출정산','미지급금','미수금'].includes(p)?'<button class="primary" data-core-settle="'+(['매입정산','미지급금'].includes(p)?'매입':'매출')+'">'+I('plus')+'정산 등록</button>':'')+(['매입관리','매출관리'].includes(p)?'<button class="primary" data-core-trade-new="'+(p==='매입관리'?'매입':'매출')+'">'+I('plus')+'등록</button>':'')+(add?'<button class="primary" data-new="'+p+'">'+I('plus')+esc(['입고입력','출고입력','이동입력','품목관리','거래처관리'].includes(p)?pageLabel(p)+' 등록':'등록')+'</button>':'');
  const subtitles={'입출고내역':'등록은 위에서, 내역 조회는 아래에서 합니다.','입고입력':'입고 기록을 조회합니다.','출고입력':'출고 기록을 조회합니다.','이동입력':'해동·재냉동을 포함한 이동 기록입니다.','재고현황':'품목별 잔량을 확인하고 LOT별 작업을 선택합니다.','소비기한관리':'현재 재고의 소비기한을 확인합니다.','재고조정':'실사 수량과 전산 수량의 차이를 기록합니다.','품목관리':'품목, 단위, 보관방법의 기준을 관리합니다.','거래처관리':'입출고에 사용하는 거래처를 관리합니다.','브랜드관리':'품목에 사용하는 브랜드를 관리합니다.','품목분류관리':'품목의 대분류와 하위 분류를 관리합니다.','일정관리':'내 일정을 관리합니다.','업무공유':'받은 업무와 보낸 업무를 확인합니다.','환경설정':'화면 설정과 계정을 관리합니다.','변경이력':'기록의 변경 사항을 확인합니다.','사용자관리':'ERP 사용자 정보를 확인합니다.','권한관리':'ERP 사용자 권한을 확인합니다.'};
  if(logisticsOnly&&Object.hasOwn(subtitles,p))desc=subtitles[p];
@@ -2931,80 +2932,134 @@ document.addEventListener('click',e=>{
 },true);
 
 let excelBulkPage='',excelBulkMatrix=[],excelBulkName='',excelBulkGeneration=0,excelBulkHash='';
-const excelCols=p=>p==='거래처관리'?cfg[p]:['날짜','입고구분','업체명','분류','하위분류','품목명','원산지','브랜드','수량','단위','제조일','소비기한','제조사 LOT','실제 입고일','비고'];
+const excelReceiptCols=['날짜','입고구분','업체명','분류','하위분류','품목명','원산지','브랜드','수량','단위','제조일','소비기한','제조사 LOT','실제 입고일','비고'];
+const excelDefs={
+ '거래처관리':['거래처',cfg['거래처관리'],['업체명'],'업체명 필수 · 기존 거래처 중복 제외'],
+ '브랜드관리':['브랜드',cfg['브랜드관리'],['브랜드'],'같은 브랜드명과 원산지는 중복 제외'],
+ '품목분류관리':['품목분류',['분류','하위분류'],['분류'],'같은 분류는 덮어쓰지 않습니다. 하위분류가 비어 있으면 대분류만 추가합니다.'],
+ '입고입력':['입고',excelReceiptCols,['날짜','분류','품목명','수량','단위'],'등록된 품목과 업체를 입력하세요. 단가·정산 제외'],
+ '기초재고':['기초재고',excelReceiptCols.filter(k=>k!=='입고구분'),['날짜','분류','품목명','수량','단위'],'기초재고로만 등록합니다. 날짜는 재고 반영일이며, 실제 입고일을 모르면 비워 두세요.'],
+ '출고입력':['출고',['날짜','LOT','출발상태','출발창고','판매처','수량','단위','비고'],['날짜','LOT','수량','단위'],'재고 화면의 LOT와 단위를 사용하세요. 같은 LOT가 여러 위치에 있으면 출발상태·출발창고를 함께 입력하세요. 판매처는 등록 업체만 가능합니다(선택).'],
+ '이동입력':['이동',['날짜','LOT','출발상태','출발창고','구분','도착창고','생산품목','수량','단위','비고'],['날짜','LOT','구분','수량','단위'],'해동·재냉동·냉장보관·기타 이동을 지원합니다. 해동에는 생산품목, 기타 이동에는 도착창고가 필요합니다. 새 해동 LOT는 저장 후 확인해 다음 파일에 입력하세요.']
+};
+const excelCols=p=>excelDefs[p][1], excelTarget=p=>p==='기초재고'?'입고입력':p;
+const excelTx=p=>['입고입력','출고입력','이동입력'].includes(excelTarget(p));
+const excelName=p=>excelDefs[p][0];
 function excelBulkDialog(){
  let d=$('excelBulkDialog');if(d)return d;
  d=document.createElement('dialog');d.id='excelBulkDialog';d.innerHTML='<div class="dialoghead"><strong id="excelBulkTitle"></strong><button type="button" id="excelBulkClose" class="iconbtn" aria-label="닫기">×</button></div><div class="dialogbody bulkbody"><div class="bulk-template"><b>엑셀 등록 양식</b><button type="button" id="excelBulkTemplate">엑셀 다운로드</button></div><label class="bulk-file"><b>엑셀 파일 선택</b><small>XLSX · XLS (최대 10MB / 5,000행)</small><input id="excelBulkFile" type="file" accept=".xlsx,.xls"></label><p class="note" id="excelBulkNote"></p><div id="excelBulkStatus" role="status"></div><div id="excelBulkPreview"></div><div class="dialogactions"><button type="button" id="excelBulkCancel">닫기</button><button type="button" id="excelBulkCommit" class="primary" disabled>일괄등록</button></div></div>';document.body.append(d);
  $('excelBulkClose').onclick=$('excelBulkCancel').onclick=()=>d.close();
  d.addEventListener('close',()=>{excelBulkGeneration++;excelBulkMatrix=[]});
- $('excelBulkTemplate').onclick=async()=>{try{const X=await loadBulkExcel(),wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet([excelCols(excelBulkPage)]);ws['!cols']=excelCols(excelBulkPage).map(k=>({wch:k==='품목명'||k==='업체명'?27:17}));X.utils.book_append_sheet(wb,ws,'등록');X.writeFile(wb,(excelBulkPage==='거래처관리'?'거래처':'입고')+'_일괄등록_양식.xlsx')}catch(e){toast(e.message)}};
+ $('excelBulkTemplate').onclick=async()=>{try{const X=await loadBulkExcel(),wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet([excelCols(excelBulkPage)]);ws['!cols']=excelCols(excelBulkPage).map(k=>({wch:k==='품목명'||k==='업체명'?27:17}));X.utils.book_append_sheet(wb,ws,'등록');X.writeFile(wb,excelName(excelBulkPage)+'_일괄등록_양식.xlsx')}catch(e){toast(e.message)}};
  $('excelBulkFile').onchange=async()=>{const g=++excelBulkGeneration,file=$('excelBulkFile').files[0];excelBulkMatrix=[];excelBulkHash='';$('excelBulkCommit').disabled=true;$('excelBulkPreview').innerHTML='';$('excelBulkStatus').textContent='';if(!file)return;try{const matrix=await readBulkFile(file);const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))).map(x=>x.toString(16).padStart(2,'0')).join('');if(g!==excelBulkGeneration)return;excelBulkMatrix=matrix;excelBulkName=file.name;excelBulkHash=hash;excelBulkPreview()}catch(e){if(g===excelBulkGeneration)$('excelBulkStatus').textContent=e.message}};
  $('excelBulkCommit').onclick=excelBulkCommit;return d
 }
 function openExcelBulk(p){
- if(!['입고입력','거래처관리'].includes(p)||!logisticsAllowed(p))return;
- const d=excelBulkDialog();excelBulkPage=p;excelBulkGeneration++;excelBulkMatrix=[];excelBulkHash='';$('excelBulkTitle').textContent=(p==='거래처관리'?'거래처':'입고')+' 일괄등록';$('excelBulkNote').textContent=p==='거래처관리'?'업체명 필수 · 기존 거래처 중복 제외 · 오류가 있는 파일은 수정 후 다시 첨부하세요.':'날짜는 YYYY-MM-DD 형식, 등록된 품목 및 업체를 정확하게 입력하세요. 원료육 보관방법은 품목 기초정보에서 자동 적용됩니다. 단가·정산은 입력하지 않습니다.';$('excelBulkFile').value='';$('excelBulkStatus').textContent='';$('excelBulkPreview').innerHTML='';$('excelBulkCommit').disabled=true;d.showModal()
+ if(!Object.hasOwn(excelDefs,p)||!logisticsAllowed(excelTarget(p)))return;
+ if(txEntryActive()&&!txLeave())return;
+ const d=excelBulkDialog();excelBulkPage=p;excelBulkGeneration++;excelBulkMatrix=[];excelBulkHash='';
+ $('excelBulkTitle').textContent=excelName(p)+' 일괄등록';
+ $('excelBulkNote').textContent=excelDefs[p][3]+' · 날짜는 YYYY-MM-DD 형식입니다. 오류 행이 있으면 저장되지 않습니다.';
+ $('excelBulkFile').value='';$('excelBulkStatus').textContent='';$('excelBulkPreview').innerHTML='';$('excelBulkCommit').disabled=true;d.showModal()
+}
+function excelReceiptRow(p,r){
+ r=normalizeMeatRecord(r);const keys=['분류','하위분류','품목명','원산지','브랜드','단위'];
+ const matches=rows('품목관리').filter(x=>keys.every(k=>!r[k]||bulkTrim(x[k])===r[k]));
+ if(matches.length!==1)throw Error('등록 품목이 없거나 여러 개입니다. 분류·원산지·브랜드·단위를 확인하세요.');
+ for(const k of keys)r[k]=bulkTrim(matches[0][k]);
+ r['입고구분']=p==='기초재고'?'기초재고':r['입고구분']||'일반 입고';r['구분']='입고';
+ r['거래유형']=r['입고구분']==='일반 입고'?'미분류':'비거래';r._autoLot=true;
+ if(!['일반 입고','기초재고','자체생산'].includes(r['입고구분']))throw Error('입고구분을 확인하세요.');
+ if((r['입고구분']==='일반 입고'&&!r['업체명'])||(r['업체명']&&!rows('거래처관리').some(x=>bulkTrim(x['업체명'])===r['업체명'])))throw Error('등록 거래처를 확인하세요.');
+ if(['제조일','소비기한','실제 입고일'].some(k=>r[k]&&!validRangeDate(r[k])))throw Error('제조일·소비기한·실제 입고일을 확인하세요.');
+ const storageError=prepareReceiptStorage(r);if(storageError)throw Error(storageError);
+ if(!checkPriceForm('입고입력',r,null))throw Error('입고 정보를 확인하세요.');
+ return r
+}
+function excelStockRow(p,r){
+ const lots=inventory().filter(x=>x.LOT===r.LOT&&unitOf(x)===r['단위']&&(!r['출발상태']||x['보관상태']===r['출발상태'])&&(!r['출발창고']||x['창고']===r['출발창고']));
+ if(lots.length!==1)throw Error(lots.length?'동일 LOT가 여러 위치에 있습니다. 출발상태·출발창고를 입력하세요.':'사용할 수 있는 LOT·위치·단위를 확인하세요.');
+ const lot=lots[0],out={...lot,'날짜':r['날짜'],'수량':r['수량'],'비고':r['비고']};
+ if(p==='출고입력'){
+  if(r['판매처']&&!rows('거래처관리').some(x=>bulkTrim(x['업체명'])===r['판매처']))throw Error('등록된 판매처를 입력하세요.');
+  if(lot['소비기한']&&lot['소비기한']<r['날짜'])throw Error('출고일에 소비기한이 경과한 LOT입니다.');
+  out['구분']='출고';out['판매처']=r['판매처'];out['거래유형']='미분류';
+  if(!checkPriceForm(p,out,null))throw Error('출고 정보를 확인하세요.');
+  return out
+ }
+ const kind=r['구분'];
+ if(!isMeat(lot['분류'])||!swaMoveCompatible(kind,lot['보관상태']))throw Error('원료육의 보관상태에 맞는 이동 구분을 입력하세요.');
+ const target={'해동':'냉장고','재냉동':'냉동고','냉장보관':'냉장고'}[kind]||r['도착창고'];
+ if(!['냉동고','냉장고'].includes(target)||r['도착창고']&&r['도착창고']!==target)throw Error('이동 구분에 맞는 도착창고를 입력하세요.');
+ Object.assign(out,{'구분':kind,'출발상태':lot['보관상태'],'출발창고':lot['창고'],'도착상태':kind==='해동'?'해동':stateFor(target),'도착창고':target});
+ if(kind==='해동'){
+  if(!memoProducts().includes(r['생산품목']))throw Error('해동에는 등록된 생산품목이 필요합니다.');
+  out['생산품목']=r['생산품목'];out._trackThaw=true;
+ }else if(r['생산품목'])throw Error('생산품목은 해동에서만 입력하세요.');
+ return out
+}
+function excelRegisterMaster(p,r){
+ if(p==='품목분류관리'){
+  const cat=ensureCategories(),sub=r['분류']==='원료육'?canonicalMeatSub(r['하위분류']):r['하위분류'];
+  const found=cat.find(x=>bulkNormalize(x.name)===bulkNormalize(r['분류']));
+  if(found){if(!sub||found.subs.some(x=>bulkNormalize(x)===bulkNormalize(sub)))return false;found.subs.push(sub)}
+  else cat.push({name:r['분류'],subs:sub?[sub]:[]});
+  return true
+ }
+ const party=p==='거래처관리',key=party?'업체명':'브랜드',name=bulkNormalize(r[key]),code=party?r['사업자번호'].replace(/\D/g,''):'';
+ if(party&&r['사업자번호']&&(!/^[\d\s-]+$/.test(r['사업자번호'])||code.length!==10))throw Error('사업자번호 10자리를 확인하세요.');
+ if(rows(p).some(x=>party&&(code&&String(x['사업자번호']||'').replace(/\D/g,'')===code)||bulkNormalize(x[key])===name&&(party||bulkNormalize(x['원산지'])===bulkNormalize(r['원산지']))))return false;
+ const record={...r};if(party)record['상태']||='사용';data[p]=[...rows(p),stampRecord(record)];return true
 }
 function excelBulkRows(){
- const p=excelBulkPage,cols=excelCols(p),matrix=excelBulkMatrix;
+ const p=excelBulkPage,target=excelTarget(p),cols=excelCols(p),matrix=excelBulkMatrix,required=excelDefs[p][2];
  if(!matrix.length)throw Error('파일을 첨부하세요.');
  const names=matrix[0].map(v=>{const n=bulkNormalize(v);return cols.find(k=>bulkNormalize(k)===n)||''});
  if(new Set(names.filter(Boolean)).size!==names.filter(Boolean).length)throw Error('열 제목이 중복되어 있습니다.');
- const required=p==='거래처관리'?['업체명']:['날짜','분류','품목명','수량','단위'];
  for(const k of required)if(!names.includes(k))throw Error('필수 열이 없습니다: '+k);
- const before=cloneState(data),results=[],seenNames=new Set(rows('거래처관리').map(x=>bulkNormalize(x['업체명']))),seenCodes=new Set(rows('거래처관리').map(x=>String(x['사업자번호']||'').replace(/\D/g,'')).filter(Boolean));
+ const before=data,results=[];data=cloneState(before);
  try{
- for(let i=1;i<matrix.length;i++){
-  const vals=matrix[i]||[];if(!vals.some(v=>bulkTrim(v)))continue;
-  let r=Object.fromEntries(cols.map(k=>[k,'']));names.forEach((k,j)=>{if(k)r[k]=bulkTrim(vals[j])});
-  let status='ready',message='등록 가능';
-  const err=m=>{status='error';message=m};
-  if(vals.some((v,j)=>bulkTrim(v)&&!names[j]))err('양식에 없는 열에 데이터가 있습니다.');
-  else if(required.some(k=>!r[k]))err('필수 항목 누락');
-  else if(Object.values(r).some(v=>v.length>500))err('입력값 길이 초과');
-  else if(p==='거래처관리'){
-   const name=bulkNormalize(r['업체명']),code=r['사업자번호'].replace(/\D/g,'');
-   if(r['사업자번호']&&(!/^[\d\s-]+$/.test(r['사업자번호'])||code.length!==10))err('사업자번호 10자리 확인');
-   else if(seenNames.has(name)||code&&seenCodes.has(code)){status='duplicate';message='중복 제외';}
-   else{seenNames.add(name);if(code)seenCodes.add(code);r['상태']||='사용';}
-  }else{
-   r=normalizeMeatRecord(r);const keys=['분류','하위분류','품목명','원산지','브랜드','단위'];
-   const matches=rows('품목관리').filter(x=>keys.every(k=>!r[k]||bulkTrim(x[k])===r[k]));
-   if(matches.length!==1)err('등록 품목이 없거나 여러 개입니다. 분류·원산지·브랜드·단위 확인');
-   else{
-    for(const k of keys)r[k]=bulkTrim(matches[0][k]);
-    r['입고구분']||='일반 입고';r['구분']='입고';r['거래유형']=r['입고구분']==='일반 입고'?'미분류':'비거래';r._autoLot=true;r._autoTrade=true;
-    if(!['일반 입고','기초재고','자체생산'].includes(r['입고구분']))err('입고구분 확인');
-    else if((r['입고구분']==='일반 입고'&&!r['업체명'])||(r['업체명']&&!rows('거래처관리').some(x=>bulkTrim(x['업체명'])===r['업체명'])))err('등록 거래처 확인');
-    else if(!stockUnits.includes(r['단위'])||!qtyValid(r['수량'],r['단위'])||!validRangeDate(r['날짜'])||['제조일','소비기한','실제 입고일'].some(k=>r[k]&&!validRangeDate(r[k])))err('날짜·수량·단위 확인');
-    else{const storageError=prepareReceiptStorage(r);if(storageError)err(storageError);else if(!checkPriceForm(p,r,null)||!saveEvent(p,cloneState(r),-1))err('기존 입고·LOT·재고 검증 실패');}
-   }
+  for(let i=1;i<matrix.length;i++){
+   const vals=matrix[i]||[];if(!vals.some(v=>bulkTrim(v)))continue;
+   let r=Object.fromEntries(cols.map(k=>[k,'']));names.forEach((k,j)=>{if(k)r[k]=bulkTrim(vals[j])});
+   let status='ready',message='등록 가능';
+   try{
+    if(vals.some((v,j)=>bulkTrim(v)&&!names[j]))throw Error('양식에 없는 열에 데이터가 있습니다.');
+    if(required.some(k=>!r[k]))throw Error('필수 항목 누락: '+required.filter(k=>!r[k]).join(', '));
+    if(Object.values(r).some(v=>v.length>500))throw Error('입력값 길이 초과');
+    if(excelTx(p)){
+     if(!stockUnits.includes(r['단위'])||!qtyValid(r['수량'],r['단위'])||!validRangeDate(r['날짜']))throw Error('날짜·수량·단위를 확인하세요.');
+     r=target==='입고입력'?excelReceiptRow(p,r):excelStockRow(p,r);
+     if(!saveEvent(target,cloneState(r),-1))throw Error('LOT·보관상태·날짜·재고 수량을 확인하세요.');
+    }else if(!excelRegisterMaster(p,r)){status='duplicate';message='중복 제외';}
+   }catch(e){status='error';message=e.message;}
+   results.push({line:i+1,r,status,message});
   }
-  results.push({line:i+1,r,status,message});
- }
- if(!results.length)throw Error('등록할 데이터가 없습니다.');
- return results;
- }finally{data=before}
+  if(!results.length)throw Error('등록할 데이터가 없습니다.');
+  return results;
+ }finally{data=before;$('toast').hidden=true}
 }
 function excelBulkPreview(){
- try{const rr=excelBulkRows(),c=bulkCounts(rr),duplicateFile=excelBulkPage==='입고입력'&&Array.isArray(data.__excelReceiptFiles)&&data.__excelReceiptFiles.some(x=>x.hash===excelBulkHash);
+ try{const rr=excelBulkRows(),c=bulkCounts(rr),duplicateFile=excelTx(excelBulkPage)&&(rows('__excelTxFiles').some(x=>x.page===excelTarget(excelBulkPage)&&x.hash===excelBulkHash)||(excelTarget(excelBulkPage)==='입고입력'&&rows('__excelReceiptFiles').some(x=>x.hash===excelBulkHash)));
  $('excelBulkStatus').textContent=duplicateFile?'이미 등록된 동일 엑셀 파일입니다.':excelBulkName+' · 등록 가능 '+c.ready+'건 · 중복 '+c.duplicate+'건 · 오류 '+c.error+'건';
- $('excelBulkPreview').innerHTML='<div class="bulk-rows">'+rr.map(x=>'<div class="bulk-row"><span>'+x.line+'행</span><div><b>'+esc(x.r['품목명']||x.r['업체명']||'—')+'</b><small>'+esc([x.r['날짜'],x.r['브랜드'],x.r['수량'],x.r['단위']].filter(Boolean).join(' · '))+'</small></div><span class="bulk-'+(x.status==='ready'?'ok':x.status)+'">'+esc(x.message)+'</span></div>').join('')+'</div>';
+ $('excelBulkPreview').innerHTML='<div class="bulk-rows">'+rr.map(x=>'<div class="bulk-row"><span>'+x.line+'행</span><div><b>'+esc(x.r['품목명']||x.r['업체명']||x.r['브랜드']||[x.r['분류'],x.r['하위분류']].filter(Boolean).join(' / ')||'—')+'</b><small>'+esc([x.r['날짜'],x.r['브랜드'],x.r['수량'],x.r['단위']].filter(Boolean).join(' · '))+'</small></div><span class="bulk-'+(x.status==='ready'?'ok':x.status)+'">'+esc(x.message)+'</span></div>').join('')+'</div>';
  $('excelBulkCommit').disabled=duplicateFile||!c.ready||!!c.error;$('excelBulkCommit').textContent='일괄등록 ('+c.ready+'건)';return duplicateFile?[]:rr;
  }catch(e){$('excelBulkCommit').disabled=true;$('excelBulkStatus').textContent=e.message;return []}
 }
 function excelBulkCommit(){
- const rr=excelBulkPreview(),c=bulkCounts(rr);if(!c.ready||c.error||!confirm(c.ready+'건을 일괄등록합니다. 계속할까요?'))return;
- const before=cloneState(data),p=excelBulkPage,ready=rr.filter(x=>x.status==='ready');
+ const rr=excelBulkPreview(),c=bulkCounts(rr),p=excelBulkPage,target=excelTarget(p),ready=rr.filter(x=>x.status==='ready');
+ if(!c.ready||c.error||!confirm(excelName(p)+' '+c.ready+'건을 일괄등록합니다. 계속할까요?'))return;
+ if(p==='이동입력'&&ready.some(x=>x.r['구분']==='재냉동')&&!confirm('식품안전 기준과 작업절차상 재냉동이 허용되는 경우에만 진행하세요. 확인하셨습니까?'))return;
+ const before=cloneState(data);
  try{
- if(p==='입고입력'){
-  if(!multiReplay(p,ready.map(x=>x.r)))throw Error('입고 검증 실패. 전체 등록을 취소했습니다.');
-  data.__excelReceiptFiles=[...(Array.isArray(data.__excelReceiptFiles)?data.__excelReceiptFiles:[]),{hash:excelBulkHash,fileName:excelBulkName,count:ready.length,at:new Date().toISOString()}];
- }else data[p]=[...rows(p),...ready.map(x=>stampRecord({...x.r}))];
- data['변경이력']=[...rows('변경이력'),{'날짜':today(),'메뉴':p,'작업':'일괄등록','비고':ready.length+'건 · '+excelBulkName}];
- if(!persist())throw Error('서버 저장 실패 · 이전 자료 유지');
+  if(excelTx(p)){
+   if(!multiReplay(target,ready.map(x=>x.r)))throw Error('재고 검증 실패. 등록하지 않았습니다.');
+   data.__excelTxFiles=[...rows('__excelTxFiles'),{page:target,hash:excelBulkHash,fileName:excelBulkName,count:ready.length,at:new Date().toISOString()}];
+  }else for(const {r} of ready)if(!excelRegisterMaster(p,r))throw Error('기초자료가 바뀌었습니다. 파일을 다시 확인하세요.');
+  data['변경이력']=[...rows('변경이력'),{'날짜':today(),'메뉴':target,'작업':excelName(p)+' 일괄등록','비고':ready.length+'건 · '+excelBulkName}];
+  if(!persist())throw Error('서버 저장 실패 · 이전 자료 유지');
  }catch(e){data=before;toast(e.message);return}
- $('excelBulkDialog').close();render();toast(ready.length+'건 일괄등록 서버 저장 완료');
+ $('excelBulkDialog').close();nav();render();toast(ready.length+'건 일괄등록 서버 저장 완료');
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-excel-bulk]');if(b){e.preventDefault();openExcelBulk(b.dataset.excelBulk)}});
 
