@@ -684,3 +684,37 @@ body{background:#FBFBFC;color:var(--it-ink);-webkit-font-smoothing:antialiased}
   .libadge{width:44px;height:44px}
   .login-card .logo{width:32px;height:32px}
 }
+
+/* ============================================================================
+   v4.0.1 (2026-12-05) — 폰 시트 손잡이 드래그 · 버튼 탭 · 시트 안 토스트
+   ----------------------------------------------------------------------------
+   · 손잡이(시트 헤더)는 터치로 끌면 손가락을 따라 내려가고, 60~110px 또는 빠른
+     스와이프에서 닫힌다. 끄는 동안 sheetUp 애니메이션은 JS 가 끈다.
+   · 시트 안 버튼은 pointerdown 기본 동작(초점 이동 → 키보드 내려감 → 시트 높이 변화)을
+     막고 pointerup 에서 바로 눌러, 실제 폰에서 탭이 씹히지 않게 한다.
+   · 시트가 떠 있을 때의 토스트는 시트 안 아래 바 바로 위에 뜬다(키보드·브라우저 바에
+     가리지 않는다).
+   ========================================================================== */
+@media (max-width:900px){
+  .sheet{position:relative;will-change:transform}
+  .sheet-h{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  .sheet.dragging .sheet-h:before{background:#A9AFB9}
+  .sheet.dragging .sheet-h{cursor:grabbing}
+  /* 시트 안 버튼 — 두 번 탭 확대·300ms 지연 없이 바로 */
+  .veil button,.veil .frec,.veil .msort-row,.veil .pick-row,.veil .menurow,.veil .chip{
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  /* 검색 조건 ＋ — 손가락이 살짝 빗나가도 잡히게 누름 영역을 6px 넓힌다 */
+  .fadbtn{position:relative}
+  .fadbtn:after{content:"";position:absolute;left:-6px;right:-6px;top:-6px;bottom:-6px;border-radius:14px}
+  /* 시트 안 토스트 — 아래 바(초기화·기본값 저장·적용) 바로 위 */
+  .sheet-toast{position:absolute;left:14px;right:14px;bottom:calc(70px + env(safe-area-inset-bottom));
+    z-index:9;opacity:0;transform:translateY(8px);pointer-events:none;
+    transition:opacity .16s ease-out,transform .16s ease-out}
+  .sheet-toast.show{opacity:1;transform:none}
+  .sheet-toast .t-in{background:#0C1829;color:#fff;padding:11px 14px;border-radius:10px;
+    font-size:12.5px;line-height:1.45;box-shadow:0 10px 28px rgba(12,24,41,.3);
+    border-left:3px solid #8A9AB2}
+  .sheet-toast.ok .t-in{border-left-color:#34D399}
+  .sheet-toast.err .t-in{border-left-color:#F87171}
+  .sheet-toast.warn .t-in{border-left-color:#FBBF24}
+}

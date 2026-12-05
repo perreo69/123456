@@ -579,6 +579,9 @@
           state.push({ f: f, v: val });
           valEl.value = '';
           paintChips(); paintN(); paintRecs();
+          /* 담긴 것이 바로 보이도록 — 칩이 위로 밀려 안 보이면 "눌러도 안 된다"로 보인다 */
+          try { chipsEl.scrollIntoView({ block: 'nearest' }); } catch (e) { }
+          A.toast(lab(f) + ' ' + val + ' — 조건에 담았습니다.', 'ok', 1600);
           try { valEl.focus(); } catch (e) { }
         }
 

@@ -149,13 +149,46 @@ window.App = (function () {
   }
 
   /* ------------------------------ 토스트 · 시트 ------------------------------ */
-  var toastTimer = null;
+  /* v4.0.1 — 폰에서 시트가 떠 있으면 토스트를 **시트 안**(아래 바 바로 위)에 띄운다.
+     예전에는 화면 바닥(#toast, bottom:24px)에 떠서 키보드·브라우저 하단 바에 가려
+     「＋ 를 눌러도 아무 반응이 없다」처럼 보였다. */
+  var toastTimer = null, sheetToastTimer = null;
+  function toastInSheet(msg, kind, ms) {
+    var h = sheetStack[sheetStack.length - 1];
+    var box = h && h.el && document.body.contains(h.el) ? h.el : null;
+    if (!box) return false;
+    var el = box.querySelector('.sheet-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'sheet-toast';
+      box.appendChild(el);
+    }
+    el.setAttribute('role', 'status');
+    el.className = 'sheet-toast show ' + (kind || '');
+    el.innerHTML = '<div class="t-in">' + esc(msg) + '</div>';
+    clearTimeout(sheetToastTimer);
+    sheetToastTimer = setTimeout(function () {
+      if (el.parentNode) el.className = 'sheet-toast ' + (kind || '');
+    }, ms);
+    return true;
+  }
   function toast(msg, kind, ms) {
-    var t = $('toast'); if (!t) return;
+    ms = ms || 3200;
+    var t = $('toast');
+    if (t) { clearTimeout(toastTimer); t.className = 'toast ' + (kind || ''); t.innerHTML = ''; }
+    if (isMobile() && toastInSheet(msg, kind, ms)) return;
+    if (!t) return;
+    /* 키보드가 올라와 있으면 그 위로 띄운다 (안드로이드 폰은 화면 바닥이 키보드에 가린다) */
+    t.style.bottom = '';
+    if (isMobile()) {
+      var b = sheetBox();
+      var lift = Math.max(0, (window.innerHeight || 0) - ((b.height || 0) + (b.top || 0)));
+      if (lift > 40) t.style.bottom = (lift + 16) + 'px';
+    }
     t.className = 'toast show ' + (kind || '');
     t.innerHTML = '<div class="t-in">' + esc(msg) + '</div>';
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.className = 'toast ' + (kind || ''); }, ms || 3200);
+    toastTimer = setTimeout(function () { t.className = 'toast ' + (kind || ''); }, ms);
   }
   var sheetStack = [];
 
@@ -184,48 +217,154 @@ window.App = (function () {
     box.style.maxHeight = '100%';
     wrap.classList.toggle('kb', (b.kb || 0) > 80);
   }
-  /* 손잡이(시트 헤더)를 아래로 끌어내리면 닫는다 — 70px 또는 빠른 스와이프 */
+  /* 손잡이(시트 헤더)를 아래로 끌어내리면 닫는다 — 60~110px 또는 빠른 스와이프
+     v4.0.1 — 실제 폰 브라우저(삼성 인터넷·크롬 안드로이드)에서 확실히 잡히도록 다시 썼다.
+       · 터치(touchstart/move/end)와 포인터(pointerdown/move/up)를 **둘 다** 받는다.
+         한쪽이 pointercancel 로 끊겨도 다른 쪽이 이어받는다.
+       · 끌기 시작하는 순간 sheetUp 애니메이션을 끈다 — 애니메이션의 transform 이
+         인라인 translateY 를 덮어써서 "손가락을 따라오지 않는" 일을 막는다.
+       · 터치 이동마다 preventDefault 로 페이지 스크롤·당겨서 새로고침에 뺏기지 않는다. */
   function bindSheetDrag(box, close) {
     var hd = box.querySelector('.sheet-h');
     if (!hd) return;
-    var on = false, y0 = 0, dy = 0, ly = 0, lt = 0, vy = 0, pid = null;
+    var st = null;
     hd.style.touchAction = 'none';
-    hd.addEventListener('pointerdown', function (e) {
-      if (e.target.closest && e.target.closest('button, a, input, select, textarea')) return;
-      on = true; pid = e.pointerId; y0 = ly = e.clientY; dy = 0; vy = 0; lt = Date.now();
-      box.style.transition = 'none';
-      try { hd.setPointerCapture(e.pointerId); } catch (x) { }
-    });
-    hd.addEventListener('pointermove', function (e) {
-      if (!on || (pid !== null && e.pointerId !== pid)) return;
-      var d = e.clientY - y0;
-      dy = d < 0 ? d * 0.35 : d;
-      var now = Date.now(), dt = now - lt;
-      if (dt > 0) vy = (e.clientY - ly) / dt;
-      ly = e.clientY; lt = now;
-      box.style.transform = 'translateY(' + Math.round(dy) + 'px)';
-      if (d > 6 && e.cancelable) e.preventDefault();
-    });
-    function up() {
-      if (!on) return;
-      on = false;
-      if (dy > 70 || (dy > 22 && vy > 0.5)) {
-        box.style.transition = 'transform .19s ease-out';
-        box.style.transform = 'translateY(104%)';
-        setTimeout(function () { close(); }, 180);
-        return;
-      }
-      box.style.transition = 'transform .2s cubic-bezier(.2,.7,.2,1)';
-      box.style.transform = '';
-      setTimeout(function () { box.style.transition = ''; }, 230);
+
+    function inControl(t) {
+      return !!(t && t.closest && t.closest('button, a, input, select, textarea, label, [data-act]'));
     }
-    hd.addEventListener('pointerup', up);
-    hd.addEventListener('pointercancel', up);
+    function begin(y, m) {
+      st = { y0: y, dy: 0, m: m, samples: [[Date.now(), y]] };
+      box.classList.add('dragging');
+      box.style.animation = 'none';        /* sheetUp 이 translateY 를 덮어쓰지 못하게 */
+      box.style.transition = 'none';
+      box.style.willChange = 'transform';
+    }
+    function move(y) {
+      if (!st) return 0;
+      var d = y - st.y0;
+      st.dy = d < 0 ? Math.max(-28, d * 0.3) : d;      /* 위로는 살짝만 */
+      var now = Date.now();
+      st.samples.push([now, y]);
+      if (st.samples.length > 8) st.samples.shift();
+      box.style.transform = 'translate3d(0,' + Math.round(st.dy) + 'px,0)';
+      return d;
+    }
+    function finish() {
+      if (!st) return;
+      var s = st; st = null;
+      box.classList.remove('dragging');
+      var dy = s.dy;
+      var first = s.samples[0], last = s.samples[s.samples.length - 1];
+      var dt = last[0] - first[0], px = last[1] - first[1];
+      var v = dt > 8 ? px / dt : 0;                     /* px/ms, 아래로 + */
+      var H = box.offsetHeight || 420;
+      var out = dy > Math.min(110, H * 0.22) || (dy > 30 && v > 0.45);
+      box.style.transition = 'transform .2s cubic-bezier(.2,.75,.25,1)';
+      if (out) {
+        box.style.transform = 'translate3d(0,' + (H + 48) + 'px,0)';
+        setTimeout(function () { try { close(); } catch (e) { } }, 175);
+      } else {
+        box.style.transform = 'translate3d(0,0,0)';
+        setTimeout(function () {
+          if (!box.isConnected || box.classList.contains('dragging')) return;
+          box.style.transition = ''; box.style.transform = ''; box.style.willChange = '';
+        }, 230);
+      }
+    }
+
+    /* ① 터치 — 폰에서 가장 확실한 길 */
+    hd.addEventListener('touchstart', function (e) {
+      if (inControl(e.target) || e.touches.length !== 1) return;
+      if (st && st.dy > 0) return;
+      st = null;
+      begin(e.touches[0].clientY, 't');
+    }, { passive: true });
+    hd.addEventListener('touchmove', function (e) {
+      if (!st || st.m !== 't' || e.touches.length !== 1) return;
+      if (move(e.touches[0].clientY) !== 0 && e.cancelable) e.preventDefault();
+    }, { passive: false });
+    hd.addEventListener('touchend', function () { if (st && st.m === 't') finish(); }, { passive: true });
+    hd.addEventListener('touchcancel', function () { if (st && st.m === 't') finish(); }, { passive: true });
+
+    /* ② 포인터 — 터치 이벤트가 없는 브라우저 · 마우스 · 펜 */
+    if (window.PointerEvent) {
+      hd.addEventListener('pointerdown', function (e) {
+        if (inControl(e.target)) { st = null; return; }
+        if (st) return;
+        begin(e.clientY, 'p');
+        try { hd.setPointerCapture(e.pointerId); } catch (x) { }
+      });
+      hd.addEventListener('pointermove', function (e) {
+        if (!st || st.m !== 'p') return;
+        if (move(e.clientY) !== 0 && e.cancelable) e.preventDefault();
+      });
+      hd.addEventListener('pointerup', function () { if (st && st.m === 'p') finish(); });
+      hd.addEventListener('pointercancel', function () { if (st && st.m === 'p') finish(); });
+    }
+  }
+  /* 시트 안 버튼을 폰에서 확실히 누르게 한다 (v4.0.1)
+     예전에는 click 하나에만 기대어 두 가지가 깨졌다.
+       ① 입력칸에 초점이 있고 키보드가 올라온 상태에서 누르면 blur → visualViewport 변화 →
+          시트가 움직이며 click 이 씹혔다.
+       ② 칩이 담기는 순간 목록이 다시 그려져 손가락 밑 판이 바뀌면, 브라우저가 뒤따라 보내는
+          click 이 **다른 줄(추천 후보)** 에 떨어져 엉뚱한 조건이 담겼다.
+     그래서 pointerdown 에서 초점 이동을 막고, touchend 에서 바로 누른 뒤 그 touchend 의
+     기본 동작(= 뒤따르는 click)을 막는다. 앱에 한 번만 붙는다. */
+  var tapGuardAt = 0, tapBound = false;
+  function bindSheetTap() {
+    if (tapBound || !isMobile()) return;
+    tapBound = true;
+    var SEL = 'button, a, [role="button"], [data-act], [data-x], .frec, .msort-row, .pick-row, .menurow, .chip';
+    var el = null, x0 = 0, y0 = 0, pid = null, moved = false, isTouch = false;
+    function hit(t) {
+      if (!t || !t.closest) return null;
+      if (t.closest('input, select, textarea, label')) return null;
+      var b = t.closest(SEL);
+      if (!b || b.disabled) return null;
+      return (b.closest && b.closest('.veil')) ? b : null;
+    }
+    function fire(b) { tapGuardAt = Date.now(); try { b.click(); } catch (e) { } }
+    function reset() { el = null; pid = null; moved = false; isTouch = false; }
+
+    document.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse') { reset(); return; }
+      var b = hit(e.target);
+      if (!b) { reset(); return; }
+      el = b; x0 = e.clientX; y0 = e.clientY; pid = e.pointerId; moved = false; isTouch = (e.pointerType !== 'pen');
+      try { e.preventDefault(); } catch (x) { }        /* 초점·키보드 유지 — 시트가 흔들리지 않는다 */
+    }, true);
+    document.addEventListener('pointermove', function (e) {
+      if (!el || e.pointerId !== pid) return;
+      if (Math.abs(e.clientX - x0) > 12 || Math.abs(e.clientY - y0) > 12) moved = true;
+    }, true);
+    document.addEventListener('touchend', function (e) {
+      if (!el || !isTouch) { reset(); return; }
+      var b = el, mv = moved;
+      reset();
+      try { e.preventDefault(); } catch (x) { }        /* 뒤따르는 click 차단 — 판이 바뀌어도 엉뚱한 곳을 누르지 않는다 */
+      if (!mv) fire(b);
+    }, { capture: true, passive: false });
+    document.addEventListener('pointerup', function (e) {
+      if (!el || e.pointerId !== pid) return;
+      if (isTouch) return;                              /* 터치는 touchend 가 처리한다 */
+      var b = el, mv = moved;
+      reset();
+      if (!mv) fire(b);
+    }, true);
+    document.addEventListener('pointercancel', function () { if (!isTouch) reset(); }, true);
+    document.addEventListener('touchcancel', reset, true);
+    /* 손으로 누른 뒤 브라우저가 뒤늦게 보내는 click 은 버린다 (두 번 실행 방지) */
+    window.addEventListener('click', function (e) {
+      if (!e.isTrusted) return;
+      if (Date.now() - tapGuardAt < 700) { try { e.stopPropagation(); e.preventDefault(); } catch (x) { } }
+    }, true);
   }
   /* 폰 시트 공통 — 키보드·화면 크기 변화에 맞추고, 뜨면 시트를 그 위에 붙인다 */
   function mobileSheet(wrap, box, close) {
     if (!isMobile()) return null;
     fitSheet(wrap, box);
+    bindSheetTap();
     var vv = window.visualViewport;
     function onVp() { fitSheet(wrap, box); }
     if (vv) { vv.addEventListener('resize', onVp); vv.addEventListener('scroll', onVp); }
