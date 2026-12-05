@@ -41,9 +41,6 @@ const css=document.createElement('style');css.id='erp-mobile-stock-style';css.te
  #mobileStockList>.erp-stock-compact-item .stock-mobile-expiry time{font-size:12px;overflow-wrap:anywhere}
  main[data-font="large"] #mobileStockList>.erp-stock-compact-item .stock-mobile-top strong,main[data-font="large"] #mobileStockList>.erp-stock-compact-item .stock-mobile-qty{font-size:17px}
  main[data-font="small"] #mobileStockList>.erp-stock-compact-item .stock-mobile-top strong,main[data-font="small"] #mobileStockList>.erp-stock-compact-item .stock-mobile-qty{font-size:13px}
- #erpStockSortControls{max-width:64%;min-width:0;gap:4px;align-items:center}
- #erpStockSortControls select{min-height:34px;padding:3px 5px}
- #erpStockSortControls button{min-width:34px;min-height:34px}
 }
 @media(min-width:761px){#erpStockSortControls{display:none!important}}
 `;
@@ -62,11 +59,11 @@ mobileStockList=function(rr){
 };
 mobileSortBar=function(){
  if(!mobileStock())return baseBar();
- return '<div class="mobile-list-sort" id="erpStockSortControls"><select id="erpStockSortField" aria-label="재고 정렬 기준">'+fields.map(([k,l])=>'<option value="'+esc(k)+'"'+(field===k?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select><button type="button" id="erpStockSortDirection" aria-label="'+(direction===1?'오름차순':'내림차순')+'">'+(direction===1?'↑':'↓')+'</button></div>';
+ return mobileSortControls({groupId:'erpStockSortControls',selectId:'erpStockSortField',buttonId:'erpStockSortDirection',label:'재고 정렬 기준',fields,selected:field,direction});
 };
-document.addEventListener('change',e=>{if(mobileStock()&&e.target.id==='erpStockSortField'&&fields.some(x=>x[0]===e.target.value)){field=e.target.value;direction=1;const b=document.getElementById('erpStockSortDirection');if(b){b.textContent='↑';b.setAttribute('aria-label','오름차순')}refresh()} });
+document.addEventListener('change',e=>{if(mobileStock()&&e.target.id==='erpStockSortField'&&fields.some(x=>x[0]===e.target.value)){field=e.target.value;direction=1;const b=document.getElementById('erpStockSortDirection');if(b)paintMobileSortDirection(b,direction);refresh()} });
 document.addEventListener('click',e=>{if(!mobileStock())return;const b=e.target.closest('button');if(!b)return;
- if(b.id==='erpStockSortDirection'){direction=-direction;b.textContent=direction===1?'↑':'↓';b.setAttribute('aria-label',direction===1?'오름차순':'내림차순');refresh()}
+ if(b.id==='erpStockSortDirection'){direction=-direction;paintMobileSortDirection(b,direction);refresh()}
  else if(b.id==='reset'){field='품목명';direction=1}
 },true);
 if(mobileStock())render();
