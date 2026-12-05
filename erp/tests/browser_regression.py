@@ -993,7 +993,19 @@ def run(browser, label, width, height, mobile):
                 expect(current).to_contain_text(expected)
                 if expected!="대시보드":
                     expect(menu.locator('[data-sheet-target="대시보드"]')).not_to_have_attribute("aria-current","page")
-            for route,expected in [("출고입력","입출고 내역"),("소비기한관리","재고"),("품목관리","품목"),("거래처관리","거래처"),("환경설정","설정"),("일정관리","일정관리"),("대시보드","대시보드"),("입출고내역","입출고 내역")]:
+            # Work links must be usable from the full-screen menu without expanding Other menus.
+            for target,control in [("일정관리","#workNew"),("업무공유","#deliveryNew")]:
+                frame.locator("#hamb").click()
+                work_link=menu.locator('.erp-menu-work [data-sheet-target="'+target+'"]')
+                expect(work_link).to_be_in_viewport()
+                assert work_link.bounding_box()["height"]>=44
+                expect(menu.locator(".erp-menu-extra")).not_to_have_attribute("open","")
+                assert menu.locator('[data-sheet-target="'+target+'"]').count()==1
+                work_link.tap()
+                expect(menu).not_to_be_visible()
+                expect(main.locator(control)).to_be_visible()
+                assert app.evaluate("page")==target
+            for route,expected in [("출고입력","입출고 내역"),("소비기한관리","재고"),("품목관리","품목"),("거래처관리","거래처"),("환경설정","설정"),("일정관리","일정관리"),("업무공유","업무전달"),("대시보드","대시보드"),("입출고내역","입출고 내역")]:
                 app.evaluate("(p)=>go(p)",route)
                 before=app.evaluate("page")
                 assert before==route,(route,before)

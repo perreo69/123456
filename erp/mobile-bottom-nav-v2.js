@@ -120,6 +120,10 @@ html body #erpMobileCardMenu[open]{display:flex!important;flex-direction:column;
 #erpMobileCardMenu .erp-mobile-card strong{font-size:18px;letter-spacing:-.025em}
 #erpMobileCardMenu .erp-mobile-card small{margin-top:4px;font-size:13px;color:#506680}
 #erpMobileCardMenu .erp-mobile-card>.ico{width:16px;height:16px;color:#587994}
+#erpMobileCardMenu .erp-menu-work{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 9px;margin:2px 0}
+#erpMobileCardMenu .erp-menu-work h3{grid-column:1/-1;margin:0 0 0 2px;color:var(--mr-muted,#506680);font-size:13px;line-height:1.25}
+#erpMobileCardMenu .erp-menu-work button{display:grid;place-items:center;min-width:0;min-height:44px;padding:6px;border:1px solid var(--mr-border,#d7e3f0);border-radius:var(--mr-radius,8px);background:var(--mr-surface,#fff);color:var(--mr-ink,#152a45);font-size:14px;font-weight:650;box-shadow:none}
+#erpMobileCardMenu .erp-menu-work button[aria-current=page]{background:var(--mr-selected,#eaf2ff);border-color:var(--mr-primary,#145bc7);color:var(--mr-primary,#145bc7)}
 #erpMobileCardMenu .erp-menu-extra{margin-top:10px}
 #erpMobileCardMenu .erp-menu-extra summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;padding:3px 6px;cursor:pointer;color:#46627f;font-size:14px;font-weight:650;list-style:none}
 #erpMobileCardMenu .erp-menu-extra summary::-webkit-details-marker{display:none}
@@ -136,9 +140,10 @@ const cardTrigger=document.getElementById('hamb');
 const cardArea=cardMenu.querySelector('.erp-card-menu-body');
 const extraGroups=()=>[
  ['재고 분류', categories().map(x=>[x.name,'stock',x.name])],
- ['기초정보·업무', [['브랜드','page','브랜드관리'],['품목분류','page','품목분류관리'],['일정관리','page','일정관리'],['업무전달','page','업무공유']]],
+ ['기초정보', [['브랜드','page','브랜드관리'],['품목분류','page','품목분류관리']]],
  ['화면 설정', [['하단 메뉴 편집','edit','']]]
 ];
+const workMenuItems=[['일정관리','일정관리'],['업무전달','업무공유']];
 const cardItems=[
  ['대시보드','입출고와 재고 알림','dashboard','대시보드'],
  ['재고','품목별 재고 확인','box','재고현황'],
@@ -161,7 +166,9 @@ function drawCardMenu(){
  const primary=entry?cardItems.find(x=>x[4]==='input'):cardItems.find(x=>x[4]!=='input'&&x[3]===group);
  const exactExtra=primary?null:extras.flatMap(([,items])=>items).find(([,kind,target])=>kind==='page'&&target===view);
  const marker=(yes)=>yes?' aria-current="page"':'';
- cardArea.innerHTML='<nav class="erp-card-list" aria-label="주 메뉴">'+cardItems.map(item=>{const [label,note,ic,target,kind='page']=item;return '<button type="button" class="erp-mobile-card" data-sheet-action="'+kind+'" data-sheet-target="'+esc(target)+'"'+marker(item===primary)+'><span class="erp-card-icon">'+sheetIcon(ic)+'</span><span><strong>'+esc(label)+'</strong><small>'+esc(note)+'</small></span>'+sheetIcon('chevron')+'</button>'}).join('')+'</nav><details class="erp-menu-extra"'+(exactExtra?' open':'')+'><summary>다른 메뉴'+I('down')+'</summary>'+extras.map(([label,items])=>'<h3>'+esc(label)+'</h3>'+items.map(item=>{const [text,kind,target]=item;return '<button type="button" data-sheet-action="'+kind+'" data-sheet-target="'+esc(target)+'"'+marker(item===exactExtra)+'>'+esc(text)+'</button>'}).join('')).join('')+'</details>';
+ const renderCard=item=>{const [label,note,ic,target,kind='page']=item;return '<button type="button" class="erp-mobile-card" data-sheet-action="'+kind+'" data-sheet-target="'+esc(target)+'"'+marker(item===primary)+'><span class="erp-card-icon">'+sheetIcon(ic)+'</span><span><strong>'+esc(label)+'</strong><small>'+esc(note)+'</small></span>'+sheetIcon('chevron')+'</button>'};
+ const workSection='<section class="erp-menu-work" aria-labelledby="erpMobileWorkLabel"><h3 id="erpMobileWorkLabel">업무</h3>'+workMenuItems.map(([label,target])=>'<button type="button" data-sheet-action="page" data-sheet-target="'+esc(target)+'"'+marker(!entry&&target===view)+'>'+esc(label)+'</button>').join('')+'</section>';
+ cardArea.innerHTML='<nav class="erp-card-list" aria-label="주 메뉴">'+cardItems.slice(0,4).map(renderCard).join('')+workSection+cardItems.slice(4).map(renderCard).join('')+'</nav><details class="erp-menu-extra"'+(exactExtra?' open':'')+'><summary>다른 메뉴'+I('down')+'</summary>'+extras.map(([label,items])=>'<h3>'+esc(label)+'</h3>'+items.map(item=>{const [text,kind,target]=item;return '<button type="button" data-sheet-action="'+kind+'" data-sheet-target="'+esc(target)+'"'+marker(item===exactExtra)+'>'+esc(text)+'</button>'}).join('')).join('')+'</details>';
  cardArea.scrollTop=0;
 }
 const menuHistoryKey='__mirstarCardMenu';
