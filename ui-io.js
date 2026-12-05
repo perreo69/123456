@@ -1212,7 +1212,7 @@
     var h = '<div class="card"><div class="card-b">' +
       '<p class="hint" style="margin:0 0 12px">입고 명세 엑셀(.xlsx · .xls · .csv)을 올리면 아래에서 확인한 뒤 한 번에 입고합니다. ' +
       '열 이름은 <b>품명 · 중량 · 입고일 · 소비기한 · 업체 · 브랜드 · 원산지</b>를 알아서 찾습니다. ' +
-      '구분(원료육·완제품·부재료·부자재) 열이 있으면 그대로 나눠 저장합니다.</p>' +
+      '구분(원료육 · 완제품 · 부재료 · 부자재) 열이 있으면 그대로 나눠 저장합니다.</p>' +
       '<div class="row" style="flex-wrap:wrap;gap:8px">' +
       '<label class="btn primary" style="display:inline-flex"><input type="file" id="xlsFile" accept=".xlsx,.xls,.csv,.txt" style="display:none">엑셀 파일 고르기</label>' +
       '<button class="btn" type="button" data-act="xlTemplate">양식 받기 (.xlsx)</button>' +
@@ -1223,7 +1223,7 @@
       '<div class="tbl-wrap"><table class="tbl tpl"><thead><tr><th>구분</th><th>품명</th><th>중량</th><th>입고일</th><th>소비기한</th><th>업체</th><th>브랜드</th><th>원산지</th></tr></thead>' +
       '<tbody><tr class="data"><td>원료육</td><td>알전각</td><td>963.14</td><td>26/11/24</td><td>2028-09-24</td><td>선우프레시</td><td>에이엠에이치</td><td>호주</td></tr></tbody></table></div>' +
       '<p class="hint" style="margin:10px 0 0">[양식 받기]로 받은 양식(구분·품목코드·세부분류·보관위치 포함)과 ' +
-      '사방넷 8열(매입처·출고상품코드·출고상품명·수량·제조일자·기한·로케이션·입고메모)을 모두 읽습니다. 단가 열은 읽지 않습니다.</p>' +
+      '사방넷 8열(매입처 · 출고상품코드 · 출고상품명 · 수량 · 제조일자 · 기한 · 로케이션 · 입고메모)을 모두 읽습니다. 단가 열은 읽지 않습니다.</p>' +
       '</div></div>';
     return h;
   };

@@ -51,11 +51,12 @@
     try {
       var al = A.expiryAlerts() || [];
       o.alerts = al.length;
+      /* 경과 · D-7 · D-30 은 서로 겹치지 않게 센다 (경과 로트가 D-30 에 또 들어가면 화면 숫자가 어긋난다) */
       al.forEach(function (a) {
         if (a.d === null || a.d === undefined) return;
         if (a.d < 0) o.over++;
         else if (a.d <= 7) o.d7++;
-        if (a.d <= 30) o.d30++;
+        else if (a.d <= 30) o.d30++;
       });
     } catch (e) { }
     return o;

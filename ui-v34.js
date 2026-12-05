@@ -390,13 +390,13 @@
       };
 
       /* PC — 표 */
-      h += '<div class="lt-pc"><table class="lt"><colgroup><col style="width:104px"><col style="width:auto"><col style="width:80px">' +
-        '<col style="width:84px"><col style="width:124px"><col style="width:110px"><col style="width:30px"></colgroup>' +
+      h += '<div class="lt-pc"><table class="lt"><colgroup><col style="width:104px"><col style="width:auto"><col style="width:76px">' +
+        '<col style="width:82px"><col style="width:118px"><col style="width:104px"><col style="width:28px"></colgroup>' +
         '<thead><tr><th>보관</th><th>브랜드 / 원산지 · 업체</th><th>로트</th><th>입고일</th><th>소비기한</th><th class="r">잔여</th><th></th></tr></thead><tbody>';
       lots.forEach(function (L) {
         h += '<tr><td class="whc"><span class="wchs">' + whTag(L) + '</span></td>' +
           '<td class="br"><div class="brw"><span class="bt">' + esc(String(brandOf(L)).slice(0, 1)) + '</span><div class="btx">' +
-          '<b>' + esc(brandOf(L)) + '</b><em>' + esc(subOf(L)) + '</em></div></div></td>' +
+          '<b title="' + esc(brandOf(L)) + '">' + esc(brandOf(L)) + '</b><em title="' + esc(subOf(L)) + '">' + esc(subOf(L)) + '</em></div></div></td>' +
           '<td class="lot">' + esc(lotNo(L)) + '</td>' +
           '<td class="dt">' + (L.inD ? String(L.inD).replace(/-/g, '.') : '—') + '</td>' +
           '<td class="exp"><span class="yy">' + (L.exp ? String(L.exp).replace(/-/g, '.') : '미등록') + '</span>' + (L.exp ? ddday(L.exp) : '') + '</td>' +

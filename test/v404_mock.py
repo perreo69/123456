@@ -279,6 +279,11 @@ def g_counts(b):
     tab = p.evaluate("() => { var b=document.querySelector('.puchips .chip.on b'); return b?b.innerText:''; }")
     chk(st.replace('곳 거래처', '').replace(',', '') == tab.replace(',', ''),
         '상태바 거래처 수 = 목록 전체 수', (st, tab))
+    goto(p, 'expiry', 'all')
+    kpi = p.evaluate("() => [...document.querySelectorAll('.kpi .k-val')].map(e=>e.innerText.trim())")
+    st2 = p.evaluate("() => document.getElementById('stRight').innerText")
+    n30 = [k for k in kpi]
+    chk('D-30 0' in st2 or st2.endswith('D-30 ' + str(0)), 'D-30 은 경과 로트를 다시 세지 않는다', (kpi, st2))
     goto(p, 'history', '')
     kinds = p.evaluate("() => [...document.querySelectorAll('.chips .chip')].map(e=>e.innerText.trim())")
     chk(any('해동' in k for k in kinds), 'PC 입출고 유형에 해동이 있다', kinds)
