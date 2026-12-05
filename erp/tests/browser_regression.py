@@ -676,7 +676,7 @@ def run(browser, label, width, height, mobile):
             menu=frame.locator('#erpMobileCardMenu')
             expect(menu).to_be_visible()
             expect(menu.locator(".erp-card-menu-head")).to_have_css("background-color","rgb(46, 46, 46)")
-            assert menu.locator('.erp-mobile-card strong').all_text_contents()[:3]==["입출고 입력","재고","입출고 내역"]
+            assert menu.locator('.erp-mobile-card strong').all_text_contents()==["대시보드","재고","입출고 입력","입출고 내역","품목","거래처","설정"]
             menu.get_by_role("button",name=re.compile("입출고 내역")).click()
             expect(menu).not_to_be_visible()
             expect(main.locator("h1")).to_have_text("입출고 내역")
