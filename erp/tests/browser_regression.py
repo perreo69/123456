@@ -187,6 +187,16 @@ def master_single_validation(page, app, frame, main):
                         editor.locator('[type=submit]').click()
                         expect(frame.locator('#toast')).to_contain_text('원료육 보관방법')
                     editor.locator('[name="보관조건"]').select_option('냉동')
+                if not i:
+                    prev=page.evaluate("JSON.stringify(testState)")
+                    page.evaluate("testReject=true")
+                    try:
+                        editor.locator('[type=submit]').click()
+                        expect(editor.locator(".erp-form-save-error")).to_contain_text("서버 저장을 확인하지 못했습니다")
+                        expect(editor.locator('[name="'+field+'"]')).to_have_value('중복검증')
+                        assert page.evaluate("JSON.stringify(testState)")==prev
+                    finally:
+                        page.evaluate("testReject=false")
                 editor.locator('[type=submit]').click()
                 if not i:expect(editor).not_to_be_visible()
                 else:
@@ -602,7 +612,20 @@ def run(browser, label, width, height, mobile):
         frame.locator('[data-swa-action="adjust"]').click()
         expect(frame.locator("#stockAdjustmentDialog")).to_be_visible()
         assert app.evaluate("(k)=>{const i=$('adjustLot').value;return i!==''&&swaKey(adjustmentCandidates()[Number(i)])===k}",key)
-        frame.locator("#stockAdjustmentDialog button[aria-label='닫기']").click()
+        adjust=frame.locator("#stockAdjustmentDialog")
+        adjust.locator('[name="actual"]').fill(str(app.evaluate('()=>Number(qtyOf(adjustmentCandidates()[Number($("adjustLot").value)]))+1')))
+        adjust.locator('[name="reason"]').fill('격리 저장 실패 검증')
+        page.evaluate('testReject=true')
+        try:
+            adjust.locator('button[type=submit]').click()
+            expect(adjust.locator('.erp-form-save-error')).to_be_visible()
+            expect(adjust.locator('[name="reason"]')).to_have_value('격리 저장 실패 검증')
+        finally:
+            page.evaluate('testReject=false')
+        close=adjust.get_by_role('button',name='닫기')
+        hit=close.bounding_box()
+        assert hit and hit["width"]>=(44 if mobile else 38) and hit["height"]>=(44 if mobile else 38),hit
+        close.click()
         assert page.evaluate("JSON.stringify(window.testState)")==saved_before
         app.evaluate("go('재고현황',{category:'',warehouse:''})")
         expect(main.locator("table.raw-meat-fit")).to_have_count(0)

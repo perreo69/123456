@@ -315,4 +315,28 @@ html body #erpMobileCardMenu #erpMobileCardTitle{color:#fff!important;user-selec
   bottom:0!important;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))!important;
  }
 }
+
+/* Dialog actions use the same minimum touch area, even when the glyph is just ×. */
+html body dialog .dialoghead > button:is([aria-label="닫기"],[aria-label="입력 종료"],.iconbtn){
+ box-sizing:border-box;display:inline-grid;place-items:center;flex:0 0 auto;
+ width:var(--mr-control)!important;height:var(--mr-control)!important;
+ min-width:var(--mr-control)!important;min-height:var(--mr-control)!important;
+ padding:0!important;border-radius:var(--mr-radius)!important;
+}
+html body .erp-date-wrap>.erp-date-button{
+ min-width:var(--mr-control)!important;min-height:var(--mr-control)!important;
+ width:var(--mr-control)!important;height:var(--mr-control)!important;right:0!important;
+ border-radius:var(--mr-radius)!important;
+}
+html body .erp-date-wrap>input[data-erp-flex-date]{
+ padding-right:calc(var(--mr-control) + 5px)!important;
+}
+html body .erp-date-wrap>:is(.erp-date-button,.erp-date-picker):focus-visible{
+ outline-offset:-2px!important;
+}
+html body .erp-form-save-error{
+ margin:8px 0;padding:9px 11px;border:1px solid #ddb5bb;border-radius:var(--mr-radius);
+ background:var(--mr-danger-soft);color:var(--mr-danger);font-size:13px;line-height:1.45;
+ overflow-wrap:anywhere;
+}
 }
