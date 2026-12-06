@@ -3215,6 +3215,7 @@ for(const box of document.querySelectorAll('dialog')){
  const actions=body?.querySelector(':scope > .dialogactions');
  if(actions){body.classList.add('erp-split-body');actions.classList.add('erp-fixed-actions');body.after(actions);}
 }
+let fullHeight=0,viewportWidth=0;
 let outerViewport=null,frame=null;
 try{if(parent!==window){outerViewport=parent.visualViewport;frame=window.frameElement;}}catch{}
 function viewport(){
@@ -3229,17 +3230,20 @@ function viewport(){
 }
 function updateViewport(){
  const v=viewport(),height=v.bottom-v.top;
- const keyboard=!desktop.matches&&height<innerHeight-80;
+ // Some Android browsers resize the layout viewport as well as visualViewport.
+ if(viewportWidth!==innerWidth){viewportWidth=innerWidth;fullHeight=0}
+ fullHeight=Math.max(fullHeight,innerHeight,height);
+ const keyboard=!desktop.matches&&height<fullHeight-80;
  root.classList.toggle('erp-popup-keyboard',keyboard);
  root.style.setProperty('--erp-popup-available',Math.max(32,height-16)+'px');
  root.style.setProperty('--erp-popup-top',(v.top+8)+'px');
  if(keyboard){
   const active=document.activeElement;
-  const scroller=active?.closest('#editor.tx-page')||active?.closest('.dialogbody,.delivery-form-body,.filterpanel');
+  const editor=active?.closest('#editor.tx-page');
+  const scroller=editor?.querySelector('.dialogbody')||active?.closest('.dialogbody,.delivery-form-body,.filterpanel');
   if(scroller&&active.matches('input,textarea,select')){
    const a=active.getBoundingClientRect(),b=scroller.getBoundingClientRect();
-   const bottom=scroller.matches('.tx-page')?Math.min(b.bottom,scroller.querySelector('.dialogactions')?.getBoundingClientRect().top||b.bottom):b.bottom;
-   if(a.bottom>bottom-8)scroller.scrollTop+=a.bottom-bottom+8;
+   if(a.bottom>b.bottom-8)scroller.scrollTop+=a.bottom-b.bottom+8;
    else if(a.top<b.top+8)scroller.scrollTop-=b.top-a.top+8;
   }
  }
@@ -3255,7 +3259,7 @@ function sync(){
  const boxes=openBoxes();
  root.classList.toggle('erp-popup-open',boxes.length>0);
  for(const box of moved)if(!boxes.includes(box)||!desktop.matches)reset(box);
- if(boxes.length||document.querySelector("#editor.tx-page[open]")||root.classList.contains("erp-popup-keyboard"))updateViewport();
+ updateViewport();
 }
 function schedule(){if(!queued){queued=true;requestAnimationFrame(sync);}}
 new MutationObserver(sync).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open','hidden']});
@@ -3298,7 +3302,36 @@ window.visualViewport?.addEventListener('resize',schedule);
 window.visualViewport?.addEventListener('scroll',schedule);
 outerViewport?.addEventListener('resize',schedule);
 outerViewport?.addEventListener('scroll',schedule);
+// Keep native constraint checks, but show their message inside the transaction form.
+let firstInvalid=null,errorSerial=0;
+function clearEntryError(field){
+ const id=field.dataset.erpEntryError;if(!id)return;
+ document.getElementById(id)?.remove();
+ const desc=(field.getAttribute('aria-describedby')||'').split(/\s+/).filter(s=>s&&s!==id);
+ if(desc.length)field.setAttribute('aria-describedby',desc.join(' '));else field.removeAttribute('aria-describedby');
+ delete field.dataset.erpEntryError;
+ if(!field.hasAttribute('data-erp-date-invalid'))field.removeAttribute('aria-invalid');
+}
+for(const type of ['input','change'])document.addEventListener(type,e=>{if(e.target?.dataset?.erpEntryError)clearEntryError(e.target);},true);
+document.addEventListener('invalid',e=>{
+ const field=e.target;if(!field.matches?.('input,select,textarea')||!field.closest('#editor.tx-page[open]'))return;
+ e.preventDefault();
+ if(firstInvalid)return;
+ firstInvalid=field;queueMicrotask(()=>{firstInvalid=null});
+ clearEntryError(field);
+ const holder=field.closest('.field,.qe-picker')||field.parentElement;
+ if(!holder)return;
+ for(let d=holder.closest('details');d;d=d.parentElement?.closest('details'))d.open=true;
+ const label=holder.querySelector('label')?.textContent.trim()||field.getAttribute('aria-label')||field.name||'입력값';
+ const msg=document.createElement('p');msg.id='erpEntryError'+(++errorSerial);msg.className='erp-entry-error';
+ msg.setAttribute('role','alert');
+ msg.textContent=field.validity.valueMissing?label+' 항목을 입력하세요.':label+': '+field.validationMessage;
+ holder.append(msg);field.dataset.erpEntryError=msg.id;
+ field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby',((field.getAttribute('aria-describedby')||'')+' '+msg.id).trim());
+ if(desktop.matches)field.focus({preventScroll:true});
+ requestAnimationFrame(()=>field.scrollIntoView({block:'nearest',inline:'nearest'}));
+},true);
 document.addEventListener('focusin',schedule);
 sync();
 })();
-</script><link rel="stylesheet" href="../erp/ui-standard-20261206.css?v=form-qa-20261206"></body></html>
+</script><link rel="stylesheet" href="../erp/ui-standard-20261206.css?v=single-edges-20261206"></body></html>
