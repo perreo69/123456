@@ -1067,10 +1067,11 @@
      · 더보기 = 계정 · 도구 · 설정 (설정 · 변경이력 · 엑셀 · 새로고침 · 로그아웃)
      전에는 두 곳이 글자·아이콘까지 같은 목록을 두 번 보여 줬다 (전수 점검 중복 1번).
      ========================================================================== */
-  var VER = 'v4.0.6';
-  /* v4.0.6 — 서명 한 벌. 버전 위에 「Built by LCP」 만, 한 톤 낮게. */
+  var VER = 'v4.0.7';
+  /* v4.0.7 — 서명 한 벌. 「Built by LCP」 아래 한 톤 낮게 「AI-assisted development」, 그 아래 버전. */
   function signHTML(verText) {
     return '<div class="lcp-foot"><span class="lcp-by">Built by LCP</span>' +
+      '<span class="lcp-sub">AI-assisted development</span>' +
       '<span class="lcp-ver">' + esc(verText) + '</span></div>';
   }
   var NAV = [

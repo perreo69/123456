@@ -902,20 +902,24 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible {
 }
 
 /* ==========================================================================
-   v4.0.6 — 서명 (Built by LCP)
-   버전 줄 위에 한 톤 낮게, 이름만. 「AI-assisted development」 같은 문구는 두지 않는다.
+   v4.0.7 — 서명 (Built by LCP · AI-assisted development)
+   두 줄은 한 벌: 「Built by LCP」 조금 또렷하게(600), 「AI-assisted development」 한 톤 부드러운 연회색(400).
+   그 아래 버전이 온다.
    · PC  : 왼쪽 사이드바 맨 아래 · 버전(.sbfoot) 바로 위
-   · 폰 : ≡ 메뉴 시트 하단 · 더보기 화면 하단 (버전과 한 줄)
+   · 폰 : ≡ 메뉴 시트 하단 · 더보기 화면 하단 (버전까지 세 줄)
    ========================================================================== */
-.lcp-by { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; color: #8A8F98; }
+.lcp-by { font-size: 10.5px; font-weight: 600; letter-spacing: .07em; color: #70747B; }
+.lcp-sub { font-size: 10.5px; font-weight: 400; letter-spacing: .005em; color: #A3A6AC; }
 .lcp-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
   margin: 18px 2px 0; }
 .lcp-foot .lcp-ver { font-size: 10.5px; color: #9A9DA3; letter-spacing: -.01em; white-space: nowrap; }
 
 @media (min-width: 901px) {
   .it-sb .sbsign { margin: auto 0 0; padding: 12px 9px 0; border-top: 1px solid #E4E6EA;
-    display: flex; align-items: center; }
+    display: block; }
+  .it-sb .sbsign .lcp-foot { margin: 0; gap: 2px; }
   .it-sb .sbsign .lcp-by { font-size: 10px; letter-spacing: .085em; }
+  .it-sb .sbsign .lcp-sub { font-size: 10px; }
   .it-sb .sbfoot { margin: 5px 0 0; }
 }
 
@@ -929,3 +933,14 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible {
 @media (max-width: 900px) {
   .menupage .lcp-foot { margin: 14px 16px 0; }
 }
+
+/* ==========================================================================
+   v4.0.7 — 칸(.field) 안 낱말 묶음(.seg)은 폭을 똑같이 나눠 쓴다
+   .field 가 flex column 이라 .seg 가 칸 폭까지 늘어나는데, 버튼은 제 글자 폭만
+   차지해 오른쪽에 빈 자리가 남았다 — 입고 「보관」이 냉동고 111px + 냉장고 341px 빈칸,
+   출고 「어디로 나가나요?」·「품목 종류」·「보관」도 같은 상태였다.
+   · 입고 등록 「보관」 냉동고 | 냉장고 = 50:50
+   · 출고 등록 「판매 · 현장투입 · 택배 · 기타」 = 25% 씩
+   ========================================================================== */
+.field > .seg { display: flex; width: 100%; }
+.field > .seg > button { flex: 1 1 0; min-width: 0; }
