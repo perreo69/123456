@@ -165,10 +165,10 @@
   html body #sidebar .navtop .ico{width:14px;height:14px;flex:none;opacity:.62;color:inherit}
   html body #sidebar .navtop .chev{width:12px;height:12px;margin-left:auto;opacity:.45}
   html body #sidebar .navtop:hover{background:#E7E8EB!important;color:var(--it-ink)!important}
-  html body #sidebar .navtop.current,
-  html body #sidebar .navtop.open:not(.current){
+  html body #sidebar .navtop.current{
     background:#E7E8EB!important;color:var(--it-ink)!important;font-weight:700;
   }
+  html body #sidebar .navtop.open:not(.current){background:none!important;color:var(--it-ink2)!important}
   html body #sidebar .navsub{
     width:100%;height:25px;min-height:25px!important;padding:0 9px 0 31px;border:0;border-radius:5px;
     background:none!important;color:#3A3A3C!important;
@@ -658,7 +658,7 @@
     font-size:9.5px;font-weight:700;color:#1F63D6;background:#E8F0FE;border-radius:3px;padding:1px 5px;
   }
   html body #main .ws-recent li>strong{font-weight:500;color:var(--it-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  html body #main .ws-recent li>small{font-size:10px;color:var(--it-mute);text-align:right;line-height:1.25;font-variant-numeric:tabular-nums}
+  html body #main .ws-recent li>small{font-size:10.5px;color:var(--it-mute);text-align:right;line-height:1.3;font-variant-numeric:tabular-nums}
   html body #main .expiry-alert-summary{display:flex;gap:14px;padding:7px 12px;border-bottom:1px solid var(--it-hair2);font-size:11px;color:var(--it-mute)}
   html body #main .expiry-alert-summary b{font-weight:700;color:var(--it-ink)}
   html body #main .expiry-alert-summary b.expiry-late{color:#B42318!important}
@@ -667,7 +667,7 @@
   }
   html body #main .expiry-alert-row{
     display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;
-    min-height:38px;height:auto;padding:6px 12px;border-bottom:1px solid var(--it-hair2);
+    min-height:40px;height:auto;padding:6px 12px;border-bottom:1px solid var(--it-hair2);
   }
   html body #main .expiry-alert-row>div{display:flex;flex-direction:column;gap:1px;min-width:0}
   html body #main .expiry-alert-row>div>small{margin-left:0;line-height:1.35}
@@ -675,12 +675,20 @@
   html body #main .expiry-alert-row small{font-size:10px;color:var(--it-mute);margin-left:7px}
   html body #main .expiry-alert-row>b{font-size:9.5px;font-weight:700;color:#B42318;background:#FCE9E7;border-radius:3px;padding:1px 5px;white-space:nowrap}
   html body #main .expiry-unknown{padding:7px 12px;font-size:10px;color:var(--it-mute);background:linear-gradient(180deg,#FBFBFC,#F6F7F9)}
-  html body #main .diet-stock-preview{padding:0!important}
+  html body #main .diet-stock-preview{padding:0!important;display:grid;grid-template-columns:1fr 1fr;column-gap:0}
+  html body #main .diet-stock-preview>small{grid-column:1/-1}
+  @media (max-width:1100px){html body #main .diet-stock-preview{grid-template-columns:1fr}}
   html body #main .diet-stock-preview>div{
     display:flex;align-items:center;justify-content:space-between;gap:10px;
     height:28px;padding:0 12px!important;border-bottom:1px solid var(--it-hair2);
   }
-  html body #main .diet-stock-preview>div:nth-child(even){background:var(--it-stripe)}
+  html body #main .diet-stock-preview>div:nth-child(even){background:transparent}
+  html body #main .diet-stock-preview>div:nth-child(odd){border-right:1px solid var(--it-hair2);padding-right:16px}
+  html body #main .diet-stock-preview>div:nth-child(even){padding-left:16px}
+  @media (max-width:1100px){
+    html body #main .diet-stock-preview>div:nth-child(odd){border-right:0;padding-right:12px}
+    html body #main .diet-stock-preview>div:nth-child(even){padding-left:12px;background:var(--it-stripe)}
+  }
   html body #main .diet-stock-preview strong{font-size:11.5px;font-weight:500;color:var(--it-ink)}
   html body #main .diet-stock-preview span{font-size:11.5px;font-weight:700;color:var(--it-ink);font-variant-numeric:tabular-nums}
   html body #main .diet-stock-preview>small{display:block;padding:7px 12px!important;font-size:10px;color:var(--it-mute)}
