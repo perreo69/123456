@@ -985,6 +985,27 @@
         popOpen(userMenu());
       });
     }
+    /* v4.0.6 — 위 로고 · 「미르스타푸드」를 누르면 홈(오늘 현황)으로.
+       열려 있는 상단 검색 팝업이나 시트는 닫고 넘어간다. PC·폰 같은 요소(.ab-brand)다. */
+    var brand = document.querySelector('.ab-brand');
+    if (brand && !brand._v34) {
+      brand._v34 = 1;
+      brand.setAttribute('role', 'button');
+      brand.setAttribute('tabindex', '0');
+      brand.setAttribute('title', '홈(오늘 현황)으로');
+      brand.setAttribute('aria-label', '미르스타푸드 — 홈(오늘 현황)으로');
+      var goHome = function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        popClose();
+        var sx = document.querySelector('#modalRoot .veil .sheet-x');
+        if (sx) sx.click();
+        A.go('dash', '');
+      };
+      brand.addEventListener('click', goHome);
+      brand.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') goHome(e);
+      });
+    }
     var sbox = document.querySelector('.ab-search');
     if (sbox && !sbox._v34) {
       sbox._v34 = 1;
@@ -1046,7 +1067,12 @@
      · 더보기 = 계정 · 도구 · 설정 (설정 · 변경이력 · 엑셀 · 새로고침 · 로그아웃)
      전에는 두 곳이 글자·아이콘까지 같은 목록을 두 번 보여 줬다 (전수 점검 중복 1번).
      ========================================================================== */
-  var VER = 'v4.0.5';
+  var VER = 'v4.0.6';
+  /* v4.0.6 — 서명 한 벌. 버전 위에 「Built by LCP」 만, 한 톤 낮게. */
+  function signHTML(verText) {
+    return '<div class="lcp-foot"><span class="lcp-by">Built by LCP</span>' +
+      '<span class="lcp-ver">' + esc(verText) + '</span></div>';
+  }
   var NAV = [
     ['dash', '', '오늘 현황', '전체 창고 요약 · 오늘 입출고', 'grid'],
     ['stock', 'raw', '재고', '품목 · 로트 · 선입선출', 'box'],
@@ -1093,13 +1119,14 @@
       '<div class="mp-who"><span class="mp-av">' + esc(String(nm).slice(0, 1)) + '</span>' +
       '<span class="mp-tx"><b>' + esc(nm) + '</b><em>' + esc(u.email || '') + '</em></span></div>' +
       '<div class="menut">도구 · 설정</div><div class="menulist">' + toolRows() + '</div>' +
-      '<p class="menufoot">미르스타푸드 ERP ' + VER + '</p></div>';
+      signHTML('미르스타푸드 ERP ' + VER) + '</div>';
   };
 
   /* ≡ 햄버거 — 업무 화면 이동만 (도구·설정은 더보기 탭) */
   function moreSheet() {
     var body = '<div class="menulist">' + navRows() + '</div>' +
-      '<p class="menufoot" style="margin:12px 2px 0">도구 · 설정은 아래 「더보기」 탭에 있습니다.</p>';
+      '<p class="menufoot" style="margin:12px 2px 0">도구 · 설정은 아래 「더보기」 탭에 있습니다.</p>' +
+      signHTML(VER);
     A.openSheet({
       title: '메뉴', sub: VER + ' · 화면 이동', body: body,
       footer: '<button class="btn ghost" data-x="cancel">닫기</button>',
