@@ -155,7 +155,8 @@ def main():
             p.close()
         b.close()
 
-    open('/workspace/tmp/audit_before.json','w').write(json.dumps(report, ensure_ascii=False))
+    if len(sys.argv) > 2:
+        open(sys.argv[2], 'w', encoding='utf-8').write(json.dumps(report, ensure_ascii=False))
     print()
     for k, rows in report.items():
         dbl = [r for r in rows if r['double']]
