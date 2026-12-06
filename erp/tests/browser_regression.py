@@ -241,7 +241,7 @@ def mobile_capture_regression(page, app, frame, main):
         search.tap()
         inner=search.evaluate("(e)=>{const s=getComputedStyle(e);return [s.borderTopWidth,s.outlineStyle,s.boxShadow]}")
         outer=search.evaluate("(e)=>{const s=getComputedStyle(e.closest('.searchbox'));return [s.borderTopWidth,s.borderTopColor,s.boxShadow]}")
-        assert inner==["0px","none","none"] and outer[:2]==["1px","rgb(20, 91, 199)"],(target,inner,outer)
+        assert inner==["0px","none","none"] and outer[:2]==["1px","rgb(20, 91, 199)"] and "rgb(165, 197, 251)" in outer[2],(target,inner,outer)
     app.evaluate("go('입출고내역')")
     main.locator('[data-new="입고입력"]').tap()
     editor=frame.locator("#editor")
@@ -250,6 +250,10 @@ def mobile_capture_regression(page, app, frame, main):
     expect(editor.locator('.erp-entry-error').first).to_be_visible()
     expect(editor.locator('[data-erp-entry-error]').first).to_have_attribute("aria-invalid","true")
     assert page.evaluate("JSON.stringify(testState)")==before
+    look=editor.locator('.qe-picker input[placeholder*="검색"]').first
+    look.tap()
+    ring=look.evaluate("(e)=>{const s=getComputedStyle(e);return [s.outlineStyle,s.boxShadow]}")
+    assert ring[0]=="none" and "rgb(165, 197, 251)" in ring[1],ring
     active=editor.locator('[name="수량"]')
     active.tap()
     try:
@@ -548,7 +552,7 @@ def run(browser, label, width, height, mobile):
         assert all(storage.values()),storage
         app.evaluate("go('대시보드')")
         expect(main.locator(".diet-stock-preview")).to_contain_text("8 kg")
-        assert app.evaluate("""()=>{const c=q=>getComputedStyle(document.querySelector(q));return c('.ws-dash-heading h1').fontSize==='26px'&&c('.ws-dash-metrics .metric').borderTopWidth==='1px'&&c('.quick').borderRadius===(innerWidth<=760?'9px':'8px')&&c('main .panelhead').backgroundColor==='rgb(255, 255, 255)'}""")
+        assert app.evaluate("""()=>{const c=q=>getComputedStyle(document.querySelector(q));return c('.ws-dash-heading h1').fontSize==='26px'&&c('.ws-dash-metrics .metric').borderTopWidth==='1px'&&c('.quick').borderRadius===(innerWidth<=760?'11px':'8px')&&c('main .panelhead').backgroundColor==='rgb(255, 255, 255)'}""")
         assert app.evaluate("""()=>{const rr=[...document.querySelectorAll('#main .quick-link[data-new]')];return rr.length>=3&&rr.every(x=>{const s=getComputedStyle(x);return s.backgroundColor==='rgb(255, 255, 255)'&&s.color==='rgb(20, 91, 199)'&&s.minHeight===(innerWidth<=760?'44px':'38px')})}""")
         amber_check=app.evaluate(r"""()=>{const node=document.createElement('div');node.innerHTML='<div class="ws-dash-metrics"><button class="metric" data-page="소비기한관리"><span class="metricicon orange">임박</span></button><button class="metric" data-page="재고현황"><span class="metricicon">재고</span></button></div><div class="storage-state" data-state="해동">해동</div><div class="expiry-alert-summary"><span class="expiry-soon">임박</span><span class="expiry-late">만료</span></div><div class="ux-expiring">임박</div><div class="notice-dot"></div><div class="bulk-duplicate">중복</div>';document.querySelector('#main').append(node);try{const st=q=>getComputedStyle(node.querySelector(q));const [a,b]=[st('[data-page="소비기한관리"]'),st('[data-page="재고현황"]')];return {dashboard:a.borderTopColor===b.borderTopColor,icons:st('.metricicon.orange').backgroundColor===st('[data-page="재고현황"] .metricicon').backgroundColor,thaw:st('.storage-state').color==='rgb(68, 92, 118)',soon:st('.expiry-soon').backgroundColor===(innerWidth<=760?'rgb(231, 237, 243)':'rgb(255, 218, 36)')&&st('.expiry-soon').color===(innerWidth<=760?'rgb(52, 67, 87)':'rgb(49, 36, 4)'),late:st('.expiry-late').backgroundColor==='rgb(207, 32, 72)'&&st('.expiry-late').color==='rgb(255, 255, 255)',mobile:innerWidth>760||st('.ux-expiring').backgroundColor==='rgb(237, 241, 245)',notice:st('.notice-dot').backgroundColor===getComputedStyle(document.body).getPropertyValue('--blue').trim().replace(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i,(_,r,g,b)=>'rgb('+[r,g,b].map(x=>parseInt(x,16)).join(', ')+')'),duplicates:st('.bulk-duplicate').color==='rgb(68, 92, 118)'}}finally{node.remove()}}""")
         assert all(amber_check.values()),amber_check
@@ -1149,6 +1153,13 @@ def run(browser, label, width, height, mobile):
         for i,target in enumerate(audited):
             app.evaluate("(p)=>go(p)",target)
             expect(main.locator("h1")).to_be_visible()
+            if mobile:
+                gutter="11px" if width<=350 else "14px"
+                expect(main).to_have_css("padding-left",gutter)
+                expect(main).to_have_css("padding-right",gutter)
+                for band in main.locator(".erp-query-panel:visible").all():
+                    expect(band).to_have_css("padding-left","10px" if width<=350 else "12px")
+                    expect(band).to_have_css("border-bottom-color","rgb(231, 237, 244)")
             layout("audit-"+str(i).zfill(2))
             alignment=app.evaluate("""()=>[...document.querySelectorAll('#main .heading h1,#main .heading>button,#main .searchrow,#main .searchrow>button,#main .countrow>.mobile-list-sort')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').map(e=>{const r=e.getBoundingClientRect();return {label:(e.textContent||e.id||e.className).trim().slice(0,80),left:r.left,right:r.right,width:innerWidth}}).filter(x=>x.left<-2||x.right>x.width+2)""")
             assert not alignment,(label,target,alignment)
