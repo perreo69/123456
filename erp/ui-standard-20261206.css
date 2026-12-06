@@ -408,4 +408,59 @@ html body #main :is(.erp-query-panel,.tx-filter-band,.countrow) :is(select,.sear
   border:0!important;border-top:1px solid var(--mr-border)!important;box-shadow:none!important;
  }
 }
+
+/* Search uses two intentional concentric strokes on one element, not two controls. */
+:root{
+ --mr-search-halo:#a5c5fb;
+ --mr-search-focus-shadow:inset 0 0 0 1px var(--mr-primary),0 0 0 1px var(--mr-surface),0 0 0 3px var(--mr-search-halo);
+}
+html body :is(#main,dialog,.filterpanel) .searchbox:focus-within,
+html body :is(#main,#editor,dialog,.filterpanel)
+ input:is([type=search],[placeholder*="검색"],#search,#coreTraceQuery,#adjustSearch,#dashCatalogSearch,#profitSearch,#qcSearch):not(.searchbox input,[aria-invalid="true"]):focus{
+ border-color:var(--mr-primary)!important;
+ outline:none!important;
+ box-shadow:var(--mr-search-focus-shadow)!important;
+}
+@media(max-width:760px){
+ :root{
+  --mr-border:#d8e1ed;--mr-control-border:#bdcada;--mr-divider:#e7edf4;
+  --mr-panel-radius:11px;--mr-phone-gutter:14px;--mr-phone-inset:12px;
+ }
+ html body main#main,html body:has(#main .logistics-register-group) main#main,
+ html body:has(#main .erp-page-actions>.primary) main#main{
+  padding-inline:var(--mr-phone-gutter)!important;
+ }
+ html body #main .erp-query-panel,
+ html body #main .logistics-transaction-panel .erp-query-panel{
+  padding:var(--mr-phone-inset)!important;gap:10px!important;
+  border-bottom-color:var(--mr-divider)!important;
+ }
+ html body #main .toolbar .searchrow{gap:6px}
+ html body #main .countrow{
+  padding-inline:var(--mr-phone-inset)!important;
+  border-color:var(--mr-divider)!important;
+ }
+ html body #main :is(.panelhead,.cathead,.stock-mobile-details,.ux-lot-actions){
+  border-color:var(--mr-divider)!important;
+ }
+ html body #main .panel>.tablewrap{border-inline:0!important}
+ html body #main .erp-data-table :is(th,td){border-color:var(--mr-divider)!important}
+ html body #main :is(.stock-mobile-item,.mobile-record)>summary{padding-inline:12px}
+ html body #main #mobileStockList:has(>.erp-stock-compact-item){
+  border-block:0!important;
+ }
+ html body #main .erp-stock-compact-item+ .erp-stock-compact-item{margin-top:6px}
+ html body #editor.tx-page[open] :is(.qe-section,.qe-stock-fallback){
+  border-top-color:var(--mr-divider)!important;
+ }
+ html body #editor.tx-page[open] .qe-picker{
+  padding-inline:2px;
+ }
+ html body :is(dialog:not(.tx-page,#erpMobileCardMenu),.filterpanel) :is(.dialoghead,.filtertitle){
+  border-color:var(--mr-divider)!important;
+ }
+}
+@media(max-width:350px){
+ :root{--mr-phone-gutter:11px;--mr-phone-inset:10px}
+}
 }
