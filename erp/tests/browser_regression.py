@@ -233,6 +233,41 @@ def phone_keyboard_popup(page, app, frame, main):
             expect(panel).not_to_be_visible()
     print('Mobile keyboard geometry: vendor, item, schedule and receipt inputs and Save are visible',flush=True)
 
+def mobile_capture_regression(page, app, frame, main):
+    """Recreate the Android captures: search focus, keyboard, validation and long LOT."""
+    for target in ["재고현황","입출고내역","품목관리","거래처관리","브랜드관리","소비기한관리"]:
+        app.evaluate("(p)=>go(p)",target)
+        search=main.locator(".searchbox input").first
+        search.tap()
+        inner=search.evaluate("(e)=>{const s=getComputedStyle(e);return [s.borderTopWidth,s.outlineStyle,s.boxShadow]}")
+        outer=search.evaluate("(e)=>{const s=getComputedStyle(e.closest('.searchbox'));return [s.borderTopWidth,s.borderTopColor,s.boxShadow]}")
+        assert inner==["0px","none","none"] and outer[:2]==["1px","rgb(20, 91, 199)"],(target,inner,outer)
+    app.evaluate("go('입출고내역')")
+    main.locator('[data-new="입고입력"]').tap()
+    editor=frame.locator("#editor")
+    before=page.evaluate("JSON.stringify(testState)")
+    editor.locator('button[type=submit]').tap()
+    expect(editor.locator('.erp-entry-error').first).to_be_visible()
+    expect(editor.locator('[data-erp-entry-error]').first).to_have_attribute("aria-invalid","true")
+    assert page.evaluate("JSON.stringify(testState)")==before
+    active=editor.locator('[name="수량"]')
+    active.tap()
+    try:
+        page.evaluate("""()=>{Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>320});
+            Object.defineProperty(visualViewport,'offsetTop',{configurable:true,get:()=>36});visualViewport.dispatchEvent(new Event('resize'))}""")
+        expect(frame.locator('html')).to_have_class(re.compile('erp-popup-keyboard'))
+        state=app.evaluate("""()=>{const rect=e=>e.getBoundingClientRect(),area=rect(document.querySelector('#editor .dialogbody')),
+         bar=rect(document.querySelector('#editor .dialogactions')),ed=rect(document.querySelector('#editor')),field=rect(document.activeElement);
+         return {bodyEnd:area.bottom,actionTop:bar.top,fieldEnd:field.bottom,barEnd:bar.bottom,
+          editorEnd:ed.bottom,visibleEnd:parent.visualViewport.height+parent.visualViewport.offsetTop,
+          mode:getComputedStyle(document.querySelector('#editor .dialogactions')).position}}""")
+        assert state['mode']=='static' and state['bodyEnd']<=state['actionTop']+1 and state['fieldEnd']<=state['bodyEnd']+1,(state)
+        assert state['barEnd']<=state['editorEnd']+1 and state['editorEnd']<=state['visibleEnd']+1,state
+    finally:
+        page.evaluate("""()=>{delete visualViewport.height;delete visualViewport.offsetTop;visualViewport.dispatchEvent(new Event('resize'))}""")
+    editor.locator("#closeEditor").tap()
+    expect(editor).not_to_be_visible()
+
 def browser_back_keeps_dirty_receipt(page, ctx, app, frame, main):
     """Native Chromium back, with and without a dirty transaction."""
     app.evaluate("go('입출고내역')")
@@ -351,7 +386,9 @@ def run(browser, label, width, height, mobile):
         for style_id in ("erp-mobile-popup-fixed","erp-mobile-sort-ui","erp-mobile-edit-unified"):
             css=re.search(r'<style id="'+style_id+r'">(.*?)</style>',shell_source,re.S)
             app.add_style_tag(content=css.group(1))
-        if mobile: phone_keyboard_popup(page, app, frame, main)
+        if mobile:
+            phone_keyboard_popup(page, app, frame, main)
+            mobile_capture_regression(page,app,frame,main)
         master_single_validation(page, app, frame, main)
         page.reload(wait_until="domcontentloaded")
         expect(main.locator("h1")).to_be_visible()
