@@ -1206,3 +1206,64 @@ dialog.tx-page .multi-entry-list{background:#fff;border:1px solid var(--line);bo
 .adjustment-table tbody td:last-child{border-right:0}
 .adjustment-table tbody tr:nth-child(even){background:#F8F9FA}
 .adjustment-table tbody tr:hover{background:#EFF5FD}
+
+/* 입출고 입력: PC 폼 폭 정리 */
+@media (min-width:761px){
+  dialog.tx-page .dialogbody{display:flex;flex-direction:column;align-items:center}
+  dialog.tx-page .formgrid{width:min(1080px,100%)}
+  dialog.tx-page .multi-entry-list{width:min(1080px,100%)}
+  dialog.tx-page .dialogbody>.dialogactions{width:100%;justify-content:flex-end}
+  dialog.tx-page #fields.logistics-new-editor{width:min(1080px,100%)}
+}
+
+/* 입력 화면 안내 카드 */
+.tx-hint{width:min(1080px,100%);margin:10px 0 0;padding:11px 13px;border:1px solid var(--hair);border-radius:9px;
+  background:linear-gradient(180deg,#FBFCFD,#F6F8FA);color:#5E6674;font-size:11.5px;line-height:1.6}
+.tx-hint b{display:block;font-size:10.5px;font-weight:700;letter-spacing:.04em;color:#7A8494;margin-bottom:3px}
+.tx-hint ul{margin:0;padding-left:15px;display:grid;gap:2px}
+.tx-hint li::marker{color:#A9B6C6}
+@media (max-width:760px){.tx-hint{display:none}}
+
+/* 입출고 입력 3열 정렬 (6트랙) */
+@media (min-width:761px){
+  dialog.tx-page .formgrid{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 14px}
+  dialog.tx-page .formgrid>.field{grid-column:span 3}
+  dialog.tx-page .formgrid>.ux-receipt-pair{grid-column:span 3;display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+  dialog.tx-page .formgrid>.ux-receipt-pair>.field{grid-column:auto}
+  dialog.tx-page .formgrid>.qe-picker,dialog.tx-page .formgrid>.qe-section{grid-column:1/-1}
+}
+
+/* 폰 대시보드 정돈 */
+@media (max-width:760px){
+  .pagebar{gap:7px 8px}
+  .pagebar .erp-page-identity{flex:1 1 auto;min-width:0}
+  .pagebar .erp-page-actions{flex:0 0 auto;width:auto;margin-left:auto}
+  .quick .quick-edit-head{flex:1 1 100%;order:1;margin-left:0}
+  .quick .quickdesc{flex:1 1 100%;order:2;margin:0}
+  .quick .quick-link{flex:1 1 calc(50% - 4px);order:3;min-width:0}
+  .metrics .metric:last-child:nth-child(odd){grid-column:1/-1}
+  .metrics .metric:last-child:nth-child(odd) .num{font-size:17px}
+}
+
+/* ============================================ 폰 전체 메뉴 (스크립트 생성 카드 메뉴) */
+html body #erpMobileCardMenu{background:#F6F6F8!important;color:var(--ink)!important}
+html body #erpMobileCardMenu::backdrop{background:#F6F6F8!important}
+html body #erpMobileCardMenu .erp-card-menu-head{
+  background:linear-gradient(180deg,#FCFCFD,#EFF0F3)!important;color:#1D1D1F!important;
+  border-bottom:1px solid #C7C8CE!important;padding:env(safe-area-inset-top,0px) 14px 0!important}
+html body #erpMobileCardMenu .erp-card-menu-head>div{min-height:54px!important}
+html body #erpMobileCardMenu h2{font-size:16px!important;font-weight:700!important;letter-spacing:-.02em!important}
+html body #erpMobileCardMenu .erp-card-menu-close{
+  width:32px!important;min-width:32px!important;min-height:32px!important;border:1px solid var(--ctl-bd)!important;
+  border-radius:8px!important;background:linear-gradient(#fff,#F1F2F4)!important;color:#4A4A52!important;box-shadow:none!important}
+html body #erpMobileCardMenu .erp-card-menu-close:focus,
+html body #erpMobileCardMenu .erp-card-menu-close:focus-visible{outline:2px solid #7FA6DF!important;outline-offset:-2px!important}
+html body #erpMobileCardMenu .erp-card-menu-body{padding:10px 10px calc(14px + env(safe-area-inset-bottom,0px))!important;background:#fff!important}
+html body #erpMobileCardMenu .erp-menu-section h3{margin:10px 8px 4px!important;font-size:10px!important;letter-spacing:.06em!important;
+  text-transform:uppercase!important;color:#8C8C94!important;font-weight:700!important}
+html body #erpMobileCardMenu .erp-menu-row{min-height:46px!important;border-radius:8px!important;font-size:14.5px!important;
+  color:#26262B!important;gap:12px!important;border-bottom:1px solid var(--hair-2)!important}
+html body #erpMobileCardMenu .erp-menu-row:not([aria-current]) .erp-menu-label::after{border:0!important}
+html body #erpMobileCardMenu .erp-menu-row[aria-current=page]{color:#1B57A8!important;background:#EAF2FD!important;font-weight:700!important}
+html body #erpMobileCardMenu .erp-menu-row .ico{color:#6E6E77!important;width:17px!important;height:17px!important}
+html body #erpMobileCardMenu .erp-menu-settings{border-top:1px solid var(--hair)!important}
