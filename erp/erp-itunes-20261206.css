@@ -365,6 +365,14 @@
   html body #main table :is(th,td)[data-column="생산품명(메모)"]{width:170px;max-width:170px;overflow:hidden;text-overflow:ellipsis}
   html body #main table td[data-column="비고"]{white-space:normal!important;max-width:240px}
   html body #main table td:has(.expiry-date-label){white-space:nowrap}
+  /* 소비기한 칸 — 날짜 옆에 작은 상태표 (줄 높이를 늘리지 않는다) */
+  html body #main table .stock-dated{display:inline-flex!important;align-items:center;gap:5px;white-space:nowrap}
+  html body #main table .stock-exp-tag{
+    display:inline-block;font-size:9.5px;font-weight:700;border-radius:3px;padding:1px 5px;line-height:1.35;
+    white-space:nowrap;
+  }
+  html body #main table .stock-exp-tag.late{background:#FCE9E7;color:#B42318}
+  html body #main table .stock-exp-tag.soon{background:#FDF2E6;color:#B25000}
   html body #main table .expiry-date-label{
     display:inline-block!important;margin-left:5px;font-size:9.5px;font-weight:700;border-radius:3px;
     padding:1px 5px;line-height:1.35;vertical-align:middle;
