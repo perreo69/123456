@@ -1,75 +1,159 @@
 <!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>미르스타푸드 ERP</title><link rel="manifest" href="./push-manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="icon" type="image/png" href="./mirstar-brand-20261205.png"><link rel="apple-touch-icon" href="./mirstar-brand-20261205.png">
-<style>*{box-sizing:border-box}html,body{height:100%;margin:0;font-family:"Inter","Pretendard Variable",Pretendard,sans-serif;color:#222;background:#eee}button,input{font:inherit}button{cursor:pointer;border:1px solid #bcbcbc;background:#fff;color:#222;border-radius:4px;padding:9px 13px}button.primary{color:white;background:#303030;border-color:#303030}button:disabled{opacity:.5;cursor:wait}input{width:100%;padding:11px;border:1px solid #bbb;border-radius:4px;background:white;color:#222}label{display:block;font-size:13px;margin:12px 0 5px}h1{font-size:23px;margin:0 0 5px}h2{font-size:17px;margin:0 0 12px}p{font-size:13px;line-height:1.6;color:#555}.panel{width:min(400px,calc(100% - 32px));padding:30px;border:1px solid #ccc;border-radius:8px;background:white;box-shadow:0 4px 20px #0001}#gate{min-height:100%;display:grid;place-items:center}.full{width:100%;margin-top:14px}.msg{min-height:24px;font-size:13px;line-height:1.6;white-space:pre-wrap;color:#333}#shell{height:100dvh;display:flex;flex-direction:column}#bar{display:flex;align-items:center;gap:8px;padding:7px 12px;background:#eee;border-bottom:1px solid #bbb;flex-wrap:wrap;font-size:12px}#bar button{padding:5px 10px;font-size:12px}#status{margin-right:auto;color:#555}iframe{width:100%;flex:1;border:none;min-height:0;background:#fff}dialog{width:min(460px,calc(100% - 24px));border:1px solid #aaa;border-radius:6px;padding:22px}dialog::backdrop{background:#0006}.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:15px}#inviteOutput{overflow-wrap:anywhere;font-family:monospace;padding:12px;background:#f3f3f3;border:1px solid #ccc;user-select:all} [hidden]{display:none!important}@media(max-width:600px){.panel{padding:22px}#bar{padding:5px 7px;gap:5px}#bar button{padding:5px 6px}#status{max-width:100%;flex:1 1 100%;order:2}}</style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><style id="v106-reference-buttons">@media screen and (min-width:901px) and (hover:hover) and (pointer:fine){button:not(:disabled){background:#fff;border-color:#c4c4ca;border-radius:5px;box-shadow:0 1px 1px #00000012;color:#2c2c30}button:not(:disabled):hover{background:#f2f2f4}button.primary:not(:disabled){background:var(--erp-ui-accent-fill);border-color:var(--erp-ui-accent);color:#fff;box-shadow:0 1px 1px #00000010,inset 0 1px 0 #ffffff26}button.primary:not(:disabled):hover{background:var(--erp-ui-accent-fill)}button.primary:not(:disabled):active{background:var(--erp-ui-accent-fill)}}</style><style id="v129-mobile-shell">
-@media screen and (max-width:767px),screen and (max-width:1023px) and (pointer:coarse){
-html,body{height:100%;background:#f2f2f7;overflow:hidden}
-#gate{min-height:100dvh;max-height:100dvh;overflow:auto;padding:18px 0;place-items:center}
-.panel{width:min(420px,calc(100% - 28px));padding:24px 20px;border-radius:14px;border-color:#dedee3;box-shadow:0 4px 16px #0000000a}
-.panel h1{font-size:25px;letter-spacing:-.6px}.panel p{font-size:13px}
-input{font-size:16px;min-height:46px;border-radius:8px}
-button{min-height:44px;border-radius:8px;font-size:14px}
-button.primary{background:var(--erp-ui-accent-fill);color:#fff;border-color:var(--erp-ui-accent)}
-#shell{height:100dvh;min-height:0}
-#bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:5px;padding:5px 8px;flex-shrink:0;background:#fbfbfd;border-bottom:1px solid #dedee3}
-#who{min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:12px}
-#bar button{min-height:36px;font-size:11px;padding:6px 7px;white-space:nowrap}
-#status{grid-column:1/-1;order:0;font-size:11px;line-height:1.25;min-width:0;white-space:normal;margin:0}
-iframe{width:100%;min-height:0;flex:1}
-dialog{width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;border-radius:12px;padding:16px}
-.actions{flex-wrap:wrap}
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<style>
+/* ============================================================================
+   미르스타푸드 ERP · /erp/ 로그인 껍데기 (2026-12-06 실버 재구축)
+   ========================================================================== */
+:root{
+  --sv-hi:#FCFCFD;--sv-1:#F4F4F6;--sv-2:#ECEDEF;--sv-3:#E1E2E6;--line:#D2D3D8;--hair:#E6E7EA;
+  --ink:#1D1D1F;--ink2:#3C3C41;--muted:#75757C;--blue:#0C62D1;--blue-d:#0A52B0;
+  --red:#C63A2E;--r:8px;--ctl:#FDFDFE;--ctl-bd:#C6C7CD;
+  --gate-ink:#1D1D1F;
+  --muted:#75757C;--line:#D2D3D8;--blue-soft:#E8F0FC;--bg:#F7F7F9;--ink-2:#3C3C41;
 }
-</style><style id="v130-native-shell">
-@media screen and (max-width:767px),screen and (max-width:1023px) and (pointer:coarse){
-html,body{font-family:"Inter","Pretendard Variable",Pretendard,sans-serif;background:#f2f2f7}
-#bar{background:#f2f2f7!important;border:0!important;display:flex!important;align-items:center;gap:6px!important;padding:8px 14px 2px!important;min-height:40px;flex-wrap:nowrap}
-#who{min-width:0;max-width:40%;font-size:12px;font-weight:650;color:#66666d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#status{order:0;flex:1 1 0;white-space:normal;font-size:10px;color:#66666d;line-height:1.2;margin:0;min-width:0}
-#bar button{min-height:34px!important;border:0!important;background:transparent;color:var(--erp-ui-accent);font-size:11px!important;font-weight:600;padding:3px 4px!important;white-space:nowrap}
-.panel{box-shadow:none;border:1px solid #e1e1e7;border-radius:22px;padding:28px 23px}
-.panel h1{font-size:28px;font-weight:750;letter-spacing:-.9px}
-.panel input{background:#f5f5f8;border-color:#e2e2e8;border-radius:10px}
-.panel .full{border-radius:11px;min-height:48px;font-weight:650}
-.panel #switchMode{background:var(--erp-ui-accent-soft);color:var(--erp-ui-accent);border:0}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{margin:0;background:linear-gradient(180deg,#F8F9FB 0%,#EFF1F4 46%,#E3E6EB 100%);
+  color:var(--ink);font:13px/1.5 "SF Pro Text",-apple-system,BlinkMacSystemFont,"Pretendard Variable",Pretendard,"Segoe UI","Malgun Gothic",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+
+/* ---------------------------------------------------------------- 로그인 */
+#gate{min-height:100%;display:grid;place-items:center;padding:26px 18px}
+.gate-card{display:grid;grid-template-columns:300px minmax(0,420px);width:min(760px,100%);
+  background:#fff;border:1px solid #C9CAD0;border-radius:16px;overflow:hidden;
+  box-shadow:0 1px 0 #fff inset,0 26px 70px rgba(20,26,36,.16),0 2px 6px rgba(20,26,36,.06)}
+.gate-brand{position:relative;padding:28px 26px;color:#fff;
+  background:linear-gradient(160deg,#2B323C 0%,#1B2129 62%,#141920 100%)}
+.gate-brand::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 80% at 100% 0%,rgba(255,255,255,.10),transparent 55%)}
+.gate-mark{width:46px;height:46px;border-radius:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);
+  display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.gate-mark img{width:34px;height:34px;object-fit:contain;border-radius:0}
+.gate-brand h1{margin:16px 0 4px;font-size:19px;font-weight:700;letter-spacing:-.03em}
+.gate-brand h1 span{color:#9EC2F0;font-weight:600}
+.gate-brand p{margin:0;font-size:12px;color:#B9C3D0}
+.gate-list{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:9px}
+.gate-list li{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#CBD4E0}
+.gate-list li::before{content:"";width:5px;height:5px;border-radius:50%;background:#5E86BE;flex:none}
+.gate-foot{margin-top:34px;font-size:10px;color:#8B96A5;line-height:1.5}
+.gate-foot b{display:block;color:#C6CFDB;font-weight:600;letter-spacing:.02em}
+.gate-form{padding:26px 26px 20px;display:flex;flex-direction:column;justify-content:center}
+.gate-head{display:flex;align-items:baseline;gap:8px;margin-bottom:16px}
+.gate-head strong{font-size:16px;font-weight:700;letter-spacing:-.02em}
+.gate-head span{margin-left:auto;font-size:10px;font-weight:600;color:#6B7686;background:#EFF1F5;border:1px solid #DCE0E7;
+  border-radius:999px;padding:2px 8px}
+.gfield{display:flex;flex-direction:column;gap:4px;margin-bottom:11px}
+.gfield label{font-size:10.5px;font-weight:700;letter-spacing:.03em;color:#6C6C75}
+.gfield input{height:34px;padding:0 10px;border:1px solid var(--ctl-bd);border-radius:7px;background:#fff;
+  box-shadow:inset 0 1px 1px rgba(0,0,0,.04);font-size:13px;width:100%}
+.gfield input:focus{outline:none;border-color:#7FA6DF;box-shadow:0 0 0 3px rgba(12,98,209,.14)}
+.gpw{position:relative;display:flex}
+.gpw input{padding-right:38px}
+.gpw button{position:absolute;right:4px;top:4px;width:26px;height:26px;padding:0;border:0;background:transparent;
+  color:#7B7B84;border-radius:6px;box-shadow:none}
+.gpw button:hover{background:#EFF1F4;color:#3C3C41}
+.gpw svg{width:17px;height:17px}
+.next-login-remember{display:flex;align-items:center;gap:7px;font-size:11.5px;color:#4A4A52;margin:2px 0 14px}
+.next-login-remember input{width:14px;height:14px;accent-color:var(--blue)}
+button.primary.full{width:100%;height:36px;border:1px solid #1A57A6;border-radius:8px;color:#fff;font-size:13px;font-weight:650;
+  background:linear-gradient(#3C86DE,#1E64BE);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 1px 2px rgba(16,50,100,.18)}
+button.primary.full:hover{background:linear-gradient(#4A90E4,#2470C9)}
+button.primary.full:active{background:#1C5BA9}
+.gate-links{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px}
+.gate-links button{border:0;background:transparent;box-shadow:none;padding:0;height:auto;font-size:11.5px;font-weight:600;color:#3F6EA9}
+.gate-links button:hover{text-decoration:underline}
+.gate-links span{color:#C0C0C7}
+#message{min-height:16px;margin:10px 0 0;font-size:11.5px;line-height:1.5;color:#8A5A16;text-align:center}
+@media (max-width:720px){
+  #gate{padding:16px 12px;align-items:center}
+  .gate-card{grid-template-columns:1fr;border-radius:14px}
+  .gate-brand{padding:18px 18px 16px;display:flex;align-items:center;gap:12px}
+  .gate-mark{width:38px;height:38px;border-radius:10px}
+  .gate-mark img{width:28px;height:28px}
+  .gate-brand h1{margin:0;font-size:16px}
+  .gate-brand p{margin-top:1px;font-size:11px}
+  .gate-brand .gate-list,.gate-brand .gate-foot{display:none}
+  .gate-form{padding:18px 18px 16px}
+  .gfield input{height:44px;font-size:16px;border-radius:9px}
+  button.primary.full{height:46px;font-size:15px;border-radius:10px}
 }
-</style><style id="v131-design-system-shell">
-@media screen{
-:root{--ds-bg:#f2f2f7;--ds-ink:#1c1c1e;--ds-secondary:#636366;--ds-rule:#e5e5ea;--ds-accent:var(--erp-ui-accent)}
-#gate,#bar,dialog{font-family:"Inter","Pretendard Variable",Pretendard,sans-serif}
+/* --------------------------------------------------------- 로그인 후 껍데기 */
+#shell{height:100dvh;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#shell[hidden]{display:none!important}
+#shell #bar{display:none}
+#shell.save-blocked #bar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#FDF3F2;
+  border-bottom:1px solid #E4BDB7;font-size:11.5px;color:#8E2A20;flex-wrap:wrap}
+#shell #bar button{height:26px;padding:0 9px;border:1px solid #D7B2AC;border-radius:6px;background:#fff;font-size:11.5px}
+#shell #bar #status{margin-right:auto}
+iframe#app{flex:1;width:100%;border:0;min-height:0;background:#fff}
+.msg{margin:0;font-size:12px;line-height:1.5;color:#8A5A16;white-space:pre-wrap}
+/* --------------------------------------------------------------- 다이얼로그 */
+dialog{border:1px solid #B9BAC0;border-radius:12px;padding:0;width:min(460px,calc(100vw - 28px));
+  background:#F6F6F8;box-shadow:0 24px 60px rgba(16,20,28,.26);overflow:hidden}
+dialog::backdrop{background:rgba(20,24,32,.34)}
+dialog[open]{display:flex;flex-direction:column}
+dialog h2{margin:0;padding:0 14px;height:40px;display:flex;align-items:center;font-size:13px;font-weight:700;
+  border-bottom:1px solid #C7C8CE;background:linear-gradient(#FAFAFB,#EDEEF1)}
+dialog form{padding:14px;display:block;overflow:auto}
+dialog label{display:block;font-size:10.5px;font-weight:700;color:#6C6C75;margin:10px 0 4px}
+dialog label:first-of-type{margin-top:0}
+dialog input{width:100%;height:30px;padding:0 8px;border:1px solid var(--ctl-bd);border-radius:6px;background:#fff;font-size:12.5px}
+dialog input:focus{outline:none;border-color:#7FA6DF;box-shadow:0 0 0 3px rgba(12,98,209,.13)}
+dialog p{margin:8px 0;font-size:11px;color:#6E6E77;line-height:1.55}
+dialog .actions{display:flex;justify-content:flex-end;gap:6px;margin-top:14px;padding-top:10px;border-top:1px solid #DADBE1}
+dialog .actions button{height:28px;padding:0 11px;border:1px solid var(--ctl-bd);border-radius:6px;
+  background:linear-gradient(#fff,#F1F2F4);font-size:11.5px;font-weight:600}
+dialog .actions button.primary{background:linear-gradient(#3C86DE,#1E64BE);border-color:#1A57A6;color:#fff}
+#inviteOutput{padding:10px;background:#F4F4F6;border:1px solid #D6D7DC;border-radius:6px;font:11px/1.5 ui-monospace,Menlo,monospace;
+  overflow-wrap:anywhere;user-select:all}
+.erp-close-heading{display:flex;align-items:center;justify-content:space-between}
+@media (max-width:760px){
+  dialog{width:100%;max-width:none;margin:auto 0 0;border-radius:16px 16px 0 0;border-bottom:0}
+  dialog h2{height:46px;font-size:14px;border-radius:16px 16px 0 0}
+  dialog label{font-size:11.5px}
+  dialog input{height:44px;font-size:16px;border-radius:9px}
+  dialog .actions button{height:44px;font-size:14px;border-radius:10px;flex:1}
+  dialog .actions{gap:8px}
 }
-@media screen and (max-width:767px),screen and (max-width:1023px) and (pointer:coarse){
-#gate{background:var(--ds-bg)}
-.panel{border:0;border-radius:22px;box-shadow:none;padding:28px 22px}
-.panel h1{font-size:28px;font-weight:700;color:var(--ds-ink)}
-.panel p{color:var(--ds-secondary)}
-.panel label{font-size:13px;color:var(--ds-secondary);font-weight:500}
-.panel input{font-size:17px;min-height:48px;background:#f5f5f8;border:1px solid var(--ds-rule)}
-.panel #submit{background:var(--erp-ui-accent-fill);border-color:var(--ds-accent);font-size:16px}
-.panel #switchMode{font-size:15px;color:var(--ds-accent)}
-#bar{background:var(--ds-bg)!important}
-#bar button{color:var(--ds-accent)!important;min-height:36px!important}
-#status{color:var(--ds-secondary)}
-dialog{border:0;border-radius:18px;box-shadow:0 10px 36px #0002}
-}
-</style><style id="erp-login-workspace-20261204">
-:root{--gate-ink:#172b43;--gate-muted:#465d75;--gate-border:#c9d8e7;--gate-brand:#205b9d}
-#gate{background:radial-gradient(ellipse at 24% 3%,#dfebfa 0%,transparent 55%),#f0f4f9;color:var(--gate-ink);padding:20px 0}
-#gate>.panel{width:min(420px,calc(100% - 28px));border:1px solid #d6e1ed;border-top:4px solid var(--gate-brand);border-radius:12px;background:#fff;box-shadow:0 15px 48px #1a385019;padding:26px}
-#gate .next-login-brand{padding:0 0 12px;border-bottom:1px solid #e0e9f3;margin-bottom:15px}
-#gate .next-login-brand svg{color:var(--gate-brand);fill:currentColor}
-#gate .next-login-brand h1{color:var(--gate-ink);font-size:25px;font-weight:750;letter-spacing:-.04em}
-#gate p,#gate .msg{color:var(--gate-muted)}
-#login label{color:var(--gate-ink);font-weight:650}
-#login input:not([type=checkbox]){background:#f9fbfe;border-color:var(--gate-border);border-radius:6px;min-height:44px}
-#login :is(button,input):focus-visible{outline:2px solid #2472bd;outline-offset:2px}
-#login #submit{background:var(--gate-brand);border-color:var(--gate-brand);color:#fff;border-radius:6px;min-height:44px}
-#login #submit:hover{background:#194775}
-#shell>#bar{background:#f9fbfe!important;border-bottom-color:#d5e0ed!important}
-#shell>#bar :is(#status,#who){color:var(--gate-ink)}
-#shell>#bar button{border-color:#c9d8e7;border-radius:6px}
-@media(max-width:760px){#gate>.panel{padding:20px}#gate .next-login-brand h1{font-size:23px}}
 </style>
 </head><body>
-<section id="gate"><div class="panel"><div class="next-login-brand"><img src="./mirstar-brand-20261205.png" alt="" width="40" height="40" style="object-fit:contain;background:#2e2e2e;border-radius:8px;padding:3px"><h1>미르스타푸드 ERP</h1><p>식품 제조·유통 통합관리 시스템</p></div><form id="login"><label for="uid">아이디 또는 이메일</label><input id="uid" required autocomplete="username" maxlength="254" placeholder="아이디 또는 이메일 입력"><label for="pw">비밀번호</label><div class="next-login-password"><input id="pw" type="password" required autocomplete="current-password" placeholder="비밀번호 입력"><button type="button" id="toggleLoginPw" aria-label="비밀번호 표시" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/><path id="loginEyeSlash" d="M3 3l18 18" style="display:none"/></svg></button></div><div id="inviteField" hidden><label for="registerName">이름</label><input id="registerName" autocomplete="name" maxlength="50" placeholder="이름을 입력하세요"><input id="invite" type="hidden"><label for="confirmPw">비밀번호 확인</label><input id="confirmPw" type="password" autocomplete="new-password"></div><label class="next-login-remember" for="rememberLogin"><input type="checkbox" id="rememberLogin" checked><span>로그인 상태 유지</span></label><button class="primary full" id="submit">로그인</button></form><div class="next-login-links"><button id="switchMode" type="button">계정 생성</button><span class="next-login-link-divider" aria-hidden="true">│</span><button id="loginHelp" type="button">비밀번호 찾기</button></div><p id="message" class="msg" role="status"></p></div></section>
+<div id="gate">
+ <div class="gate-card">
+  <aside class="gate-brand">
+   <div class="gate-mark"><img src="./mirstar-brand-20261205.png" alt="미르스타푸드"></div>
+   <div>
+    <h1>미르스타푸드 <span>ERP</span></h1>
+    <p>식품 제조·유통 통합관리</p>
+   </div>
+   <ul class="gate-list">
+    <li>원료육 · 완제품 · 부재료 재고</li>
+    <li>입고 · 출고 · 이동 전표</li>
+    <li>품목 · 거래처 · 단가 기준</li>
+   </ul>
+   <div class="gate-foot"><b>Built by LCP</b>AI-assisted development</div>
+  </aside>
+  <section class="gate-form">
+   <div class="gate-head"><strong>로그인</strong><span>운영 서버</span></div>
+   <form id="login">
+    <div class="gfield"><label for="uid">아이디 또는 이메일</label><input id="uid" required autocomplete="username" maxlength="254" placeholder="아이디 또는 이메일 입력"></div>
+    <div class="gfield"><label for="pw">비밀번호</label><div class="gpw"><input id="pw" type="password" required autocomplete="current-password" placeholder="비밀번호 입력"><button type="button" id="toggleLoginPw" aria-label="비밀번호 표시" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/><path id="loginEyeSlash" d="M3 3l18 18" style="display:none"/></svg></button></div></div>
+    <div id="inviteField" hidden>
+     <div class="gfield"><label for="registerName">이름</label><input id="registerName" autocomplete="name" maxlength="50" placeholder="이름을 입력하세요"></div>
+     <input id="invite" type="hidden">
+     <div class="gfield"><label for="confirmPw">비밀번호 확인</label><input id="confirmPw" type="password" autocomplete="new-password" placeholder="비밀번호 확인"></div>
+    </div>
+    <label class="next-login-remember" for="rememberLogin"><input type="checkbox" id="rememberLogin" checked><span>로그인 상태 유지</span></label>
+    <button class="primary full" id="submit">로그인</button>
+   </form>
+   <div class="gate-links"><button id="switchMode" type="button">계정 생성</button><span aria-hidden="true">·</span><button id="loginHelp" type="button">비밀번호 찾기</button></div>
+   <p id="message" class="msg" role="status"></p>
+  </section>
+ </div>
+</div>
 <section id="shell" hidden><header id="bar"><strong id="who"></strong><span id="status" aria-live="polite">연결 중</span><button id="refresh" title="최신 ERP 버전 및 서버 데이터 불러오기">새로고침</button><button id="changePw">내 정보</button><button id="logout">로그아웃</button></header><iframe id="app" title="미르스타푸드 ERP" referrerpolicy="no-referrer"></iframe></section>
 <dialog id="passwordDialog"><form id="passwordForm"><h2>내 정보</h2><label for="accountName">이름</label><div style="display:flex;gap:6px"><input id="accountName" maxlength="50" autocomplete="name" placeholder="이름을 입력하세요"><button id="saveName" type="button" style="white-space:nowrap">이름 저장</button></div><p id="nameMessage" class="msg" role="status"></p><label for="accountId">아이디 또는 이메일</label><input id="accountId" readonly aria-readonly="true" style="background:#f1f1f1;color:#444"><p>아이디는 변경할 수 없습니다. 이름과 비밀번호는 변경할 수 있습니다.</p><label for="oldPw">현재 비밀번호</label><input id="oldPw" type="password" required autocomplete="current-password"><label for="newPw">새 비밀번호 (8자 이상)</label><input id="newPw" type="password" required minlength="8" maxlength="72" autocomplete="new-password"><label for="newPw2">새 비밀번호 확인</label><input id="newPw2" type="password" required autocomplete="new-password"><p class="msg" id="passwordMessage"></p><div id="staffLinkTools" hidden style="margin-top:16px;padding-top:12px;border-top:1px solid #d1d1d6"><button id="newInvite" type="button">직원 가입 링크 발급</button></div><div class="actions"><button id="erpPushAccount" type="button">알림 설정</button><button type="button" id="cancelPw">취소</button><button class="primary" id="savePw">비밀번호 변경</button></div></form></dialog>
 <dialog id="inviteDialog"><h2>직원 가입 링크</h2><p>카카오톡으로 해당 직원에게만 보내세요. 가입 1회에 한해 유효하며 48시간 후 만료됩니다.</p><div id="inviteOutput"></div><div class="actions"><button id="copyInvite">복사</button><button id="closeInvite">닫기</button></div></dialog>
@@ -246,7 +330,7 @@ $('newInvite').onclick=async()=>{$('newInvite').disabled=true;try{const {data,er
 $('copyInvite').onclick=async()=>{try{await navigator.clipboard.writeText($('inviteOutput').textContent);$('copyInvite').textContent='복사됨';}catch{alert('코드를 직접 선택해서 복사하세요.');}};
 $('closeInvite').onclick=()=>{$('inviteDialog').close();$('inviteOutput').textContent='';$('copyInvite').textContent='복사';};
 (async()=>{if(!db)return;const {data}=await db.auth.getSession();if(data.session){session=data.session;if(rememberAuth){const stored=authGet('sessionStorage',authStorageKey);if(stored&&authSet('localStorage',authStorageKey,stored))authRemove('sessionStorage',authStorageKey)}await openERP();}})();
-</script><style id="v89-popup-drag">.erp-window-handle{cursor:move!important;touch-action:none;user-select:none}.erp-window-handle button,.erp-window-handle input,.erp-window-handle select,.erp-window-handle a{cursor:pointer!important;touch-action:auto;user-select:auto}.erp-window-grip{padding:7px 10px;border-bottom:1px solid #ddd;background:#f5f5f5;color:#555;font-size:12px;font-weight:600}.excel-popup .erp-window-grip{margin:-2px -2px 5px}.v88-top{cursor:move}.v89-period-value{display:inline-flex;align-items:center;color:#555;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;padding:0 4px}.v87-history-filters #v70Period,.ac-page #acPeriod{min-width:86px!important;justify-content:center}.ac-page .ac-filters{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.ac-page .ac-filters .btn,.ac-page .ac-filters input,.ac-page .ac-filters select{box-sizing:border-box;height:32px!important;min-height:32px!important;max-height:32px!important;margin:0!important;padding:0 11px!important;line-height:normal!important;border:1px solid #d0d0d0;border-radius:4px;font-size:12px!important;font-weight:400;background:#fff;color:#333;vertical-align:middle}.ac-page .ac-filters .btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}.ac-page .ac-filters #acQuery{width:240px;min-width:0;flex:0 1 240px}.ac-page .ac-filters select{min-width:105px;padding-right:25px!important}.ac-page .ac-filters input::placeholder{color:#777;opacity:1}@media print{.erp-window-grip{display:none!important}.erp-window-handle{cursor:auto!important}}</style><script>(function installDrag(){
+</script><script>(function installDrag(){
  if(window.__erpDraggableWindows)return;window.__erpDraggableWindows=true;
  const saved=new WeakMap();let drag=null,pending=false;
  const headerSelector='.v88-top,.drawer-header,.v33-edit-head,.v17-document-actions,[data-erp-window-grip],.dialog-header,.modal-header,[data-drag-handle]';
@@ -297,94 +381,15 @@ $('closeInvite').onclick=()=>{$('inviteDialog').close();$('inviteOutput').textCo
  document.addEventListener('close',e=>{if(e.target instanceof HTMLDialogElement)reset(e.target);},true);
  window.addEventListener('resize',()=>{for(const box of document.querySelectorAll(popupSelector))if(saved.has(box)){const r=box.getBoundingClientRect();place(box,r.left,r.top);}});
  new MutationObserver(queue).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open','class']});queue();
-})();</script><style id="v92-macos-desktop-shell">
-@media screen and (min-width:901px) and (hover:hover) and (pointer:fine){
-:root{
- --mac-white:#fff;--mac-bg:#f5f5f7;--mac-sidebar:#eaeaed;--mac-bar:#f6f6f8;--mac-line:#d1d1d6;--mac-softline:#e5e5ea;--mac-ink:#1d1d1f;--mac-muted:#626269;--mac-blue:var(--erp-ui-accent);--mac-blue-top:var(--erp-ui-accent);--mac-blue-bottom:var(--erp-ui-accent);--mac-blue-border:var(--erp-ui-accent);--mac-tint:var(--erp-ui-accent-soft);
- --mac-normal:linear-gradient(180deg,#fff 0%,#f0f0f2 100%);--mac-primary:linear-gradient(180deg,var(--mac-blue-top),var(--mac-blue-bottom));--mac-shadow:0 1px 2px #00000017,inset 0 1px 0 #ffffffb0;--mac-primary-shadow:0 1px 2px #00000022,inset 0 1px 0 #ffffff3d;
- --mac-radius:5px;--mac-control:32px;--mac-font:"Inter","Pretendard Variable",Pretendard,sans-serif;--ink:var(--mac-ink);--muted:var(--mac-muted);--bg:var(--mac-bg);--border:var(--mac-softline);--blue:var(--mac-blue);--blue-h:var(--mac-blue-border)
-}
-html,body{background:#f5f5f7!important;color:var(--mac-ink)!important;font-family:var(--mac-font)!important}
-.panel{border:1px solid #d1d1d6!important;border-radius:11px!important;background:white!important;box-shadow:0 8px 28px #00000015!important}
-h1,h2{color:var(--mac-ink)!important;font-weight:650!important}
-button{background:var(--mac-normal)!important;color:#2c2c30!important;border:1px solid #c4c4ca!important;border-radius:var(--mac-radius)!important;box-shadow:var(--mac-shadow)!important;font-weight:500!important}
-button:hover:not(:disabled){background:linear-gradient(#fff,#e7e7eb)!important}
-button:is(.primary,#saveName):not(:disabled){background:var(--mac-primary)!important;color:#fff!important;border-color:var(--mac-blue-border)!important;box-shadow:var(--mac-primary-shadow)!important;font-weight:600!important}
-button:is(.primary,#saveName):hover:not(:disabled){background:var(--erp-ui-accent-fill)!important}
-:is(button,input[type=button],input[type=submit],input[type=reset]){font-family:var(--mac-font)!important;accent-color:var(--mac-blue)}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--erp-ui-accent)!important;outline-offset:2px!important}
-button:disabled,input[type=button]:disabled,input[type=submit]:disabled{background:#e5e5ea!important;color:#818187!important;border-color:#d1d1d6!important;box-shadow:none!important;opacity:1!important;cursor:not-allowed}
-input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]):not(.quick-date-calendar),select,textarea{font-family:var(--mac-font)!important;background-color:#fff!important;color:var(--mac-ink)!important;border-color:var(--mac-line)!important;border-radius:var(--mac-radius)!important;font-weight:400!important;box-shadow:inset 0 1px 2px #00000007!important}
-input::placeholder,textarea::placeholder{color:#74747a!important;opacity:1!important}input[readonly]:not(.quick-date-calendar){background-color:#f2f2f4!important}input[type=checkbox],input[type=radio]{accent-color:var(--mac-blue)!important}
-#bar{background:linear-gradient(#fafafb,#eeeeF1)!important;border-bottom:1px solid #d1d1d6!important;padding:6px 12px!important;gap:8px!important}
-#bar button{min-height:28px!important;font-size:12px!important;padding:4px 10px!important}
-#status{color:#626269!important}dialog{background:#fff!important;border:1px solid #c9c9d0!important;border-radius:9px!important;box-shadow:0 10px 32px #00000025!important}dialog::backdrop{background:#1d1d1f33!important}
-}
-</style><style id="v134-shell-width">
-@media screen and (max-width:767px),screen and (max-width:1023px) and (pointer:coarse){
-html,body,#shell{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:hidden!important}
-#shell{display:flex;flex-direction:column;height:100dvh;min-height:0}
-#shell[hidden]{display:none!important}
-#bar{display:grid!important;grid-template-columns:minmax(0,1fr) repeat(3,auto)!important;grid-template-rows:auto auto;gap:0 5px!important;padding:3px 8px!important;flex:0 0 auto;min-width:0!important;width:100%!important;max-width:100%!important;min-height:44px!important}
-#who{grid-column:1;grid-row:1;min-width:0;max-width:100%!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px!important;align-self:end}
-#status{grid-column:1;grid-row:2;font-size:10px!important;min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal!important;align-self:start;line-height:1.2;margin:0}
-#bar button{grid-row:1/3;min-width:0!important;min-height:40px!important;padding:4px 5px!important;font-size:11px!important;white-space:nowrap;border:0!important;background:none!important;color:var(--erp-ui-accent)!important}
-#refresh{grid-column:2}#changePw{grid-column:3}#logout{grid-column:4}
-#app{display:block;flex:1 1 0!important;width:100%!important;min-width:0!important;max-width:100%!important;min-height:0!important;border:0}
-}
-</style><link rel="stylesheet" href="./erp-itunes-20261206.css?v=20261206_itunes">
-<style id="v188-erp-accent-unified">
-/* A single ERP accent; soft states use opacity of the same base color. */
-@media screen{
-:root{
- --erp-ui-accent:#086df0;--erp-ui-accent-top:#086df0;--erp-ui-accent-fill:var(--erp-ui-accent);--erp-ui-accent-soft:#e8f4ff;--erp-ui-accent-halo:rgba(8,109,240,.25);
- --erp-accent:var(--erp-ui-accent)!important;--mac-blue:var(--erp-ui-accent)!important;--mac-blue-top:var(--erp-ui-accent-top)!important;--mac-blue-bottom:var(--erp-ui-accent)!important;--mac-blue-border:#3289e9!important;
- --mac-primary:var(--erp-ui-accent-fill)!important;--mac-primary-shadow:none!important;--mac-tint:var(--erp-ui-accent-soft)!important;
- --ds-accent:var(--erp-ui-accent)!important;--app-accent:var(--erp-ui-accent)!important;--mobile-blue:var(--erp-ui-accent)!important;--blue:var(--erp-ui-accent)!important;--blue-h:var(--erp-ui-accent)!important;
- --erp-input-focus:var(--erp-ui-accent)!important;--erp-input-halo:var(--erp-ui-accent-halo)!important;
-}
-body :is(button,input,select,textarea):not(:disabled){accent-color:var(--erp-ui-accent)}
-html body #gate .panel #submit:not(:disabled),html body button:is(.primary,#saveName):not(:disabled){background:var(--erp-ui-accent-fill)!important;border-color:var(--erp-ui-accent)!important;color:#fff!important;box-shadow:none!important}
-html body #gate .panel #switchMode{color:var(--erp-ui-accent)!important}
-
-}
-</style><style id="v200-shell-mobile-close">
-.erp-added-close{display:none}
-@media screen and (max-width:767px),screen and (max-width:1023px) and (pointer:coarse){
-html body dialog .erp-added-close{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 36px!important;width:36px!important;min-width:36px!important;max-width:36px!important;height:36px!important;min-height:36px!important;max-height:36px!important;border:0!important;border-radius:50%!important;background:#eeeef0!important;color:#55555b!important;padding:0!important;margin:0!important;box-shadow:none!important;touch-action:manipulation!important}
-html body .erp-close-heading{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important}
-}
-</style><script id="v200-shell-mobile-close-script">
+})();</script>
+<script id="v200-shell-mobile-close-script">
 (()=>{
  const mq=matchMedia('screen and (max-width:767px),screen and (max-width:1023px) and (pointer:coarse)');
  const svg='<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4.5 4.5l7 7m0-7-7 7"/></svg>';
  function update(){if(!mq.matches)return;for(const [id,selector] of [['passwordDialog','#cancelPw'],['inviteDialog','#closeInvite']]){const d=document.getElementById(id);if(!d||d.querySelector('.erp-added-close'))continue;const target=d.querySelector(selector),h=d.querySelector(':scope > h2,:scope > form > h2');if(!target||!h)continue;const b=document.createElement('button');b.type='button';b.className='erp-added-close';b.setAttribute('aria-label','닫기');b.innerHTML=svg;b.onclick=e=>{e.stopPropagation();target.click();};h.append(b);h.classList.add('erp-close-heading');}}
  mq.addEventListener('change',update);update();
 })();
-</script><style id="next-login-only">
-html body #gate{background:#f2f4f8!important;font:14px/1.5 Pretendard,Inter,"Noto Sans KR","Malgun Gothic",Arial,sans-serif!important;min-height:100dvh;padding:24px 14px}
-html body #gate .panel{width:min(400px,100%)!important;border:1px solid #e0e4ea!important;border-radius:18px!important;background:#fff!important;box-shadow:0 4px 24px #1720330d!important;padding:30px 28px!important;color:#202733!important}
-html body #gate .next-login-brand{display:flex;align-items:center;flex-direction:column;gap:8px;margin:0 0 24px;text-align:center}
-html body #gate .next-login-brand h1{font:750 23px/1.25 Pretendard,Inter,"Noto Sans KR",Arial,sans-serif!important;letter-spacing:-.6px;color:#252c36;margin:0!important}
-html body #gate .next-login-brand p{color:#697483!important;font-size:13px!important;margin:0!important}
-html body #gate label:not(.next-login-remember){font-size:13px!important;font-weight:600;color:#202733;margin:14px 0 6px}
-html body #gate input:not([type=checkbox]){width:100%!important;height:44px!important;min-height:44px!important;border:1px solid #d1d6df!important;border-radius:8px!important;box-shadow:none!important;background:white!important;font:400 14px/1.5 inherit;color:#202733!important;padding:10px 12px!important}
-html body #gate input::placeholder{color:#9298a1}
-html body #gate input:focus{outline:2px solid #1260db!important;outline-offset:1px}
-html body #gate .next-login-password{position:relative}
-html body #gate .next-login-password input{padding-right:46px!important}
-html body #gate #toggleLoginPw{position:absolute;right:4px;top:4px;width:36px;height:36px;min-height:36px;border:0!important;border-radius:6px!important;background:transparent!important;box-shadow:none!important;color:#697483!important;padding:6px;display:grid;place-items:center}
-html body #gate .next-login-remember{display:flex;align-items:center;gap:8px;margin:17px 0 2px;font-size:13px;color:#394454;cursor:pointer}
-html body #gate #rememberLogin{appearance:auto!important;width:17px!important;height:17px!important;min-height:0!important;margin:0!important;accent-color:#1260db!important;padding:0!important}
-html body #gate .panel #submit:not(:disabled){height:44px!important;min-height:44px!important;background:#1260db!important;color:white!important;border:1px solid #1260db!important;border-radius:8px!important;font-weight:650!important;font-size:15px!important;margin-top:15px!important;box-shadow:none!important}
-html body #gate .next-login-links{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:15px}
-html body #gate .next-login-links button{width:auto!important;min-height:28px!important;height:auto!important;margin:0!important;padding:4px 3px!important;border:0!important;background:transparent!important;box-shadow:none!important;font-size:13px!important;font-weight:500!important;color:#697483!important}
-html body #gate .panel #switchMode{color:#1260db!important}
-html body #gate .next-login-link-divider{color:#d1d6df}
-html body #gate #message{margin:8px 0 0!important;min-height:0!important;font-size:13px!important;color:#56616e!important}
-html body #gate #message:empty{display:none!important}
-@media(max-width:600px){html body #gate .panel{padding:26px 23px!important;width:min(360px,100%)!important}html body #gate input:not([type=checkbox]){font-size:16px!important}}
-</style><style id="next-operating-shell">html body #shell:not(.save-blocked) #bar{display:none!important}html body #shell{height:100dvh;overflow:hidden}html body #shell iframe{display:block;flex:1;width:100%;height:100%;min-height:0;border:0}</style><script id="mobile-bottom-nav-loader">
+</script><script id="mobile-bottom-nav-loader">
 (()=>{
   frame.addEventListener('load',()=>{
     if(shell.hidden||!window.erpNextHost?.ready())return;
@@ -394,37 +399,6 @@ html body #gate #message:empty{display:none!important}
       const script=doc.createElement('script');script.id='erp-bottom-module';script.src=new URL('mobile-bottom-nav-v2.js?v=menu-rows-20261206',location.href).href;doc.head.append(script);
     }catch(e){console.warn('Mobile menu unavailable',e);}
   });
-})();
-</script><style id="erp-mobile-popup-fixed">/* Mobile only: retain the existing form and click handlers. */
-@media (max-width:760px){
-  html body dialog[open]:not(.tx-page):has(>.dialoghead),html body dialog[open]:not(.tx-page):has(>form>.dialoghead){display:flex!important;flex-direction:column;overflow:hidden!important;min-height:0;max-height:min(90dvh,calc(100dvh - 16px),var(--erp-popup-available,90dvh))!important}
-  html body dialog[open]:not(.tx-page):has(>form>.dialoghead)>form{display:flex;flex-direction:column;min-height:0;max-height:inherit;overflow:hidden}
-  html body dialog[open]:not(.tx-page) .dialoghead{flex:0 0 auto;position:relative;z-index:3;background:#fff;min-width:0}
-  html body dialog[open]:not(.tx-page) .dialoghead>button{flex:0 0 auto;min-width:40px;min-height:40px;touch-action:manipulation}
-  html body dialog[open]:not(.tx-page) .dialogbody,html body dialog[open]:not(.tx-page) .delivery-form-body{flex:1 1 auto;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scroll-padding-bottom:70px}
-  html body dialog[open]:not(.tx-page) .dialogfoot{flex:0 0 auto;background:#fff;z-index:2}
-  html body dialog[open]:not(.tx-page) .dialogactions,html body #rangeDialog[open] .range-footer{position:sticky;bottom:0;z-index:2;background:#fff;border-top:1px solid var(--line,#e0e3e8);padding-top:10px;padding-bottom:8px;box-shadow:0 -5px 8px #fff}
-  html body #bulkEditor .bulkbody{display:grid;grid-auto-rows:max-content;align-items:stretch}
-  html body #bulkEditor .bulkbody>.dialogactions{order:2;margin-top:auto}
-  html body #filterpanel:not([hidden]){overscroll-behavior:contain;scroll-padding-top:50px;scroll-padding-bottom:62px}
-  html body #filterpanel .filtertitle{position:sticky;top:0;background:#fff;z-index:3;padding:6px 0;min-height:44px}
-  html body #filterpanel .filtertitle>button{min-width:40px;min-height:40px;flex:none}
-  html body #filterpanel .filteractions{position:sticky;bottom:0;background:#fff;z-index:2;padding:10px 0 3px;border-top:1px solid var(--line,#e0e3e8);box-shadow:0 -5px 8px #fff}
-  html body #passwordDialog[open],html body #inviteDialog[open]{overflow:auto;overscroll-behavior:contain;scroll-padding-top:60px;scroll-padding-bottom:65px}
-  html body #passwordDialog h2,html body #inviteDialog h2{position:sticky;top:0;margin-top:0;background:#fff;z-index:3;padding:8px 0;border-bottom:1px solid #e0e3e8}
-  html body #passwordDialog .actions,html body #inviteDialog .actions{position:sticky;bottom:0;background:#fff;z-index:2;padding:10px 0 8px;border-top:1px solid #e0e3e8;box-shadow:0 -5px 8px #fff}
-}
-</style><script id="erp-mobile-popup-fixed-loader">
-(()=>{
-  const style=document.getElementById('erp-mobile-popup-fixed');
-  function apply(){
-    try{
-      const doc=frame.contentDocument,url=new URL(frame.contentWindow.location.href);
-      if(!doc||url.origin!==location.origin||url.pathname!==new URL(APP,location.href).pathname||!doc.getElementById('sidebar')||doc.getElementById(style.id))return;
-      doc.head.append(doc.importNode(style,true));
-    }catch(e){console.warn('Mobile popup layout unavailable',e);}
-  }
-  frame.addEventListener('load',apply);apply();
 })();
 </script><script id="erp-input-autocomplete-loader">
 (()=>{
@@ -459,68 +433,7 @@ html body #gate #message:empty{display:none!important}
     }catch(e){console.warn('Compact mobile inventory unavailable',e);}
   });
 })();
-</script><style id="erp-mobile-sort-ui">@media (max-width:760px){
- #main .countrow:has(>.mobile-list-sort){font-size:0;flex-wrap:nowrap;gap:4px;align-items:center}
- #main .countrow:has(>.mobile-list-sort)>#resultcount{color:var(--ink,#202733);font-size:13px;font-weight:500;white-space:nowrap;flex:none}
- #main .countrow>.mobile-list-sort{display:flex;align-items:center;justify-content:flex-end;gap:3px;min-width:0;max-width:68%;margin-left:auto}
- #main .countrow>.mobile-list-sort>select{appearance:none;-webkit-appearance:none;field-sizing:content;width:auto;max-width:100%;min-width:0;height:40px;min-height:40px;margin:0;padding:0 21px 0 5px;border:0!important;border-radius:0;box-shadow:none!important;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23697483' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 3px center/15px 15px!important;color:var(--ink,#202733);font-size:13px;font-weight:500;line-height:normal;text-overflow:ellipsis;cursor:pointer}
- #main .countrow>.mobile-list-sort>button{display:grid;place-items:center;width:40px;min-width:40px;height:40px;min-height:40px;flex:none;margin:0;padding:0;border:0!important;border-radius:0;box-shadow:none!important;background:transparent!important;color:var(--ink,#202733);font-size:0!important;line-height:0;cursor:pointer}
- #main .countrow>.mobile-list-sort>button::before{content:"";display:block;width:22px;height:22px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4v16m-3-3 3 3 3-3M10 4h12M10 9h9M10 14h6M10 19h3'/%3E%3C/svg%3E") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4v16m-3-3 3 3 3-3M10 4h12M10 9h9M10 14h6M10 19h3'/%3E%3C/svg%3E") center/contain no-repeat}
- #main .countrow>.mobile-list-sort>button[aria-label="내림차순"]::before{transform:scaleY(-1)}
- #main .countrow>.mobile-list-sort>button:disabled{opacity:.35;cursor:default}
- #main .countrow>.mobile-list-sort>button:disabled{display:none!important}
- #main .countrow>.mobile-list-sort>:focus-visible{outline:2px solid var(--blue,#1260db);outline-offset:1px}
-}
-@media (max-width:760px){
- #main .countrow:has(>.mobile-list-sort)>#resultcount{line-height:20px;align-self:center}
- #main .countrow>.mobile-list-sort{align-items:center;min-height:40px}
- #main .countrow>.mobile-list-sort>select{box-sizing:border-box;align-self:center;line-height:20px;padding-top:0;padding-bottom:0}
- #main .countrow>.mobile-list-sort>button{position:relative;display:block;box-sizing:border-box;align-self:center;overflow:hidden;text-indent:-9999px}
- #main .countrow>.mobile-list-sort>button::before{position:absolute;inset:0;margin:auto;text-indent:0}
-}
-@media (max-width:760px){
- #main>.logistics-tabs:not(.work-section-tabs)>button:last-child{border-right:1px solid #bdccdd}
- #main>.logistics-tabs:not(.work-section-tabs)>button:last-child[aria-current="page"]{border-right-color:#9bbbdf}
-}
-</style><script id="erp-mobile-sort-ui-loader">
-(()=>{
-  const style=document.getElementById('erp-mobile-sort-ui');
-  function apply(){
-    try{
-      const doc=frame.contentDocument,url=new URL(frame.contentWindow.location.href);
-      if(!doc||url.origin!==location.origin||url.pathname!==new URL(APP,location.href).pathname||!doc.getElementById('sidebar')||doc.getElementById(style.id))return;
-      doc.head.append(doc.importNode(style,true));
-    }catch(e){console.warn('Mobile sort styling unavailable',e);}
-  }
-  frame.addEventListener('load',apply);apply();
-})();
-</script><style id="erp-mobile-edit-unified">@media (max-width:760px){
- #main .heading>button.erp-edit-button,#main .quick .quick-edit-head>button.erp-edit-button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 84px;box-sizing:border-box;width:84px;min-width:84px;max-width:84px;height:40px;min-height:40px;max-height:40px;margin:0 0 0 auto;padding:0 10px;gap:6px;white-space:nowrap;font-size:14px;font-weight:600;line-height:20px;align-self:center}
- #main .heading>button.erp-edit-button>.ico,#main .quick .quick-edit-head>button.erp-edit-button>.ico{width:18px;height:18px;min-width:18px;flex:0 0 18px;margin:0;color:inherit;stroke-width:1.7}
- #main .quick .quick-edit-head{min-width:0;justify-content:space-between}
-}</style><script id="erp-mobile-edit-unified-loader">
-(()=>{
-  const style=document.getElementById('erp-mobile-edit-unified');
-  function apply(){
-    try{
-      const doc=frame.contentDocument,url=new URL(frame.contentWindow.location.href);
-      if(!doc||url.origin!==location.origin||url.pathname!==new URL(APP,location.href).pathname||!doc.getElementById('sidebar')||doc.getElementById(style.id))return;
-      doc.head.append(doc.importNode(style,true));
-    }catch(e){console.warn('Mobile edit styling unavailable',e);}
-  }
-  frame.addEventListener('load',apply);apply();
-})();
-</script><dialog id="erpPushDialog" aria-labelledby="erpPushTitle" style="width:min(420px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:24px"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="erpPushTitle" style="margin:0;font-size:20px">알림 설정</h2><button id="erpPushLater" type="button" aria-label="닫기" style="border:0;background:transparent;font-size:22px;padding:3px 8px">×</button></div><p id="erpPushEnvironment" style="font-size:13px;color:#666"></p><p id="erpPushMessage" role="status" aria-live="polite" style="line-height:1.65;font-size:14px"></p><p style="font-size:12px;line-height:1.6;color:#666">업무 전달 · 재알림 · 업무 확인 및 완료<br>알림음과 진동은 기기 설정을 따릅니다.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button id="erpPushEnable" type="button" class="primary">알림 허용</button><button id="erpPushTest" type="button" class="primary" hidden>알림음 테스트</button><button id="erpPushServerTest" type="button" hidden>서버 수신 테스트</button><button id="erpPushDisable" type="button" hidden>이 기기 알림 끄기</button></div></dialog><script src="./push-client.js?v=20261128-push2"></script><style id="erp-shell-popup-behavior-v1">
-html.erp-shell-popup-open,html.erp-shell-popup-open body{overflow:hidden;overscroll-behavior:none}
-dialog[open]:not(.tx-page){overscroll-behavior:contain;max-height:min(90dvh,var(--erp-shell-visible,90dvh));overflow:auto}
-#erpPushDialog[open]{max-height:min(90dvh,var(--erp-shell-visible,90dvh))!important}
-dialog[open]:not(.tx-page)>h2,dialog[open]:not(.tx-page)>form>h2,dialog[open]:not(.tx-page)>div:has(>h2){position:sticky;top:0;z-index:2;background:#fff}
-dialog[open]:not(.tx-page) .actions{position:sticky;bottom:0;background:#fff;padding:8px 0;z-index:2}
-@media(max-width:760px),(pointer:coarse){
-.erp-window-handle{cursor:auto!important;touch-action:auto!important;user-select:auto!important}
-html.erp-shell-keyboard dialog[open]:not(.tx-page){position:fixed;inset:auto 0 auto;top:var(--erp-shell-top,8px);margin:0 auto}
-}
-</style><script id="erp-shell-popup-behavior-v1-script">
+</script><dialog id="erpPushDialog" aria-labelledby="erpPushTitle" style="width:min(420px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:24px"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="erpPushTitle" style="margin:0;font-size:20px">알림 설정</h2><button id="erpPushLater" type="button" aria-label="닫기" style="border:0;background:transparent;font-size:22px;padding:3px 8px">×</button></div><p id="erpPushEnvironment" style="font-size:13px;color:#666"></p><p id="erpPushMessage" role="status" aria-live="polite" style="line-height:1.65;font-size:14px"></p><p style="font-size:12px;line-height:1.6;color:#666">업무 전달 · 재알림 · 업무 확인 및 완료<br>알림음과 진동은 기기 설정을 따릅니다.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button id="erpPushEnable" type="button" class="primary">알림 허용</button><button id="erpPushTest" type="button" class="primary" hidden>알림음 테스트</button><button id="erpPushServerTest" type="button" hidden>서버 수신 테스트</button><button id="erpPushDisable" type="button" hidden>이 기기 알림 끄기</button></div></dialog><script src="./push-client.js?v=20261128-push2"></script><script id="erp-shell-popup-behavior-v1-script">
 (()=>{
 const root=document.documentElement;
 const desktop=matchMedia('(min-width:761px) and (hover:hover) and (pointer:fine)');
@@ -536,4 +449,4 @@ new MutationObserver(sync).observe(document.body,{subtree:true,attributes:true,a
 window.addEventListener('resize',sync);window.visualViewport?.addEventListener('resize',sync);
 window.visualViewport?.addEventListener('scroll',sync);document.addEventListener('close',sync,true);sync();
 })();
-</script><link rel="stylesheet" href="./ui-standard-20261206.css?v=search-soft-focus-20261206"></body></html>
+</script></body></html>
