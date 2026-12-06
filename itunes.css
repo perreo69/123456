@@ -908,7 +908,7 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible {
    · 폰 : ≡ 메뉴 시트 하단 · 더보기 화면 하단 (버전과 한 줄)
    ========================================================================== */
 .lcp-by { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; color: #8A8F98; }
-.lcp-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+.lcp-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
   margin: 18px 2px 0; }
 .lcp-foot .lcp-ver { font-size: 10.5px; color: #9A9DA3; letter-spacing: -.01em; white-space: nowrap; }
 
