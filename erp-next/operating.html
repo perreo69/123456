@@ -1509,7 +1509,7 @@ function fitGridCols(){
   const name=th.dataset.column||'';const min=['품목명','업체명','판매처','브랜드','비고','생산품목'].includes(name)?120:name==='LOT'?92:56;
   return Math.max(min,Math.min(Math.ceil(w),300));
  });
- const mins=widths.map((w,i)=>{const n=ths[i].dataset.column||'',label=(ths[i].textContent||'').trim();if(label==='작업')return 96;if(['날짜','소비기한','제조일','실제 입고일','해동일'].includes(n))return 82;if(n==='수량')return 88;if(['품목명','업체명','판매처','브랜드','비고','생산품목'].includes(n))return 126;if(n==='LOT')return 92;return 56});
+ const mins=widths.map((w,i)=>{const n=ths[i].dataset.column||'',label=(ths[i].textContent||'').trim();if(label==='작업')return 96;if(['날짜','소비기한','제조일','실제 입고일','해동일'].includes(n))return 92;if(n==='수량')return 88;if(['품목명','업체명','판매처','브랜드','비고','생산품목'].includes(n))return 126;if(n==='LOT')return 92;return 56});
  let total=widths.reduce((a,b)=>a+b,0);
  if(avail>total){
   const extra=avail-total,nameIdx=widths.map((w,i)=>i).filter(i=>['품목명','업체명','판매처','브랜드','비고','생산품목'].includes(ths[i].dataset.column));
