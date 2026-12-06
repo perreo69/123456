@@ -910,6 +910,12 @@
   html body #main .dashgrid{grid-template-columns:1fr!important;gap:10px!important}
   html body #main .ws-recent li{height:auto;min-height:44px;padding:7px 13px;gap:8px;font-size:12.5px}
   html body #main .expiry-alert-row{height:auto;min-height:42px;padding:7px 13px}
+  html body #main .expiry-alert-summary .expiry-late{
+    background:#FCE9E7!important;color:#B42318!important;border-radius:3px;padding:1px 6px;margin-left:4px;font-weight:700;
+  }
+  html body #main .stock-exp-tag{font-size:10px;font-weight:700;border-radius:3px;padding:1px 5px;white-space:nowrap}
+  html body #main .stock-exp-tag.late{background:#FCE9E7;color:#B42318}
+  html body #main .stock-exp-tag.soon{background:#FDF2E6;color:#B25000}
   html body #main .diet-stock-preview>div{height:auto;min-height:40px;padding:7px 13px!important}
 
   /* 하단 탭 — 밝은 실버 + 파랑 활성 */
