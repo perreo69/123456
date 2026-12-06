@@ -1986,7 +1986,7 @@ window.erpApplyRemote=function(next){if(!next||typeof next!=='object'||document.
 (function(){
  const $=id=>document.getElementById(id);
  const sm=HTMLDialogElement.prototype.showModal,sh=HTMLDialogElement.prototype.show;
- const focusFirst=d=>{setTimeout(()=>{try{const a=document.activeElement;if(a&&a.closest&&a.closest('.dialoghead')){const f=d.querySelector('.dialogbody input:not([type=hidden]):not([readonly]):not([disabled]),.dialogbody select:not([disabled]),.dialogbody textarea:not([readonly])');if(f)f.focus({preventScroll:true})}}catch(e){}},60)};
+ const focusFirst=d=>{setTimeout(()=>{try{const a=document.activeElement;if(a&&a.closest&&a.closest('.dialoghead')){const f=d.querySelector('.dialogbody input:not([type=hidden]):not([readonly]):not([disabled]),.dialogbody select:not([disabled]),.dialogbody textarea:not([readonly])');if(f)f.focus({preventScroll:true});else if(a&&a.blur)a.blur()}}catch(e){}},60)};
  HTMLDialogElement.prototype.showModal=function(){const r=sm.apply(this,arguments);focusFirst(this);return r};
  HTMLDialogElement.prototype.show=function(){const r=sh.apply(this,arguments);focusFirst(this);return r};
  $('hamb')&&$('hamb').addEventListener('click',()=>{const sb=$('sidebar');const on=!sb.classList.contains('shown');sb.classList.toggle('shown',on);$('navscrim').hidden=!on});
