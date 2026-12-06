@@ -409,15 +409,16 @@ html body #main :is(.erp-query-panel,.tx-filter-band,.countrow) :is(select,.sear
  }
 }
 
-/* Search uses two intentional concentric strokes on one element, not two controls. */
+/* An active search has one thin blue line and one soft, contiguous halo. */
 :root{
- --mr-search-halo:#a5c5fb;
- --mr-search-focus-shadow:inset 0 0 0 1px var(--mr-primary),0 0 0 1px var(--mr-surface),0 0 0 3px var(--mr-search-halo);
+ --mr-search-stroke:#146ec6;
+ --mr-search-halo:#d4e6f6;
+ --mr-search-focus-shadow:0 0 0 3px var(--mr-search-halo);
 }
 html body :is(#main,dialog,.filterpanel) .searchbox:focus-within,
 html body :is(#main,#editor,dialog,.filterpanel)
  input:is([type=search],[placeholder*="검색"],#search,#coreTraceQuery,#adjustSearch,#dashCatalogSearch,#profitSearch,#qcSearch):not(.searchbox input,[aria-invalid="true"]):focus{
- border-color:var(--mr-primary)!important;
+ border-color:var(--mr-search-stroke)!important;
  outline:none!important;
  box-shadow:var(--mr-search-focus-shadow)!important;
 }

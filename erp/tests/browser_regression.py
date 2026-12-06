@@ -241,7 +241,7 @@ def mobile_capture_regression(page, app, frame, main):
         search.tap()
         inner=search.evaluate("(e)=>{const s=getComputedStyle(e);return [s.borderTopWidth,s.outlineStyle,s.boxShadow]}")
         outer=search.evaluate("(e)=>{const s=getComputedStyle(e.closest('.searchbox'));return [s.borderTopWidth,s.borderTopColor,s.boxShadow]}")
-        assert inner==["0px","none","none"] and outer[:2]==["1px","rgb(20, 91, 199)"] and "rgb(165, 197, 251)" in outer[2],(target,inner,outer)
+        assert inner==["0px","none","none"] and outer[:2]==["1px","rgb(20, 110, 198)"] and outer[2]=="rgb(212, 230, 246) 0px 0px 0px 3px",(target,inner,outer)
     app.evaluate("go('입출고내역')")
     main.locator('[data-new="입고입력"]').tap()
     editor=frame.locator("#editor")
@@ -253,7 +253,7 @@ def mobile_capture_regression(page, app, frame, main):
     look=editor.locator('.qe-picker input[placeholder*="검색"]').first
     look.tap()
     ring=look.evaluate("(e)=>{const s=getComputedStyle(e);return [s.outlineStyle,s.boxShadow]}")
-    assert ring[0]=="none" and "rgb(165, 197, 251)" in ring[1],ring
+    assert ring[0]=="none" and ring[1]=="rgb(212, 230, 246) 0px 0px 0px 3px",ring
     active=editor.locator('[name="수량"]')
     active.tap()
     try:
